@@ -139,6 +139,7 @@ project:
         - file: real/5-acc.md
         - file: real/a-mental.md
         - file: real/b-frame.md
+        - file: real/c-zen.md
     - file: about.md
 site:
   options:
