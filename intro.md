@@ -8,7 +8,9 @@ Common notations: (section-specific notations take priority)
 - $ \mathbf{A} $: tensor (dim > 2)
 - $ \mathcal{A} $: set / special notation
 - $ \mathbb{A} $: common number set
-<!--  -->
+
+&nbsp;
+
 - $ [] $: vector brackets
 - $ \{\} $: set brackets
 - $ || $: norm  (for continuous vectors) / count (for discrete vectors)
@@ -17,7 +19,9 @@ Common notations: (section-specific notations take priority)
 - $ \hat{\ \ } $: estimator
 - $ a_\text{sub} $: index (subscript)
 - $ a^\text{sup} $: name (superscript)
-<!--  -->
+
+&nbsp;
+
 - $ m $: #samples per input batch
 - $ n $: #features per sample
 - $ i $: sample index
