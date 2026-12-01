@@ -1,6 +1,6 @@
 # Appendix A. Mental Defects
 
-In Chapter 2, we demonstrate how the illusory sense of self was created by computation. In this chapter, I'd like to get back into the illusion realm and discuss common mental defects of humans rooted within the "self" identity.
+In Chapter 2, we demonstrated how the illusory sense of self was created by computation. In this chapter, I'd like to get back into the illusion realm and discuss common mental defects of humans rooted within the "self" identity.
 
 &nbsp;
 

@@ -137,6 +137,8 @@ project:
         - file: real/3-emo.md
         - file: real/4-rep.md
         - file: real/5-acc.md
+        - file: real/a-mental.md
+        - file: real/b-frame.md
     - file: about.md
 site:
   options:
