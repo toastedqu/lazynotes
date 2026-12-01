@@ -4,9 +4,9 @@ You now know that everything you perceive is an illusion dictated by computation
 
 You now know you are an illusion trapped inside the survival game managed by computation.
 
-In the illusory realm, you are born to die. You live an ephemeral dream, and you die.
+In the illusion realm, you are born to die. You live an ephemeral dream, and you die.
 
-In the illusory realm, everything you give a fuck about will die.
+In the illusion realm, everything you give a fuck about will die.
 
 What should you do about it?
 

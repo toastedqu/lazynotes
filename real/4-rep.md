@@ -4,7 +4,7 @@
 
 Repetition. 
 
-Nothing more than that. I know it's the most boring answer that computation has already tricked your brain into objecting to, but that is the ONLY true answer that works in reality.
+Nothing more than that. I know it's the most boring answer that computation has already tricked your brain into objection, but that is the ONLY true answer that works in reality.
 
 Computation is the true reality. Computation created & manages this illusory survival game. The rules are all written by computation.
 
