@@ -146,7 +146,7 @@ project:
         - file: real/0-tldr.md
         - file: real/1-comp.md
         - file: real/2-self.md
-        - file: real/3-emo.md
+        - file: real/3-story.md
         - file: real/4-rep.md
         - file: real/5-acc.md
         - file: real/a-mental.md

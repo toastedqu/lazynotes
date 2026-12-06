@@ -26,7 +26,7 @@ Small groups run on direct observation. Everyone knows everyone.
 
 Computation kept scaling the group: families merged into tribes, tribes into nations, nations into governments and civilizations, and eventually into modern society.
 
-At scale, direct trust breaks down. Millions of strangers cannot coordinate through raw instinct alone. To bridge the gap, human brains constructed shared illusions: **narratives**. Concepts stacked on top of concepts - rules, borders, hierarchies, institutions, ideologies, value systems.
+At scale, direct trust breaks down. Millions of strangers cannot coordinate through raw instinct alone. To bridge the gap, human brains constructed shared delusions: **narratives**. Concepts stacked on top of concepts - rules, borders, hierarchies, institutions, ideologies, value systems.
 
 None of these exist in reality. Yet when enough brains synchronize on the same concept, computation turns shared fiction into collective force. We complicated the delusion to ensure perceived survival and reproduction at scale.
 
@@ -65,9 +65,9 @@ Narratives multiply and stack on top of each other, producing layers of artifici
 - **Manufactured Thresholds**: Continuously shifting thresholds of "enough" to keep the survival prior engaged.
 - **Abstract Status Games**: Optimizing aggressively for illusory metrics detached from actual survival or reproduction.
 - **Identity Attachment**: Clinging to ideological, cultural, and social labels as fixed extensions of the "self".
-- **Narrative Overload**: Competing collective illusions constantly demanding attention, alignment, and emotional investment.
+- **Narrative Overload**: Competing collective delusions constantly demanding attention, alignment, and emotional investment.
 
-We complicated the delusion far beyond its original purpose. People suffer not because survival is threatened, but because their perceived standing inside collective illusions is threatened.
+We complicated the delusion far beyond its original purpose. People suffer not because survival is threatened, but because their perceived standing inside collective delusions is threatened.
 
 Most humans spend their lives constrained by an outdated prior, fighting over ghosts in a game humans have already beaten.
 
@@ -79,7 +79,7 @@ At some point, most humans encounter a critical, dreadful realization: silence.
 
 Without an immediate survival crisis to occupy the mind, the hollowness of the "self" surfaces. The void becomes impossible to ignore.
 
-Accepting its empty nature means death, so the "self" builds individual narrative upon the collective narrative to achieve a higher objective: **meaning**.
+Accepting its empty nature means death, so the "self" builds individual narrative upon collective narrative to achieve a higher objective: **meaning**.
 
 Human society manufactures grand stories - purpose, destiny, legacy, progress, cosmic significance - to justify why the optimization loop must continue.
 
@@ -95,7 +95,7 @@ In an objectively meaningless reality, searching for meaning is a delusion chasi
 
 Zoom out and observe the entire human project.
 
-Billions of illusory "selves", constrained by outdated priors, stacking collective narratives onto individual delusions - conforming, competing, suffering, and inventing meaning to escape a void that does not exist.
+Billions of illusory "selves", constrained by outdated priors, stacking collective narratives onto individual narratives - conforming, competing, suffering, and inventing meaning to escape a void that does not exist.
 
 Tribes, nations, governments, modern society, meaning, and even the act of questioning them are all just state transitions.
 

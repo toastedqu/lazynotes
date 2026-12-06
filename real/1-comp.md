@@ -1,6 +1,6 @@
 # 1. Computation
 
-> Computation is the true reality of the observable universe.
+> Reality is computation.
 
 ---
 
