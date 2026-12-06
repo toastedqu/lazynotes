@@ -17,14 +17,7 @@ Notations:
 - $y$: Activation output.
 - $\mathcal{L}$: Loss.
 
-&nbsp;
-
-## Activation
-- **What**: An element-wise non-linear function over a layer's output.
-- **Why**: Non-linearity.
-    - No activation → NN = LinReg.
-
-### Binary-like
+## Binary-like
 - **What**: Functions with near-binary outputs.
 - **Why**: Biological neurons generally:
     - react little to small inputs.
@@ -33,7 +26,7 @@ Notations:
 
 &nbsp;
 
-#### Sigmoid
+### Sigmoid
 - **What**: Sigmoid function.
 - **Why**: Mathematically convenient ← Smooth gradient.
 
@@ -64,7 +57,7 @@ $$
 
 &nbsp;
 
-#### Tanh
+### Tanh
 - **What**: Tanh function.
 - **Why**: Mathematically convenient ← Smooth gradient.
 
@@ -96,7 +89,7 @@ $$
 
 &nbsp;
 
-### ReLU
+## ReLU
 - **What**: Rectified Linear Unit
 - **Why**:
     - Binary-like activation functions suffered from vanishing gradients.
@@ -138,7 +131,7 @@ $$
 
 &nbsp;
 
-#### LReLU
+### LReLU
 - **What**: Leaky ReLU.
 - **Why**: Dying ReLU.
 - **How**: Linear for positive, tiny linear for negative.
@@ -176,7 +169,7 @@ Because Dying ReLU became insignificant.
 
 &nbsp;
 
-#### PReLU
+### PReLU
 - **What**: Parametric ReLU.
 - **Why**: Fixed slope in LReLU.
 - **How**: Scale negative linear outputs by a learnable $\alpha$.
@@ -211,7 +204,7 @@ $$
 
 &nbsp;
 
-#### RReLU
+### RReLU
 - **What**: Randomized ReLU.
 - **Why**: Dying ReLU.
 - **How**: Scale negative linear outputs by a random $ \alpha $.
@@ -248,7 +241,7 @@ $$
 
 &nbsp;
 
-### ELU
+## ELU
 - **What**: Exponential Linear Units.
 - **Why**:
     - Dying ReLU.
@@ -293,7 +286,7 @@ $$
 
 &nbsp;
 
-#### SELU
+### SELU
 - **What**: Scaled ELU.
 - **Why**: Self-normalizing to $N(0,1)$ → Vanishing/Exploding activations ⬇️⬇️
 - **How**: ELU scaled by fixed constants.
@@ -333,7 +326,7 @@ $$
 
 &nbsp;
 
-#### CELU
+### CELU
 - **What**: Continuously Differentiable Exponential Linear Unit.
 - **Why**: ELU is NOT continuously differentiable at $0$ unless $\alpha=1$.
 - **How**: Linear for positive, scaled exponential for negative with $z/\alpha$ inside the exp.
@@ -374,8 +367,8 @@ $$
 
 &nbsp;
 
-### Other LUs
-#### Softplus
+## Other LUs
+### Softplus
 - **What**: Smooth approximation to ReLU.
 - **Why**: Differentiable everywhere (no kink at 0).
 - **How**: Log-sum-exp smooth ramp.
@@ -411,7 +404,7 @@ $$
 
 &nbsp;
 
-#### SiLU
+### SiLU
 - **What**: Swish / Sigmoid Linear Unit.
 - **Why**: Smooth and empirically competitive in CNN family.
 - **How**: Gate input by its sigmoid.
@@ -443,7 +436,7 @@ $$
 
 &nbsp;
 
-#### GELU
+### GELU
 - **What**: Gaussian Error Linear Unit.
 - **Why**: Smooth, non-linear gating.
 - **How**: Multiply input by probability it’s “kept” under a Gaussian.
@@ -475,7 +468,7 @@ $$
 
 &nbsp;
 
-### Softmax
+## Softmax
 - **What**: Numbers → Probabilities
 - **Why**: Multiclass classification.
 - **How**:
