@@ -1,8 +1,4 @@
-# 4. Experience
-
-**You experience life through emotions.**
-
-Your brain perceives and interprets something, then generates chemicals your body can feel. These feelings trigger actions in response to the environment.
+# 5. Frame
 
 &nbsp;
 

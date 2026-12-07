@@ -1,20 +1,20 @@
 # TLDR
 
-1. Everything is an illusion directed by computation.
+1. Reality is computation.
 
 2. You are a slave to computation.
 
-3. You experience life through emotions.
+3. Accept reality.
 
-4. Face your emotions directly without losing your frame.
+4. You are attention.
 
-5. You need absolute certainty about your frame to live in harmony with uncertainty.
+5. You are action.
 
-6. You suffer because you aren't here right now.
+6. Build an absolutely certain frame.
 
-7. You absolutely reap what you sow.
+7. Face your emotions directly without losing your frame.
 
-8. You are absolutely the sum of your actions.
+8. You reap what you sow.
 
 9. You can only truly absorb life lessons by repeatedly fucking up.
 

@@ -102,3 +102,5 @@ Tribes, nations, governments, modern society, meaning, and even the act of quest
 The entire thing is void, hollow, and absurd. No author. No script. No fixed protagonist.
 
 Just a movie directed by computation.
+
+All bullshits.

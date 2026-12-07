@@ -133,4 +133,4 @@ Death is an illusion conditioned on the existence of the "self". When we die, on
 
 Even if we stay in the illusion realm, cling to the "self", and continue playing the game created by computation, we still die in the end. We never truly survive.
 
-How absurd.
+We are born to die.
