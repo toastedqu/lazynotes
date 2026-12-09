@@ -145,9 +145,8 @@ project:
       children:
         - file: real/0-tldr.md
         - file: real/1-comp.md
-        - file: real/2-self.md
-        - file: real/3-story.md
-        - file: real/4-gg.md
+        - file: real/2-delu.md
+        - file: real/3-acc.md
         # - file: real/5-acc.md
         # - file: real/a-mental.md
         # - file: real/b-frame.md

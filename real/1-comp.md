@@ -2,8 +2,6 @@
 
 > Reality is computation.
 
----
-
 Define:
 - **Form**: Anything that manifests.
 - **State**: The arrangement of forms at one instant.
