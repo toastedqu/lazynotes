@@ -54,6 +54,6 @@ You are action. You are computation. So, you are already at the point where none
 - *"But why don't I feel like it?"* A thought. A narrative. Not you.
 - *"DUDE SHUT THE FUCK UP WHAT'S THE SOLUTION???"* A thought. An emotion. A narrative. Not you.
 
-But I get it. As mentioned in Chapter 2, there's no escape from the illusion realm for us humans, so all these philosophical talks can't really do much to our brain. It may enlighten you today, and tomorrow you will wake up being trapped in the delusions as usual.
+But I get it. As mentioned in Chapter 2, there's no escape from the illusion realm for us humans, so all these philosophical talks can't really do much for our brain. It may enlighten you today, and tomorrow you will wake up being trapped in delusions as usual.
 
 We need practice.
