@@ -6,6 +6,8 @@
 
 3. Surrender to computation.
 
-4. You are action.
+4. Forgive yourself.
 
-5. Have fun.
+5. You are action.
+
+6. Have fun.
