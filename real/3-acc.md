@@ -2,58 +2,107 @@
 
 > Surrender to computation.
 
-In theory, there can be 2 types of computation:
-- **Dependent Origination**: The natural, universal computation.
-- **Intentional Action**: The computation invoked by a conscious intention.
+Define external computation as dependent origination, and internal computation (i.e., you) as intentional action.
 
-In reality, everything is dependent origination. We differentiate for the sake of explanation.
+To live an authentic, peaceful life, you need to remember one thing and one thing only:
 
-Let's use computation in place of dependent origination.
+> You are action.
 
-- All the impulses in your brain? Computation.
-- All the thoughts in your mind? Computation.
-- All the emotions in your body? Computation.
-- The self, the society, the narratives? Computation.
+An action is a computation, a state transition, a change, a process.
+
+You are internal computation. You are intentional action. You make decisions. You take actions. That's it. There's nothing more to you in reality.
+
+Everything else is an illusion directed by external computation.
+
+- All impulses in your brain? **External**.
+- All thoughts in your mind? **External**.
+- All emotions in your body? **External**.
+- The "self", the narratives, the events happening around you? **External**.
+
+&nbsp;
+
+## The Manipulation
+External computation takes control of you by manipulating 3 levers: **attention, frame, emotion**.
+
+### Attention
+The human brain is optimized for **perceived survival & reproduction**. Beyond feeding delusions, the word **"perceived"** causes a major issue:
+
+**The brain automatically prioritizes perceived targets.**
+
+There are 2 fundamental rules of attention in the human brain:
+- There is no central agent in the brain that chooses what to pay attention to.
+- Attention is scarce. Whatever one target takes, no other target gets.
+
+Since the brain automatically prioritizes this external bullshit, no attention is automatically assigned to you. Your time, your energy, your resources, etc. are flowing out of you into this external bullshit. By the time you come to your senses, you have nothing left for yourself.
+
+&nbsp;
+
+### Frame
+Frame is your action plan, your model, your policy, your compass for internal computation.
+
+Perceived survival marks external objects or events as critical to you. Actual survival says you only truly need sustainable capabilities to obtain food, water, air, shelter, clothing, and sleep.
+
+Perceived reproduction marks each hypergamous reproduction opportunity as precious to you. Actual reproduction says your own attractiveness and value are what truly gets you compatible mating opportunities.
+
+External computation gaslit you into thinking all that external bullshit matters. For actual objectives, nothing matters more than your own capability to meet actual survival & reproduction.
+
+For objectives you define yourself, nothing matters more than your frame.
+
+When you live on autopilot, you have no frame. External computation wrote a fake one for you, optimizing for perceived objectives you never signed up for.
+
+&nbsp;
+
+### Emotion
+Pain is a direct signal that your perceived objectives are at stake. Every negative scenario results in pain. Every negative emotion originates from pain. Pain is biologically difficult for the brain to ignore, so the brain takes immediate action to handle the situation, to ensure your perceived survival & reproduction.
+
+As soon as external computation presses the "Pain" button, pain biologically takes over your attention, your frame, your body, your mind, all of you.
+
+Pleasure is a direct signal that your perceived objectives are secured. Every positive scenario results in pleasure. Every positive emotion originates from pleasure. Pleasure is biologically satisfying for the brain, so the brain tends to repeat actions that lead to pleasure, to ensure your perceived survival & reproduction.
+
+As soon as external computation presses the "Pleasure" button, pleasure biologically takes over your attention, your frame, your body, your mind, all of you.
+
+Two sides of the same coin.
+
+&nbsp;
+
+### The Depletion
+The 3 levers don't work independently. External computation mixes them together to drain you. Each narrative from external computation evokes a cocktail of emotions in you, taking your attention away and dictating your actions.
+
+2 issues:
+1. You waste everything on bullshit objectives you didn't sign up for.
+2. You waste everything on external computation, instead of internal computation.
+
+Perceived objectives depend on external computation. Actual objectives depend on internal computation.
+
+Through millions of years of evolution, external computation came to dominate internal computation by default.
+
+&nbsp;
+
+## The Fallacy
+The most common misconception at this stage is to carve out a "self" for internal computation, one that fights external computation.
+
+No. There is no fight, no resistance, no revolution, for there is no participant. Dependent origination is computation. Intentional action is computation. They are computation. You are computation. There is no "self" in reality. We are all computation. Who fights whom?
 
 Since reality is computation, and we are slaves to computation, we cannot do anything about it.
 
-But, we don't have to do anything at all.
+But **we don't have to do anything about it.**
 
 - Computation is just there, doing its thing.
 - You are just here, doing your thing.
 
 **Surrender** means **"Let computation do its thing. Let me do my thing."**
 
-&nbsp;
+- All impulses in your brain? **Not you**.
+- All thoughts in your mind? **Not you**.
+- All emotions in your body? **Not you**.
+- The "self", the narratives, the events happening around you? **Not you**.
 
-## The Fallacy
-A common misconception is to separate a "self" from the movie directed by computation, as if "Oh I am not an actor in the movie. I am the audience!"
+You are action. You define your action. You pay attention to your action. You act.
 
-No. There is no "self" anywhere in reality. Intentional action IS computation. You (intentional action) are NOT separable from computation. You ARE a slave to computation. There is NO escape.
+Impulses come and go. Thoughts come and go. Emotions come and go. People come and go. Objects come and go. Events come and go. Narratives come and go.
 
-*But you just separated them into two different entities?* Correct. In the illusion realm, any computation that is not an intentional action from your consciousness is **NOT YOU**.
+**You act amid the chaos.**
 
-- All the impulses in your brain? **Not you.**
-- All the thoughts in your mind? **Not you.**
-- All the emotions in your body? **Not you.**
-- The self, the society, the narratives? **Not you.**
+They are computation. You are computation.
 
-Even the thought *"oh nice, none of these is me"* is **not you.**
-
-> You are action.
-
-An action is a computation, a state transition, a change, a process.
-
-An action is NOT an impulse, a thought, an emotion, a story, no. Those are delusions written by computation, but NOT computation itself.
-
-- *"Oh great! I don't need to give a fuck about all these bullshits anymore!"* A thought. A narrative. Not you.
-- *"But how do I get to the point where none of these delusions bother me?"* A thought. A narrative. Not you.
-
-You are action. You are computation. So, you are already at the point where none of these delusions have anything to do with you.
-
-- *"But why don't I feel like it?"* A thought. A narrative. Not you.
-- *"DUDE SHUT THE FUCK UP WHAT'S THE SOLUTION???"* A thought. An emotion. A narrative. Not you.
-
-But I get it. As mentioned in Chapter 2, there's no escape from the illusion realm for us humans, so all these philosophical talks can't really do much for our brain. It may enlighten you today, and tomorrow you will wake up being trapped in delusions as usual.
-
-We need practice.
+They do their things. You do your thing.

@@ -1,97 +1,103 @@
-# Appendix A. Mental Defects
+# Appendix: Mental Defects
 
-In Chapter 2, we demonstrated how the illusory sense of self was created by computation. In this chapter, I'd like to get back into the illusion realm and discuss common mental defects of humans rooted within the "self" identity.
+Chapter 2 showed how computation produces the illusory "self". This appendix returns to the realm of illusion and examines common mental defects rooted in the "self".
 
 &nbsp;
 
-## A.1 Insecurity
-Insecurity is the pinnacle of ALL mental issues. I struggle to find a satisfactory official definition of insecurity, but at a fundamental level, it means "lack of safety".
+## Insecurity
+Insecurity is a chronic lack of perceived safety. It is the most common root of mental defects.
 
-When you talk to psychologists, they will typically map insecurity to some childhood trauma. While true, that's not the root cause of insecurity. You already know the root cause - the illusory sense of "self". See, "self" does not know it is an illusion or in an illusory game. Even if it knows, reality eradicates its very existence, so it actively fights against reality. 
+Psychology typically traces insecurity to childhood trauma. Trauma is a trigger, not the root cause. The root cause is the illusory "self". The "self" does not know it is an illusion inside an illusory game. Even if it knew, reality would erase its very existence. So the "self" fights reality.
 
-When we were a child, we didn't know shit about the world, and we were totally powerless in every way. So, it was our parents' job to make us feel safe. Now, the problem is, most parents don't really know how to be a parent, not mentioning being a good one. Don't be too harsh on them. It was their first time too, and even if you were lucky to be the second or third or a younger sibling, that adds up to what? Twice or thrice your parents have experienced being a parent? It's only fair they don't really know how to foster a child. So? They mess up. They make mistakes. They don't provide you sufficient safety, or they provide you too much safety, or they provide you safety inconsistently. You know computation. Things change all the time. You'd be hitting a lottery to have both parents providing you with consistent safety at the right dosage throughout your entire childhood.
+A child knows almost nothing about the world and is powerless in every way. Parents are responsible for making the child feel safe. Most parents do not know how to parent, let alone parent well. This is not a moral failure. Most parents raise only one to three children, so they never get much practice. They make mistakes. They provide too little safety, too much safety, or inconsistent safety. Everything changes, so consistent safety at the right dose from both parents throughout childhood is a lottery win.
 
-But parents aren't the only factor here. As a child, you meet a bunch of different people who can easily harm you - teachers, siblings, family, peers, bullies, and even strangers. Repeated shaming, nitpicking, chronic criticism, emotional neglect, etc. They all damage your sense of safety. Even if you are blessed with a pair of good parents, you'd be hitting a jackpot to be loved and protected consistently by everyone at the right dosage throughout your entire childhood.
+Parents are not the only factor. A child meets many people who can harm them: teachers, siblings, relatives, peers, bullies, and strangers. Repeated shaming, nitpicking, chronic criticism, and emotional neglect all damage the sense of safety. Even with good parents, consistent love and protection from everyone throughout childhood is a jackpot.
 
-Suppose you do hit the jackpot. You think you have total safety now? Fuck no. Remember the reality - **You are a slave to computation**. Computation spent centuries to build a totally defective prior in your DNA, which hardwires you to seek social approval constantly. Why are humans social creatures? Because of computation. Ancestral humans literally couldn't survival on their own, so they had to socialize and form tribes. Once excluded from a tribe, they literally die. So? Your brain learns to avoid social rejection and exclusion at all costs. Why does romantic rejection typically hurt more than other types of rejections? If an ancetral human was excluded from reproduction, they literally die without leaving any descendant (which, for some reason, computation forces us to care about). So? Even if everyone actually loves you consistently, your brain is STILL hardwired to seek reassurance of safety. We are literally born with insecurity.
+Even the jackpot does not bring total safety. **You are a slave to computation.** Millions of years of evolution built a defective prior into the brain: seek social approval constantly. Ancestral humans could not survive alone. Exclusion from the tribe meant death. So the brain learned to avoid rejection and exclusion at all costs.
 
-Therefore, at some point, you will feel unsafe. If that feeling gets addressed in time somehow, good. It goes away, and your baseline is still safety. If not, this temporary feeling will linger and gradually evolve into insecurity, shaping how you see the world and yourself. This can manifest in many ways socially (they are NOT mutually exclusive!):
+Romantic rejection typically hurts more than other rejections. An ancestral human excluded from reproduction left no descendants—an outcome computation forces us to care about for an unknown reason. So even if everyone loves you consistently, your brain still seeks reassurance of safety. Humans are born with insecurity.
+
+At some point, everyone feels unsafe. If the feeling is addressed in time, it passes, and the baseline stays safe. If not, it lingers and hardens into insecurity, which shapes how you see the world and yourself. Social manifestations (not mutually exclusive):
 
 - **Dependence on external validation & attention**
-    - **Attention-seeking**: You perform. You exaggerate. You brag. You post on social media. You lie. You create drama. You just want to be seen by people to feel socially safe.
-    - **People-pleasing**: You sacrifice your personal needs and boundaries to make others happy, just so that others can like you or at least approve you to make you feel safe.
-    - **Materialism**: Oh this is a motherfucker. You measure self-worth through external possessions or prestige so that you are seen as superior to others to feel safe. All social media companies exploit and amplify this mental defect of humans for their own profits.
-- **Ego fragility & Defensiveness**
-    - **Hypersensitivity**: You tend to treat any human feedback as a personal attack, just so that you can always defend yourself in time and feel safe.
-    - **Blame-shifting**: You refuse to admit your own mistakes or apologize to victims just so that you are not excluded from the social group. You'd rather anyone else to be blamed and excluded so that you feel safe.
-    - **Arrogance**: You project artifical superiority onto yourself so that you are unlikely to be excluded from the social group. You step on others so that they are always in an inferior position to you so that you feel safe. The key is "artificial". Truthfully, you doubt your own worth.
-    - **Passive-aggressiveness**: You express hidden hostility instead of confronting issues directly, just so that 1) you don't have to place yourself in conflicts which are dangerous; 2) you are still able to express your displeasure.
-    - **Comparison**: You constantly measure yourself against others to see if you are in a safe position socially. You envy others' success. You tear others down and laugh when others stumble so that you feel safe.
-    - **Gossip & Drama**: This is closely tied to comparison. You constantly talk about others behind their back. You purposefully create drama to bring others down just so that you feel safe. I've been on the receiving end of this quite often. I got so used to this that when it happens I genuinely find it adorable.
-    - **Imposter syndrome**: Frankly, I suffer from this quite a lot. I dismiss any evidence of my own success and competence as luck or fraud. I never went to my graduation ceremonies. I hated compliments and positive feedback since childhood. Whenever I achieved something, I couldn't give less fucks about it but instead started the next item on my checklist immediately. I feel like a total fraud despite full knowledge of actual frauds.
-    - **Perfectionism**: This is my worst enemy. Basically, I set impossible standards for everything to preempt social judgment (which was never there btw). I'd rather quit immediately than working on something that cannot be perfect ever. Whenever anything is imperfect, it literally triggers OCD in me.
+    - **Attention-seeking**: You perform. You exaggerate. You brag. You post on social media. You lie. You create drama. You want to be seen so you feel socially safe.
+    - **People-pleasing**: You sacrifice your own needs and boundaries to make others happy, so they like you or at least approve of you.
+    - **Materialism**: You measure self-worth through possessions and prestige, so others see you as superior. Social media platforms exploit and amplify this defect for profit.
+- **Ego fragility & defensiveness**
+    - **Hypersensitivity**: You treat any feedback as a personal attack, so you are always ready to defend yourself.
+    - **Blame-shifting**: You refuse to admit mistakes or apologize, so the group does not exclude you. You would rather someone else be blamed and excluded.
+    - **Arrogance**: You project superiority so the group is unlikely to exclude you. You step on others to keep them below you. The superiority is artificial. Underneath, you doubt your own worth.
+    - **Passive-aggressiveness**: You express hidden hostility instead of confronting issues directly. This lets you 1) avoid conflict, which feels dangerous, and 2) still express displeasure.
+    - **Comparison**: You constantly measure yourself against others to check your social position. You envy others' success. You tear others down and laugh when they stumble.
+    - **Gossip & drama**: Comparison, spoken aloud. You talk about others behind their backs. You create drama on purpose to bring others down.
+    - **Imposter syndrome**: You dismiss evidence of your own success and competence as luck or fraud. You skip celebrations of your own achievements. You deflect compliments. You finish one goal and start the next immediately, without registering the win. You feel like a fraud, even though you know what actual fraud looks like.
+    - **Perfectionism**: You set impossible standards for everything to preempt social judgment that usually never comes. You would rather quit than work on something that can never be perfect. Any imperfection triggers compulsive distress.
 
-Insecurity is actually one critical reason why Buddhist practice is overpowered. You see, all insecurities originate from your sense of "self". If you alleviate your self-attachment, you actually resolve all insecurities.
+All insecurity originates from the "self". Dissolve attachment to the "self", and insecurity dissolves with it. This is why Buddhist practice is so effective against insecurity.
 
-The next few chapters are still tied to insecurity, but they go way deeper in different directions compared to the general social insecurities I described above.
+The next sections stay tied to insecurity but go deeper in different directions.
 
 &nbsp;
 
-## A.2 Uncertainty
-We've already addressed this briefly in Chapter 2. This triggers a different type of insecurity - direct threats to survival & reproduction.
+## Uncertainty
+Uncertainty triggers a different insecurity: direct threats to perceived survival & reproduction.
 
-If you know an outcome is certainly good, you will feel safe and happy, patiently waiting for the outcome to come. If you know an outcome is certainly bad, you will take your time to prepare for it and reduce potential harm, so you also feel safe.
+A certainly good outcome feels safe: you wait for it. A certainly bad outcome also feels safe: you prepare for it and reduce the harm.
 
-If you do NOT know what the outcome will be, you cannot prepare for it. You can technically prepare for the worst-case scenarios, but you still don't know whether your preparations are sufficient or a huge waste of efforts. Our brain actually runs a deeper level of uncertainty analysis using the risk-return model, weighing potential gains against possible losses, just to cope with inevitable uncertainties just so that it can feel safe. The problem is, since uncertainty is uncertainty, no matter how good a risk-return model is, it can never fully eliminate the threat. There's always the "what-if" factor lingering in the back of your mind, which causes your distrust in your own risk-return assessment and your discomfort with ambiguity.
+An unknown outcome cannot be prepared for. You can prepare for the worst case, but you cannot know whether the preparation is enough or wasted. The brain copes with a risk-return model, weighing potential gains against possible losses. No risk-return model eliminates uncertainty. The "what-if" lingers. You distrust your own assessment and stay uncomfortable with ambiguity.
 
-As mentioned in Chapter 2, uncertainty is directly tied to control. You really only want to control certain things to eliminate uncertainty, but even then, uncertainty ALWAYS exists due to the nature of computation, and control is the biggest joke in human society.
+Uncertainty is tied to control. You want to control things to eliminate uncertainty. Yet ALL INFO is unreachable, so uncertainty always exists. Control is the biggest joke in human society.
 
-Almost everyone dislikes uncertainty. The few who can genuinely sit within uncertainties have truly mastered the game of computation. Here are some ways people are intolerant of uncertainty (again, not mutually exclusive):
+Almost everyone dislikes uncertainty. The few who can sit with uncertainty have mastered the game of computation. Forms of intolerance of uncertainty (not mutually exclusive):
 
-- **Hyperfixation**
-    - **Overthinking**: You overthink everything you care about endlessly just to eliminate all possibility of error to sedate yourself with the sense of safety.
-    - **Catastrophizing**: This is a subset of overthinking, but in the most negative way possible. You list out all possible worst-case scenarios and jump into them right away as if they are real. Why? So that you familiarize yourself with how suffering feels like in advance.
-    - **Risk aversion**: You absolutely hate risk and try to avoid it whenever possible. Risk means potential losses, and loss aversion was already explained in Chapter 2.
-    - **Distrust**: You always assume hidden agenda (esp. negative ones) in people you are not familiar with, and hidden agenda means potential harm, which makes you unsafe. Prior assumptions guide your caution.
-    - **Cynicism**: I am a huge victim of this. This is tied to distrust on a global level except there actually are plausible evidence for this, so I feel justified in my caution and suspicion to make myself feel superior and safe.
-- **Control**:
-    - **Micromanagement**: You do NOT trust others for stuff you care about. You refuse to delegate power to others and want to oversee everything out of fear of imperfect outcomes.
-    - **Stubbornness**: You'd rather cling to familiar, dysfunctional patterns over unfamiliar, potential improvements. What if the unfamiliar stuff fails? You hate changes.
-    - **Overplanning**: You try to plan for every possible outcome for stuff you care about, which costs you a significant amount of time, energy, attention, and maybe external resources. In the end, an outcome that you did NOT account for might actually show up and you are fucked.
-    - **Avoidance**: This is actually the ultimate form of control - no control. "If I cannot control this, I might as well just give up completely!" You avoid outcomes. You avoid conflicts. You avoid responsibilities. Heck, you avoid your own emotions. All these just to make you feel safe in your comfort zone, because there lies certainty.
+- **Hypervigilance**
+    - **Overthinking**: You think endlessly about everything you care about, trying to eliminate every possible error and sedate yourself with a sense of safety.
+    - **Catastrophizing**: Overthinking aimed at the worst case. You list every worst-case scenario and live through each as if it were real. You rehearse suffering in advance.
+    - **Risk aversion**: You avoid risk whenever possible. Risk means potential loss.
+    - **Distrust**: You assume unfamiliar people have hidden agendas, especially hostile ones. A hidden agenda means potential harm. Your prior assumptions drive your caution.
+    - **Cynicism**: Distrust at a global scale. Some evidence supports it, so you feel justified. Suspicion makes you feel superior and safe.
+- **Control**
+    - **Micromanagement**: You do not trust others with anything you care about. You refuse to delegate and oversee everything, out of fear of imperfect outcomes.
+    - **Stubbornness**: You cling to familiar, dysfunctional patterns rather than try unfamiliar improvements. The unfamiliar might fail. You hate change.
+    - **Overplanning**: You plan for every possible outcome, at a large cost in time, energy, attention, and resources. An outcome you did not plan for can still show up, and then you are fucked.
+    - **Avoidance**: The ultimate form of control: no control. "If I cannot control this, I might as well give up completely." You avoid decisions. You avoid conflict. You avoid responsibility. You even avoid your own emotions. Your comfort zone feels safe because it feels certain.
 
-## A.3 Egocentrism
-We kinda talked about "ego" in Chapter A.1, but that was for social insecurity. Egocentrism is more about how we view ourselves as the center of everything and how that affects our interactions and decisions. By default, we treat our own perspective as the center of reality, which we already debunked as utter bullshit in previous chapters. Essentially, computation created an illusory game on a societal layer, but each person possesses another layer of illusion upon the social illusion, which makes it nearly impossible for anyone to see things clearly. I will simply list out the symptoms:
+&nbsp;
+
+## Egocentrism
+The Insecurity section covered ego in a social context. Egocentrism is about treating yourself as the center of everything, and how that shapes interactions and decisions. By default, we treat our own perspective as the center of reality. Chapters 1 and 2 show that no such center exists. Society runs on a collective narrative, and each person stacks an individual narrative on top. Two layers of illusion make clear sight nearly impossible. Symptoms:
 
 - **Entitlement**
-    - **Main-character syndrome**: You see yourself as the main character in your life story & assume others revolve around you. Honestly, in your story, this is true. You are the main character in your story. However, the gap between the main character and the NPCs makes you feel special and entitled. You tend to treat others below you. You tend to neglect others' perspectives. Why would you care, right? You are the main character after all (lol moron).
-    - **Narcissism**: This goes beyond just main-character syndrome. If you are the main character in the story, you may at least make the story interesting and treat some NPCs as special people you genuinely care about. If you are a narcissist, everything is about you. The existence of those NPCs itself is about you. You aren't the main character. You are the writer. Every NPC is just a pawn for your utility. Their needs don't matter. They don't matter at a human level. They aren't just below you, they are tools. You manipulate people for your own benefit because you genuinely don't see them as humans like you. In fact, if you are a narcissist, you are either smiling at the text right now or completely unaware of it.
-    - **Take things for granted**: You assume people and resources will always be there for you, which can lead to neglecting their value until it's too late. This is actually a lighter issue than everything else listed on the page, but this leads to ingratitude, which may push those people and resources away. When you lose the thing, you see its value. So stay grateful.
-    - **Double standards**: This is an underrated motherfucker. I'd say EVERYONE has some level of double standards. If two people take the exact same action in the exact same situation, you tend to judge the exact same outcomes differently simply because of the difference in the two people. Gender bias. Racial bias. Attraction bias. Various human-level biases.
+    - **Main-character syndrome**: You see yourself as the main character of your life story and assume others revolve around you. Within your story, you are the main character. The problem is the gap between you and the NPCs. It makes you feel special and entitled. You treat others as beneath you. You neglect their perspectives. You are the main character, after all.
+    - **Narcissism**: Beyond main-character syndrome. A main character at least keeps the story interesting and treats some NPCs as people worth caring about. A narcissist makes everything about themselves, including the existence of the NPCs. You are not the main character. You are the writer. Every NPC is a pawn for your utility. Their needs do not matter. They do not matter as humans. They are not below you; they are tools. You manipulate people because you do not see them as humans like you.
+    - **Taking things for granted**: You assume people and resources will always be there, and neglect their value until it is too late. This is milder than the rest, but it breeds ingratitude, which pushes those people and resources away. Stay grateful.
+    - **Double standards**: Everyone has some. Two people take the same action in the same situation, and you judge the outcomes differently because of who they are. Gender bias. Racial bias. Attraction bias. Many more.
 - **Belief protection**
-    - **Comfirmation bias**: This is also another underrated motherfucker. As discussed, you can only see the world through your own lens, but your own lens is crafted by years of computation, so you tend to favor information that confirms your existing beliefs and ignore what contradicts them.
-    - **Emotional reasoning**: The good old topic - "logic vs emotion". EVERYONE is a victim of this. You short-circuit logical inference based on concrete factual evidence and let emotions dictate your conclusions. This is actually the ONLY reason why human society is full of bullshits and joy at the same time. If everyone thinks logically, the world would have been totally distopian.
-    - **Sunk cost fallacy**: Oh this is also another underrated motherfucker. You know why people obsess or cling to things that have already failed? Because they've invested too much time, energy, attention, emotions, money, efforts, etc. into the things. They think giving up would waste all that investment, so they choose to stay in clearly unfavorable situations. Best example - staying in the friend zone.
-    - **Dunning-Kruger effect**: i.e., overconfidence. You mistake surface familiarity for genuine competence.
-- **Tribal extension**: This seems social but is at its core centered at the "self".
-    - **Virtue signaling / Moral high ground**: You represent a specific type of social group & represent yourself as morally superior to others to boost your own image. You don't genuinely give a fuck about the actual issue.
-    - **Group-thinking**: You prioritize ideas that fit group harmony over independent thoughts. This differs from people-pleasing because you are not trying to change your opinion to fit others. You are trying to change others' opinions to fit the group's (or actually, yours).
-    - **In-group bias**: You favor members of your own group over outsiders, simply because they are in the group.
-    - **Blind loyalty**: You show an unusual degree of kindness and tolerance for the people in your own group even if their actions are total bullshits.
+    - **Confirmation bias**: You see the world only through your own lens, and computation shaped that lens over years. You favor information that confirms your beliefs and ignore what contradicts them.
+    - **Emotional reasoning**: The old "logic vs emotion" problem. Everyone does it. You skip inference from evidence and let emotions dictate conclusions. It is also a major reason human society holds both bullshit and joy. If everyone thought purely logically, the world would be dystopian.
+    - **Sunk cost fallacy**: You cling to failed things because you invested time, energy, attention, emotion, money, and effort in them. Giving up feels like wasting that investment, so you stay in clearly unfavorable situations. Classic example: staying in the friend zone.
+    - **Dunning-Kruger effect**: You mistake surface familiarity for competence, so you overestimate yourself.
+- **Tribal extension**: Looks social, but centers on the "self".
+    - **Virtue signaling / Moral high ground**: You align with a group and present yourself as morally superior to boost your image. You do not care about the actual issue.
+    - **Groupthink**: You put group harmony above independent thought. Unlike people-pleasing, you do not change your opinion to fit others. You change others' opinions to fit the group's—which is really yours.
+    - **In-group bias**: You favor members of your own group over outsiders only because they are in the group.
+    - **Blind loyalty**: You show unusual kindness and tolerance toward your own group, even when its actions are total bullshit.
 
-## A.4 Pain Avoidance
-Everything above is pain avoidance, btw. When our survival and/or reproduction gets threatened, our brain is bound to signal us danger via pain. As mentioned in Chapter 3, computation designed pain to be physically uncomfortable so that you know to address the threat immediately to ensure survival and/or reproduction. It's all just computation.
+&nbsp;
 
-Unlike all previous mental defects, this one is super straightforward. Pain sucks. No one wants to feel pain, so everyone wants to avoid it. It's like reward hacking in the field of AI - Pain was originally a threat signal, but since it feels so terrible, we can simply avoid it to feel safe again. Essentially, we deceive ourselves with illusory safety to avoid feeling pain and ignore the actual threat. Our brain cheats itself.
+## Pain Avoidance
+Every defect above is also pain avoidance. When perceived survival or reproduction is threatened, the brain signals danger through pain. Pain is biologically difficult to ignore, so the brain acts on the threat immediately. It is all computation.
+
+In its direct form, pain avoidance is simple. Pain hurts. Nobody wants it. So everyone avoids it. This resembles reward hacking in AI. Pain is a threat signal, and muting the signal is easier than removing the threat. We deceive ourselves with illusory safety and ignore the actual threat. The brain cheats itself.
 
 - **Discomfort avoidance**
-    - **Procrastination**: YES! The ultimate motherfucker that everyone has experienced at some point in life. Growth requires friction, and friction registers as pain, so you delay tasks you perceive as pain.
-    - **Laziness**: Computation built you to hoard calories because starvation used to be a real threat, so your brain rebrands stagnation as "rest" and keeps you parked in your comfort zone.
-    - **Conflict avoidance**: You swallow your frustration and let problems rot just to dodge the immediate sting of confrontation. You trade 5 minutes of sharp discomfort for months of silent misery.
-    - **Instant gratification**: You trade long-term gains for cheap, immediate dopamine hits. Ancestral environments didn't guarantee tomorrow, so computation hardwired your brain to grab whatever feels good right now. Well... That becomes a problem now...
-- **Numbing**:
-    - **Addiction**: LOL. The hardcore version of instant gratification. Alcohol, drugs, gambling, porn, binge eating, etc., all of them manually hijack your neurochemistry to mute threat signals and manufacture fake safety. Your brain is now wired for reward hacking.
-    - **Learned helplessness**: You quit before even trying because failure hurts, and you've failed so many times you assume you always fail. If you convince yourself you have zero agency, you never have to bear the pain of disappointment.
-    - **Emotional numbness**: You shut down your ability to feel anything so the bad stuff can't reach you. The catch is that you can't selectively mute pain. You kill your capacity for joy along with it and try to turn yourself into an emotionless robot.
-    - **Rationalization**: YES. Even rationalization itself can be another form of pain avoidance. Your brain acts as a full-time defense attorney, fabricating neat excuses after the fact to justify cowardly or self-destructive choices. It shields you from the pain of guilt, regret, and admitting you fucked up.
-    - **Toxic positivity**: This is probably the worst, societal level copium. You slap fake optimism over real suffering so you don't have to process it. Everyone shares verbal anesthesia with each other as if that solves anything.
+    - **Procrastination**: Everyone has done it. Growth requires friction, and friction registers as pain, so you delay tasks you perceive as painful.
+    - **Laziness**: Starvation used to be a real threat, and brains that conserved calories survived. So your brain rebrands stagnation as "rest" and keeps you parked in your comfort zone.
+    - **Conflict avoidance**: You swallow your frustration and let problems rot to dodge the immediate sting of confrontation. You trade 5 minutes of sharp discomfort for months of silent misery.
+    - **Instant gratification**: You trade long-term gains for cheap, immediate dopamine hits. Ancestral environments did not guarantee tomorrow, so computation hardwired the brain to grab whatever feels good now. In modern abundance, that wiring backfires.
+- **Numbing**
+    - **Addiction**: Instant gratification at its most extreme. Alcohol, drugs, gambling, porn, binge eating, etc. directly hijack your neurochemistry to mute threat signals and manufacture fake safety. Your brain becomes wired for reward hacking.
+    - **Learned helplessness**: You quit before trying because failure hurts, and you have failed so often that you assume you always will. If you have zero agency, you never have to bear the pain of disappointment.
+    - **Emotional numbness**: You shut down all feeling so the bad stuff cannot reach you. You cannot mute pain selectively, so joy dies with it. You turn yourself into an emotionless robot.
+    - **Rationalization**: Even reasoning can serve pain avoidance. Your brain acts as a full-time defense attorney, fabricating neat excuses after the fact to justify cowardly or self-destructive choices. It shields you from guilt, regret, and admitting you fucked up.
+    - **Toxic positivity**: Numbing at the societal level. You slap fake optimism over real suffering so you never have to process it. People trade verbal anesthesia as if it solves anything.
