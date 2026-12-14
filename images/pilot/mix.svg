@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 338">
+  <title>Weighted sum at sat</title>
+  <rect width="600" height="338" rx="18" fill="#f3f6f4"/>
+  <rect x="307" y="16" width="125" height="246" rx="14" fill="#d8f1e7"/>
+  <g font-family="system-ui,sans-serif" fill="#13373d" font-size="22" text-anchor="middle">
+    <g font-weight="600">
+      <text x="230" y="50">The</text><text x="369" y="50">cat</text><text x="508" y="50">sat</text>
+    </g>
+    <path d="M170 132H565M170 208H565" stroke="#aebfba" stroke-width="1.5"/>
+    <path d="M230 132v-28M369 132V76M508 132v-28" stroke="#13776a" stroke-width="68"/>
+    <g font-size="19" text-anchor="start">
+      <text x="23" y="154">Weight</text>
+      <text x="23" y="193">Value</text>
+      <text x="23" y="241">Contribution</text>
+    </g>
+    <text x="230" y="157">¼</text><text x="369" y="157">½</text><text x="508" y="157">¼</text>
+    <text x="230" y="194">2</text><text x="369" y="194">8</text><text x="508" y="194">2</text>
+    <g font-weight="650">
+      <text x="230" y="242">0.5</text><text x="369" y="242">4</text><text x="508" y="242">0.5</text>
+    </g>
+    <rect x="20" y="274" width="560" height="48" rx="10" fill="#12383e"/>
+    <text x="300" y="306" fill="#fff">Output at sat:   0.5 + 4 + 0.5 = 5</text>
+  </g>
+</svg>

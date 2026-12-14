@@ -1,0 +1,93 @@
+article:has(.trails, .trailhead) .myst-fm-block {
+  margin-bottom: 0;
+}
+
+article:has(.trails, .trailhead) .myst-fm-block-header {
+  display: none;
+}
+
+.trails {
+  gap: 1.25rem;
+  padding-top: 1.25rem;
+}
+
+.trails img {
+  width: 100%;
+  margin-block: 0;
+  border-radius: 0.7rem;
+}
+
+.trails strong {
+  font-size: 1.22rem;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.trails a {
+  text-decoration: none;
+  margin-block: 0;
+  border-radius: 1rem;
+}
+
+.trails .myst-card-body {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+}
+
+.trails a p {
+  margin: 0.8rem 0 0;
+}
+
+.trails a p:last-child {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.trails a:focus-visible {
+  outline: 3px solid #0d9488;
+  outline-offset: 3px;
+}
+
+.trails a p:last-child,
+.trailhead {
+  color: #0f766e;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.dark .trails a p:last-child,
+.dark .trailhead {
+  color: #5eead4;
+}
+
+.trailhead {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.takeaway {
+  border-inline-start: 3px solid #0d9488;
+  padding-inline-start: 1.15rem;
+  margin-block: 1.7rem;
+}
+
+.experiment img {
+  width: 100%;
+  margin-block: 0.8rem;
+  border-radius: 0.6rem;
+}
+
+.experiment .myst-tab-item-header {
+  min-width: 5rem;
+  padding: 0.65rem 1rem;
+  text-align: center;
+}
+
+.experiment .myst-tab-item-text {
+  padding: 0;
+}
+
+.experiment .myst-tab-item-body {
+  box-shadow: none;
+}

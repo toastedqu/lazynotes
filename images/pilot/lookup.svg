@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 294">
+  <title>Position five maps to the second slot of physical block two</title>
+  <rect width="600" height="294" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui,sans-serif" fill="#12383e" text-anchor="middle" font-size="20">
+    <text x="300" y="38" font-size="24" font-weight="650">5 = 1 × 4 + 1</text>
+    <path d="M260 50L150 76M342 50L446 76" fill="none" stroke="#5a7d77" stroke-width="2.5"/>
+    <text x="150" y="99">Table entry 1</text>
+    <text x="446" y="99">Slot offset 1</text>
+    <g font-size="17">
+      <text x="106" y="135">0</text><text x="194" y="135">1</text>
+      <text x="349" y="135">0</text><text x="414" y="135">1</text><text x="479" y="135">2</text><text x="544" y="135">3</text>
+    </g>
+    <rect x="65" y="146" width="82" height="56" rx="9" fill="#dbe2df"/>
+    <rect x="153" y="146" width="82" height="56" rx="9" fill="#913d13"/>
+    <text x="106" y="181">7</text><text x="194" y="181" fill="#fff" font-weight="650">2</text>
+    <path d="M240 174h61m-10-9 10 9-10 9" fill="none" stroke="#913d13" stroke-width="3"/>
+    <rect x="318" y="146" width="61" height="56" rx="9" fill="#ffdcad"/>
+    <rect x="383" y="146" width="61" height="56" rx="9" fill="#913d13"/>
+    <rect x="448" y="147" width="126" height="54" rx="9" fill="none" stroke="#899e99" stroke-width="2" stroke-dasharray="4 4"/>
+    <path d="M511 150v48" stroke="#899e99" stroke-dasharray="4 4"/>
+    <text x="349" y="181">the</text><text x="414" y="181" fill="#fff" font-weight="650">mat</text>
+    <text x="150" y="235">Block table</text><text x="446" y="235">Block 2</text>
+    <text x="300" y="273" font-weight="650">Read block 2, slot 1.</text>
+  </g>
+</svg>

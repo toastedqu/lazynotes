@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+  <title>Harbor at dusk, second view</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#82bbbf"/><stop offset=".62" stop-color="#ffc18a"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#5eb7b2"/><stop offset="1" stop-color="#0e4856"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="360" fill="url(#sky)"/>
+  <circle cx="226" cy="127" r="55" fill="#ffedbd"/>
+  <path fill="#fff1d3" opacity=".65" d="M0 77h176q-10-11-46-9-18-29-53-12-24-6-34 8H0ZM338 101h262V80h-55q-42-17-60 5-23-6-44 7h-80Z"/>
+  <path fill="#829d99" d="M0 135l58-22 59 13 21-5 104 47 57-4 90-45 26 8 79-21 106 14v109H0Z"/>
+  <path fill="#437982" d="M0 141l81 5 64 33 63 10 42 20 136-49 93 3 121-36v109H0Z"/>
+  <path fill="#195363" d="M0 169l49-7 38 18 38 3 39 25 37 11H0Z"/>
+  <path fill="url(#sea)" d="M0 214h600v146H0Z"/>
+  <path stroke="#ffd496" stroke-width="4" opacity=".8" d="M176 218h95m-71 7h59m-53 9h73m-94 12h58m-32 12h44m-63 22h40m-18 16h45m-65 20h41m-12 18h31"/>
+  <path fill="#163f4a" d="M339 226l38-23 32-4 26-18 44 5 25-16 35 5 61-26v91l-103-4-75 5Z"/>
+  <path fill="#fce6bb" d="M431 194l10-103h26l9 103Z"/>
+  <path fill="#c14d35" d="M438 122h32l2 21h-36ZM433 166h41l2 18h-45Z"/>
+  <path fill="#123b47" d="M434 85h40v9h-40Zm5-23h30v23h-30Zm-6 0 21-17 21 17ZM450 100h8v12h-8Zm0 49h8v11h-8Z"/>
+  <path fill="#ffcf73" d="M443 67h8v14h-8Zm13 0h9v14h-9Z"/>
+  <path fill="#f4d4a3" d="M488 164h50v34h-50Z"/><path fill="#bc553b" d="M479 165l32-22 35 22Z"/>
+  <path fill="#103c48" d="M496 173h11v12h-11Zm18 0h13v25h-13ZM539 187l12-28h-5l11-32 11 32h-5l13 28ZM35 263h106l-12 14H50Z"/>
+  <path fill="#fff1cd" d="M86 202v56H47Z"/>
+  <path fill="#123b47" d="M88 197h3v67h-3Zm185 50h74l-12 10h-51Zm37-51h3v51h-3Z"/>
+  <path fill="#fff1cd" d="M307 202v41h-27Zm9 6v35h23Z"/>
+  <path stroke="#91d3c6" stroke-width="3" d="M20 230h40m95 32h25m-143 24h82m-43 9h79m133-27h58m18 19h82m32-30h106m-297 50h81m116 13h67M5 333h132"/>
+  <path fill="none" stroke="#183f48" stroke-width="3" d="M278 66q12-7 20 4 9-12 23-10m-4-18q9-4 16 3 6-9 16-7m-27 48q8-4 14 3 5-9 14-8"/>
+  <path fill="#103743" d="M600 268l-72 10-33 19-40 5-56 36-33 6-40 16h274ZM0 318l35-6 53 9 22 18 54 21H0Z"/>
+</svg>

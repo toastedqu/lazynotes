@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 329">
+  <title>Two passes of the decoder, one growing cache</title>
+  <defs>
+    <rect id="slot" width="85" height="56" rx="10"/>
+    <g id="prefix">
+      <use href="#slot"/><use href="#slot" x="93"/><use href="#slot" x="186"/>
+      <g fill="#12383e"><text x="42" y="36">The</text><text x="135" y="36">cat</text><text x="228" y="36">sat</text></g>
+    </g>
+  </defs>
+  <rect width="600" height="329" rx="18" fill="#f3f6f4"/>
+  <g text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" fill="#12383e">
+    <g font-size="17" font-weight="650" letter-spacing="1.5">
+      <text x="32" y="37" text-anchor="start">CACHED POSITIONS</text>
+      <text x="503" y="37">SAMPLED</text>
+    </g>
+    <path d="M421 15V247" stroke="#b5c9c5" stroke-dasharray="5 6" stroke-width="2"/>
+    <use href="#prefix" x="32" y="59" fill="#ffdcad"/>
+    <use href="#slot" x="311" y="59" stroke="#829694" stroke-dasharray="6 5" stroke-width="2" fill="none"/>
+    <use href="#slot" x="461" y="59" fill="#12383e"/>
+    <text x="504" y="95" fill="white">on</text>
+    <path d="M504 119Q504 145 473 145H381Q354 145 354 166" fill="none" stroke="#ac511e" stroke-width="3"/>
+    <path d="M347 159l7 12 7-12" fill="#ac511e"/>
+    <path d="M74 123v42m93-42v42m93-42v42" stroke="#19756b" stroke-dasharray="4 5" stroke-width="2.5"/>
+    <use href="#prefix" x="32" y="176" fill="#b4e6d7"/>
+    <use href="#slot" x="311" y="176" fill="#ffdcad"/>
+    <text x="354" y="212">on</text>
+    <use href="#slot" x="461" y="176" fill="#12383e"/>
+    <text x="504" y="212" fill="white">the</text>
+    <g font-size="18">
+      <path d="M33 242v7h269v-7m10 0v7h83v-7" stroke="#577772" stroke-width="2" fill="none"/>
+      <text x="167" y="275">3 reused</text><text x="354" y="275">1 new</text>
+      <text x="504" y="275">not cached</text>
+      <text x="300" y="309" font-weight="600">Pass 1: 3 stored out of 4.   Pass 2: 4 out of 5.</text>
+    </g>
+  </g>
+</svg>

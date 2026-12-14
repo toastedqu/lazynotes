@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 372">
+  <title>Which positions can read which words?</title>
+  <defs>
+    <g id="yes">
+      <rect width="95" height="45" rx="9" fill="#b4e6d7"/>
+      <circle cx="47.5" cy="22.5" r="7" fill="#11695f"/>
+    </g>
+    <g id="no">
+      <rect width="95" height="45" rx="9" fill="#e4e8e6"/>
+      <path d="M40 22.5h15" stroke="#81908f" stroke-width="3"/>
+    </g>
+  </defs>
+  <rect width="600" height="372" rx="18" fill="#f3f6f4"/>
+  <rect x="22" y="253" width="556" height="60" rx="13" fill="#ffdcad"/>
+  <g fill="#13373d" font-family="system-ui,sans-serif" font-size="22" text-anchor="middle">
+    <text x="348" y="32" font-size="17" font-weight="650" letter-spacing="2">WORDS AVAILABLE</text>
+    <text x="182" y="68">The</text><text x="292" y="68">cat</text>
+    <text x="402" y="68">sat</text><text x="512" y="68">on</text>
+    <g text-anchor="end" font-weight="600">
+      <text x="109" y="116">The</text><text x="109" y="174">cat</text>
+      <text x="109" y="232">sat</text><text x="109" y="290">on</text>
+    </g>
+    <use href="#yes" x="135" y="86"/><use href="#no" x="245" y="86"/><use href="#no" x="355" y="86"/><use href="#no" x="465" y="86"/>
+    <use href="#yes" x="135" y="144"/><use href="#yes" x="245" y="144"/><use href="#no" x="355" y="144"/><use href="#no" x="465" y="144"/>
+    <use href="#yes" x="135" y="202"/><use href="#yes" x="245" y="202"/><use href="#yes" x="355" y="202"/><use href="#no" x="465" y="202"/>
+    <use href="#yes" x="135" y="260"/><use href="#yes" x="245" y="260"/><use href="#yes" x="355" y="260"/><use href="#yes" x="465" y="260"/>
+    <g font-size="18" text-anchor="start">
+      <circle cx="69" cy="343" r="6" fill="#11695f"/><text x="85" y="349">can read</text>
+      <path d="M236 343h15" stroke="#81908f" stroke-width="3"/><text x="262" y="349">blocked</text>
+      <rect x="399" y="333" width="20" height="20" rx="4" fill="#ffdcad"/><text x="431" y="349">new row</text>
+    </g>
+  </g>
+</svg>

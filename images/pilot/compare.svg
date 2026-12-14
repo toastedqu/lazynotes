@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 318">
+  <title>Two explanations of a missed change</title>
+  <rect width="600" height="318" rx="18" fill="#f3f6f4"/>
+  <path d="M300 48V69H157V95M300 69H443V95M157 212V247H443V212M300 247V264" stroke="#678780" stroke-width="2.5" fill="none"/>
+  <g font-family="system-ui,sans-serif" font-size="20" text-anchor="middle" fill="#12383e">
+    <text x="300" y="37" font-weight="650">A sail appears in view A</text>
+    <rect x="23" y="92" width="268" height="132" rx="14" fill="#ffdcad"/>
+    <rect x="309" y="92" width="268" height="132" rx="14" fill="#b4e6d7"/>
+    <path d="M135 151h42l-42-44z" stroke="#913d13" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
+    <path d="M422 151h42l-42-44z" fill="#11695f"/>
+    <text x="157" y="180" font-weight="650">Detail lost</text>
+    <text x="157" y="206" font-size="18">Nothing to compare</text>
+    <text x="443" y="180" font-weight="650">Detail retained</text>
+    <text x="443" y="206" font-size="18">Comparison skipped</text>
+    <rect x="166" y="263" width="268" height="41" rx="20" fill="#12383e"/>
+    <text x="300" y="291" fill="#fff">“I saw no change.”</text>
+  </g>
+</svg>

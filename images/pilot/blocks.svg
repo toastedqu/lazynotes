@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 422">
+  <title>Two consecutive chunks of text in separate GPU blocks</title>
+  <defs>
+    <g id="first">
+      <rect width="242" height="46" rx="9" fill="#b4e6d7"/>
+      <path d="M61 5v36M121 5v36M181 5v36" stroke="#68b4a5"/>
+      <text x="31" y="30">The</text><text x="91" y="30">cat</text>
+      <text x="151" y="30">sat</text><text x="211" y="30">on</text>
+    </g>
+    <g id="second">
+      <rect width="121" height="46" rx="9" fill="#ffdcad"/>
+      <rect x="125" y="1" width="116" height="44" rx="8" fill="none" stroke="#899e99" stroke-width="2" stroke-dasharray="4 4"/>
+      <path d="M61 5v36" stroke="#c08b48"/><path d="M183 5v36" stroke="#899e99" stroke-dasharray="4 4"/>
+      <text x="31" y="30">the</text><text x="91" y="30">mat</text>
+    </g>
+  </defs>
+  <rect width="600" height="422" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui,sans-serif" font-size="20" text-anchor="middle" fill="#12383e">
+    <g font-size="17" font-weight="650" letter-spacing="1.7" text-anchor="start">
+      <text x="28" y="34">SENTENCE ORDER</text>
+      <text x="28" y="200">GPU MEMORY</text>
+    </g>
+    <use href="#first" x="28" y="54"/><use href="#second" x="324" y="54"/>
+    <path d="M149 100v14M445 100v14" stroke="#466c68" stroke-width="2"/>
+    <rect x="84" y="114" width="130" height="34" rx="17" fill="#11695f"/>
+    <rect x="380" y="114" width="130" height="34" rx="17" fill="#913d13"/>
+    <g fill="white" font-size="18"><text x="149" y="137">Block 7</text><text x="445" y="137">Block 2</text></g>
+    <path d="M26 166H574" stroke="#bacbc7"/>
+    <text x="67" y="249" fill="#913d13" font-weight="650">2</text>
+    <use href="#second" x="117" y="219"/><text x="471" y="249">new space</text>
+    <path d="M66 272v19" stroke="#678780" stroke-width="4" stroke-dasharray="3 5"/>
+    <path d="M117 281H573" stroke="#bacbc7" stroke-dasharray="5 6" stroke-width="2"/>
+    <text x="67" y="327" fill="#11695f" font-weight="650">7</text>
+    <use href="#first" x="117" y="297"/><text x="471" y="327">unchanged</text>
+    <text x="67" y="384" font-weight="650">8</text>
+    <rect x="117" y="354" width="242" height="46" rx="9" fill="#dbe2df"/>
+    <text x="238" y="384">another request</text><text x="471" y="384">occupied</text>
+  </g>
+</svg>

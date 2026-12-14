@@ -1,31 +1,43 @@
-# Lazynotes
-A minimalist knowledge collection for building Artificial Consciousness.
+# What can you see?
 
-Common notations: (section-specific notations take priority)
-- $ a $: scalar / variable
-- $ \textbf{a} $: vector
-- $ A $: matrix / random variable / upper bound
-- $ \mathbf{A} $: tensor (dim > 2)
-- $ \mathcal{A} $: set / special notation
-- $ \mathbb{A} $: common number set
+:::::{grid} 1 1 2 2
+:class: trails
 
-&nbsp;
+::::{card}
+:link: inference/attention.md
 
-- $ [] $: vector brackets
-- $ \{\} $: set brackets
-- $ || $: norm  (for continuous vectors) / count (for discrete vectors)
-- $ \# $: count
-- $ * $: arbitrary values
-- $ \hat{\ \ } $: estimator
-- $ a_\text{sub} $: index (subscript)
-- $ a^\text{sup} $: name (superscript)
+```{image} images/pilot/decoder-cover.svg
+:alt: The cat sat, viewed through three progressively wider fields of attention.
+:width: 100%
+```
 
-&nbsp;
+**How does a model read the past?**
 
-- $ m $: #samples per input batch
-- $ n $: #features per sample
-- $ i $: sample index
-- $ j $: feature index
-- $ k $: class index
-- $ x $: input
-- $ y $: output
+Follow six words from an attention score to an address in GPU memory.
+
+Start with causal attention
+::::
+
+::::{card}
+:link: mind/change-blindness.md
+
+```{image} images/pilot/harbor-a.svg
+:alt: A quiet harbor at sunset, with a lighthouse and sailboats.
+:width: 100%
+```
+
+**Did you see what changed?**
+
+Switch between two scenes. What can a missed change tell us about conscious experience?
+
+Try the experiment
+::::
+:::::
+
+**Interview soon?** [Try three questions without the notes.](interview.md)
+
+## Pick up in the middle
+
+[KV cache](inference/kv-cache.md) · Why predicting a word doesn't put it in memory yet.
+
+[PagedAttention](inference/paged-attention.md) · How six words fit into two scattered blocks.

@@ -4,143 +4,27 @@ project:
   authors:
     - name:
         literal: Q
-  github: executablebooks/jupyter-book
-  error_rules:
-    ## Repo convention: cross-link via implicit heading anchors (lowercase-hyphen).
-    - rule: reference-target-explicit
-      severity: ignore
+  github: toastedqu/lazynotes
   bibliography:
     - references.bib
   numbering:
     equation: false
+    figure: false
   exports:
     - format: pdf
       template: plain_latex_book
       output: exports/book.pdf
   toc:
     - file: intro.md
-    - title: Math
+    - title: Inside a decoder
       children:
-      - file: math/calc.md
-      - file: math/linalg.md
-      - file: math/diffeq.md
-      - title: Probability & Statistics
-        children:
-        - file: math/prob/basics.md
-        - file: math/prob/dist.md
-        - file: math/prob/limits.md
-        - file: math/prob/stats.md
-        - file: math/prob/process.md
-        - file: math/prob/bayes.md
-        - file: math/prob/sampling.md
-      - file: math/info.md
-      - file: math/decision.md
-      - file: math/compute.md
-      # - title: Geometry
-      #   children:
-      #   - file: math/geo/topology.md
-      #   - file: math/geo/manifold.md
-      #   - file: math/geo/data.md
-      #   - file: math/geo/highdim.md
-      #   - file: math/geo/info.md
-      #   - file: math/geo/ot.md
-      #   - file: math/geo/symmetry.md
-      #   - file: math/geo/repr.md
-    - title: ML
+        - file: inference/attention.md
+        - file: inference/kv-cache.md
+        - file: inference/paged-attention.md
+    - title: Consciousness
       children:
-        - file: ml/supervised.md
-        - file: ml/unsupervised.md
-        - file: ml/obj.md
-        - file: ml/optim.md
-        - file: ml/eval.md
-        - file: ml/misc.md
-    - title: DL
-      children:
-        - title: Basics
-          children:
-            - file: dl/basics/nn.md
-            - file: dl/basics/module.md
-            - file: dl/basics/activation.md
-        - title: Training
-          children:
-            - file: dl/train/optim.md
-            - file: dl/train/schedule.md
-            - file: dl/train/train.md
-            - file: dl/train/reg.md
-            - file: dl/train/issues.md
-        - file: dl/sys.md
-        - file: dl/theory.md
-        - title: Representation
-          children:
-            - file: dl/repr/ssl.md
-            - file: dl/repr/interp.md
-        - title: Generative
-          children:
-            - file: dl/gen/gen.md
-            - file: dl/gen/vae.md
-            - file: dl/gen/gan.md
-            - file: dl/gen/flow.md
-            - file: dl/gen/ebm.md
-            - file: dl/gen/diffusion.md
-        - file: dl/compress.md
-    - title: RL
-      children:
-        - file: rl/intro.md
-        - file: rl/value.md
-        - file: rl/policy.md
-        - file: rl/model.md
-    - title: NLP
-      children:
-      - file: nlp/transformer.md
-    #     - file: nlp/train.md
-      - file: nlp/token.md
-      - file: nlp/pos.md
-      - file: nlp/attn.md
-      - file: nlp/models.md
-      - title: Pre-Training
-        children:
-        - file: nlp/pre/obj.md
-      - title: Post-Training
-        children:
-        - file: nlp/post/sft.md
-        - file: nlp/post/rl.md
-        - file: nlp/post/kd.md
-      - title: Inference
-        children:
-        - file: nlp/infer/dec.md
-        - file: nlp/infer/cache.md
-      - file: nlp/eval.md
-      - file: nlp/harness.md
-      - file: nlp/ssm.md
-    #     # - file: nlp/rh.md
-    - title: CV
-      children:
-        - file: cv/image.md
-        - file: cv/cnn.md
-        - file: cv/vit.md
-    - title: Neuro
-      children:
-        - file: neuro/neuron.md
-        - file: neuro/coding.md
-        - file: neuro/network.md
-        - file: neuro/learning.md
-        - file: neuro/systems.md
-        - file: neuro/theory.md
-    - title: Cog
-      children:
-        - file: cog/foundations.md
-        - file: cog/perception.md
-        - file: cog/attention.md
-        - file: cog/representation.md
-        - file: cog/memory.md
-        - file: cog/learning.md
-        - file: cog/language.md
-        - file: cog/reasoning.md
-        - file: cog/decision.md
-        - file: cog/execution.md
-    # - title: Misc
-    #   children:
-    #     - file: misc/dsa.md
+        - file: mind/change-blindness.md
+    - file: interview.md
     - title: Reality
       children:
         - file: real/0-tldr.md
@@ -148,12 +32,14 @@ project:
         - file: real/2-delu.md
         - file: real/3-acc.md
         - file: real/4-lol.md
-        # - file: real/a-mental.md
-        # - file: real/b-frame.md
-        # - file: real/c-pov.md
+        - file: real/b-power.md
     - file: about.md
 site:
-  options:
-    logo: logo.png
-    folders: true
   template: book-theme
+  options:
+    folders: true
+    logo_text: Lazynotes
+    hide_authors: true
+    hide_outline: true
+    hide_footer_links: true
+    style: ./lessons.css

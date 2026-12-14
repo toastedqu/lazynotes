@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 312">
+  <title>What one new query reads</title>
+  <rect width="600" height="312" rx="18" fill="#f3f6f4"/>
+  <g text-anchor="middle" font-family="system-ui,sans-serif" font-size="21" fill="#12383e">
+    <rect x="187" y="16" width="226" height="42" fill="#12383e" rx="21"/>
+    <text x="300" y="44" fill="white">One query from “on”</text>
+    <path d="M300 58V75M83 99V75H517V99M228 75V99M372 75V99" stroke="#456b67" stroke-width="2.5" fill="none"/>
+    <g fill="#b4e6d7">
+      <rect x="18" y="96" width="130" height="104" rx="12"/>
+      <rect x="163" y="96" width="130" height="104" rx="12"/>
+      <rect x="307" y="96" width="130" height="104" rx="12"/>
+      <rect x="452" y="96" width="130" height="104" rx="12" fill="#ffdcad"/>
+    </g>
+    <g font-weight="600">
+      <text x="83" y="126">The</text><text x="228" y="126">cat</text><text x="372" y="126">sat</text><text x="517" y="126">on</text>
+    </g>
+    <g font-size="18">
+      <text x="83" y="155">key</text><text x="228" y="155">key</text><text x="372" y="155">key</text><text x="517" y="155">key</text>
+      <text x="83" y="183">value</text><text x="228" y="183">value</text><text x="372" y="183">value</text><text x="517" y="183">value</text>
+    </g>
+    <path d="M83 200Q83 235 300 245Q517 235 517 200M228 200Q228 224 300 245Q372 224 372 200" stroke="#18786b" stroke-width="2.5" fill="none"/>
+    <text x="300" y="280" font-weight="600">One weighted mix of four values</text>
+  </g>
+</svg>
