@@ -66,7 +66,7 @@ article:has(.trails, .trailhead) .myst-fm-block-header {
   text-transform: uppercase;
 }
 
-.takeaway {
+.bridge {
   border-inline-start: 3px solid #0d9488;
   padding-inline-start: 1.15rem;
   margin-block: 1.7rem;
@@ -90,4 +90,85 @@ article:has(.trails, .trailhead) .myst-fm-block-header {
 
 .experiment .myst-tab-item-body {
   box-shadow: none;
+}
+
+article:has(.decoding-index) {
+  & .myst-fm-block-header {
+    display: none;
+  }
+
+  & .myst-fm-block {
+    margin-bottom: 0.75rem;
+  }
+
+  & .decoding-index {
+    display: none;
+  }
+
+  & :is(h2, h3) {
+    margin-top: 0;
+    margin-bottom: 0.4rem;
+  }
+
+  & p {
+    margin-block: 0.8rem;
+  }
+
+  & :is(ol, ul) {
+    margin-block: 0.6rem;
+  }
+
+  & li::marker {
+    color: inherit;
+  }
+
+  & figure {
+    margin-block: 1rem;
+  }
+
+  & figure img {
+    margin-block: 0;
+  }
+}
+
+article .concept-label {
+  color: #11695f;
+  font-weight: 700;
+}
+
+.dark article .concept-label {
+  color: #8ed8c1;
+}
+
+article .critical {
+  color: #b42326;
+  font-weight: 700;
+}
+
+.dark article .critical {
+  color: #ff9090;
+}
+
+@media (max-width: 1023px) {
+  article:has(.decoding-index) {
+    /* The theme otherwise puts the entire 18-entry outline before the first figure. */
+    & .myst-fm-block + div:has(nav) {
+      display: none;
+    }
+
+    & .decoding-index {
+      display: block;
+      font-size: 0.92rem;
+      line-height: 1.8;
+    }
+
+    & .myst-dropdown-body {
+      padding-inline: 0.5rem;
+    }
+
+    & :is(th, td) {
+      padding: 0.45rem 0.35rem;
+      font-size: 0.85rem;
+    }
+  }
 }

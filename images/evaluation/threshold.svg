@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 376">
+  <title>Two decision thresholds applied to the same eight scene pairs</title>
+  <defs>
+    <g id="change">
+      <circle r="20" fill="#11695f"/>
+      <path d="M-9 0H9M0-9V9" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <g id="same">
+      <rect x="-19" y="-19" width="38" height="38" rx="6" fill="#455c63"/>
+      <path d="M-9 0H9" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <g id="scores">
+      <use href="#same" x="90"/><use href="#same" x="150"/>
+      <use href="#change" x="210"/><use href="#same" x="270"/>
+      <use href="#change" x="330"/><use href="#change" x="390"/>
+      <use href="#same" x="450"/><use href="#change" x="510"/>
+      <g text-anchor="middle" font-size="20" fill="#12383e">
+        <text x="90" y="45">1</text><text x="150" y="45">2</text>
+        <text x="210" y="45">3</text><text x="270" y="45">4</text>
+        <text x="330" y="45">5</text><text x="390" y="45">6</text>
+        <text x="450" y="45">7</text><text x="510" y="45">8</text>
+      </g>
+    </g>
+  </defs>
+  <rect width="600" height="376" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui,sans-serif" font-size="20" fill="#12383e">
+    <use href="#change" transform="translate(104 33) scale(.72)"/>
+    <text x="130" y="40">Changed</text>
+    <use href="#same" transform="translate(336 33) scale(.72)"/>
+    <text x="362" y="40">Unchanged</text>
+    <path d="M28 63H572M28 213H572" stroke="#b4c9c4"/>
+    <g font-weight="650">
+      <text x="57" y="98">Threshold 5</text>
+      <text x="57" y="248">Threshold 3</text>
+    </g>
+    <g fill="#ffdcad">
+      <rect x="300" y="111" width="246" height="84" rx="12"/>
+      <rect x="180" y="261" width="366" height="84" rx="12"/>
+    </g>
+    <path d="M300 102v98M180 252v98" stroke="#913d13" stroke-width="3" stroke-dasharray="5 4"/>
+    <g fill="#913d13" text-anchor="end" font-size="19" font-weight="600">
+      <text x="544" y="98">4 “yes” reports</text>
+      <text x="544" y="248">6 “yes” reports</text>
+    </g>
+    <use href="#scores" y="141"/>
+    <use href="#scores" y="291"/>
+  </g>
+</svg>

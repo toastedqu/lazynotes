@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 239">
+  <title>Two ways to select an answer from the same five samples</title>
+  <rect width="600" height="239" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="300" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Five solutions to 3 × 4</text>
+    <rect x="48" y="51" width="88" height="43" rx="9" fill="#ffffff"/>
+    <text x="92" y="78.96" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">A: 12</text>
+    <rect x="152" y="51" width="88" height="43" rx="9" fill="#ffffff"/>
+    <text x="196" y="78.96" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">B: 10</text>
+    <rect x="256" y="51" width="88" height="43" rx="9" fill="#ffffff"/>
+    <text x="300" y="78.96" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">C: 12</text>
+    <rect x="360" y="51" width="88" height="43" rx="9" fill="#ffffff"/>
+    <text x="404" y="78.96" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">D: 10</text>
+    <rect x="464" y="51" width="88" height="43" rx="9" fill="#ffffff"/>
+    <text x="508" y="78.96" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">E: 12</text>
+    <path d="M300 95v20H157v21m143-21h143v21" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="25" y="139" width="264" height="48" rx="9" fill="#ffdcad"/>
+    <text x="157" y="169.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">Verifier picks 10</text>
+    <rect x="311" y="139" width="264" height="48" rx="9" fill="#b4e6d7"/>
+    <text x="443" y="169.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">Vote picks 12</text>
+    <text x="157" y="217" fill="#913d13" font-size="18" font-weight="630" text-anchor="middle">Best-of-N</text>
+    <text x="443" y="217" fill="#11695f" font-size="18" font-weight="630" text-anchor="middle">Self-consistency</text>
+  </g>
+</svg>

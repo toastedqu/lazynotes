@@ -3,10 +3,12 @@
 :::{div}
 :class: trailhead
 
-Consciousness · A visual experiment
+Perception and measurement · 1 of 3
 :::
 
-Look at the harbor. Switch to **Blank**, then **B**. Go back through **Blank** to **A**. One detail changes. Can you find it without comparing the pictures side by side?
+**Change blindness** is the failure to notice a visible difference between successive views. A blank interval masks the local visual cue that would otherwise draw attention to the change. {cite:p}`rensink1997see`
+
+**Flicker comparison** · A, Blank, B with an interruption. A, B for a direct switch.
 
 ::::::{div}
 :class: experiment
@@ -35,24 +37,14 @@ Look at the harbor. Switch to **Blank**, then **B**. Go back through **Blank** t
 :::::
 ::::::
 
-Now switch directly between **A** and **B**. Did anything jump out this time?
-
 :::{dropdown} Show the change
-The small boat on the left loses its gold sail. Look just to the right of its mast. Switch once more. Even if you missed it at first, it may be hard to miss now.
+The small boat on the left loses its gold sail. The blank interrupts the whole scene, so the sail's disappearance no longer produces a unique local cue.
 :::
 
-## Why does the blank make a difference?
-
-When something disappears, a sudden change in brightness or color can draw attention to its location. A blank interrupts the entire scene. When everything reappears, the changed region no longer has that unique cue.
-
-In the original *flicker* experiments, observers sometimes needed many alternations to find a large change. This failure to notice a visible difference is called **change blindness**. {cite:p}`rensink1997see`
-
-Our manual version illustrates the idea. It doesn't measure your attention. You chose the timing, and on the second try you already knew the scene better.
+Manual switching illustrates the effect. Uncontrolled timing and repeated exposure prevent a direct measurement of sensitivity.
 
 (two-explanations)=
-## What does a missed change tell us about experience?
-
-Imagine you didn't report the change. What would have to happen between seeing the first picture and saying “a sail is missing”?
+## Memory vs. comparison
 
 ```{figure} ../images/pilot/compare.svg
 :alt: Both paths begin with a sail in view A. In one path, the detail does not survive the blank. In the other, the detail survives but is not compared with B. Both end with no change reported.
@@ -61,28 +53,16 @@ Imagine you didn't report the change. What would have to happen between seeing t
 The same answer can come from different failures. Neither path tells us directly what the first view felt like.
 ```
 
-Maybe the sail never entered a durable memory. Or maybe information about it survived, but you didn't compare the relevant parts of the two views. These are just two possibilities. Even a successful comparison might fail to produce a report. A single “no” cannot locate the failure.
+**Discriminating test.** On missed trials, a separate recognition probe asks which sail appeared in A: gold or red. Neither appears in B. With balanced alternatives and no other cues, chance accuracy is $1/2$. Above-chance recognition argues against complete information loss, not for conscious experience.
 
-## How could we tell the accounts apart?
+## Machine consciousness
 
-On new scenes, first ask whether anything changed. Then offer two possible versions of an object. Ask which one was in the first picture.
+Decoding a feature from a model's internal state establishes that the probe can recover information. It does not establish that the model uses it for reporting.
 
-For the harbor, offer a **gold sail** and a **red sail**. Why not offer the boat with no second sail? Someone who remembers only B could rule it out by elimination. With two colors absent from B, remembering B alone doesn't help. Vary which color was correct and include unchanged trials so a change isn't guaranteed.
+**Recurrent processing theory** emphasizes feedback within sensory processing. **Global workspace theory** emphasizes broadcast to multiple processes. A decodable feature alone establishes neither mechanism. {cite:p}`lamme2006towards,baars1988cognitive,butlin2023consciousness`
 
-**Predict:** If people reliably choose the original above chance on missed trials, which explanation gets weaker?
+:::{div}
+:class: bridge
 
-:::{dropdown} Check the inference
-The claim that *no* distinguishing information survived gets weaker. A later choice could use information that never supported a change report. It doesn't prove the observer consciously saw the detail. Chance performance wouldn't prove absence either: the probe itself could be insensitive.
+**Measurement** · A missed change can also reflect a reluctance to say “yes.” [Signal detection](detection.md) estimates response bias from hits and false alarms together.
 :::
-
-## What would this mean for a machine?
-
-Imagine a vision model that stores a feature for the sail. A separate classifier can decode it from the first frame's stored state. The model's normal output still says “nothing changed.”
-
-Two theories motivate different questions. Recurrent processing theory asks about feedback within perceptual processing. Global workspace theory asks how selected information becomes available to other processes. Neither question is answered by finding a decodable feature. {cite:p}`lamme2006towards,baars1988cognitive,butlin2023consciousness`
-
-Hold the stored features fixed and give the reporting module an explicit comparison of the two frames. If reports improve, you've learned something about the model's access to information. **You haven't established that it experienced the sail.**
-
-**Next investigation:** What result would distinguish a system that uses global broadcast from one that solves this task with a dedicated comparator?
-
-[Return to the starting questions](../intro.md)

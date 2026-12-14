@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 225">
+  <title>Drawing ran from the interval between 0.65 and 0.85</title>
+  <rect width="600" height="225" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="32" y="33" fill="#4c6669" font-size="18" font-weight="650" text-anchor="start">One uniform draw</text>
+    <rect x="385" y="14" width="180" height="34" rx="9" fill="#ffdcad"/>
+    <text x="475" y="37.12" fill="#913d13" font-size="18" font-weight="620" text-anchor="middle">u = 0.72</text>
+    <path d="M414.84 48V75" stroke="#913d13" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M408.84 68l6 7 6-7" stroke="#913d13" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="39" y="82" width="208.8" height="49" rx="0" fill="#11695f"/>
+    <text x="143.4" y="114" fill="#ffffff" font-size="22" font-weight="650" text-anchor="middle">sat</text>
+    <rect x="247.8" y="82" width="130.5" height="49" rx="0" fill="#67b6a7"/>
+    <text x="313.05" y="114" fill="#12383e" font-size="22" font-weight="650" text-anchor="middle">slept</text>
+    <rect x="378.3" y="82" width="104.4" height="49" rx="0" fill="#ffdcad"/>
+    <text x="448" y="114" fill="#12383e" font-size="22" font-weight="650" text-anchor="middle">ran</text>
+    <rect x="482.7" y="82" width="52.2" height="49" rx="0" fill="#ffd49c"/>
+    <rect x="534.9" y="82" width="26.1" height="49" rx="0" fill="#eaa16b"/>
+    <path d="M414.84 82V131" stroke="#913d13" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+    <path d="M482.7 82V131M534.9 82V131" stroke="#12383e" stroke-width="1.5"/>
+    <path d="M39 132v8" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="39" y="163" fill="#12383e" font-size="18" font-weight="500" text-anchor="middle">0</text>
+    <path d="M247.8 132v8" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="247.8" y="163" fill="#12383e" font-size="18" font-weight="500" text-anchor="middle">0.40</text>
+    <path d="M378.3 132v8" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="378.3" y="163" fill="#12383e" font-size="18" font-weight="500" text-anchor="middle">0.65</text>
+    <path d="M482.7 132v8" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="482.7" y="163" fill="#12383e" font-size="18" font-weight="500" text-anchor="middle">0.85</text>
+    <path d="M561 132v8" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="561" y="163" fill="#12383e" font-size="18" font-weight="500" text-anchor="middle">1</text>
+    <text x="509" y="113" fill="#12383e" font-size="18" font-weight="600" text-anchor="middle">hid</text>
+    <path d="M548 100V68H553" stroke="#12383e" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="560" y="72" fill="#12383e" font-size="17" font-weight="600" text-anchor="start">ate</text>
+    <text x="300" y="205" fill="#913d13" font-size="21" font-weight="650" text-anchor="middle">0.65 ≤ 0.72 &lt; 0.85     ·     ran</text>
+  </g>
+</svg>

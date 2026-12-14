@@ -8,626 +8,740 @@ kernelspec:
   display_name: Python 3
   language: python
   name: python3
+site:
+  hide_outline: false
+  outline_maxdepth: 3
 ---
 # Decoding
-- **What**: Token probabilities → Output token
-- **Why**:
-	- In generation tasks, the transformer model only estimates the probabilities of outputting each token via logits.
-	- We need to select which token to output at each step, and we need to find the most probable output sequence given the input sequence.
 
-```{note} Math
-:class: dropdown
-Notations:
-- IO:
-	- $X$: Input sequence.
-	- $Y$: Output sequence.
-	- $y_t$: Output token at step $t$.
-	- $Y_{<t}$: Output sequence up till step $t$.
-- Hyperparam:
-	- $\tau$: Temperature.
-- Misc:
-	- $\mathcal{V}$: Vocab set.
-	- $v_i$: $i$th token.
-	- $z_{ti}$: Logit of $v_i$ at step $t$.
-	- $T$: Total output sequence length.
+:::{div}
+:class: decoding-index
 
-Procedure:
-1. Probability of outputting token $v_i$ at step $t$:
+[Temperature](#temperature) · [Penalty](#penalty) · [Search](#greedy-search) · [Sampling](#sampling) · [Pipeline](#sampler-pipeline) · [Speculation](#speculative-decoding) · [Constraints](#constrained-decoding) · [Test-time search](#test-time-search)
+:::
 
-$$
-P(y_t=v_i|Y_{<t},X)=\text{softmax}(z_{ti})=\frac{\exp(\frac{z_{ti}}{\tau})}{\sum_{j=1}^{|\mathcal{V}|}\exp(\frac{z_{tj}}{\tau})}
-$$
+{span .concept-label}`What:` Decoding turns the model's **next-token scores** into an **output sequence**, one decision at a time.
 
-2. Probability of outputting sequence $Y$:
+```{figure} ../../images/nlp-decoding/decoding.svg
+:alt: After The cat, the five possible next tokens are sat 40%, slept 25%, ran 20%, hid 10% and ate 5%. Selecting sat extends the prefix to The cat sat.
+:width: 100%
 
-$$
-P(Y|X)=\prod_{t=1}^{T}P(y_t|Y_{<t},X)
-$$
-
-3. Objective - Find the optimal sequence:
-
-$$
-Y_*=\arg\max_YP(Y|X)
-$$
+Each word represents one token. Selecting *sat* changes the context for the next prediction.
 ```
 
+{span .concept-label}`Why:` A language model assigns probabilities. The decoder determines what to do with them:
+
+- [Greedy search](#greedy-search) takes the most likely **next token**.
+- [Beam search](#beam-search) compares the probabilities of **sequences**.
+- [Sampling](#sampling) draws a continuation, so the same prompt can yield different outputs.
+
+{span .concept-label}`How:` Given prompt $X$ and output prefix $Y_{<t}$, the model produces one score, or **logit**, $z_i$ per token $v_i$. Softmax converts these scores to probabilities:
+
+$$
+p_i=P(y_t=v_i\mid X,Y_{<t})
+=\frac{e^{z_i}}{\sum_j e^{z_j}}.
+$$
+
+The decoder appends the selected token $y_t$ and repeats until an end-of-sequence token (EOS) or a stopping limit. The probability of a sequence of $T$ tokens follows the **chain rule**:
+
+$$
+P(Y\mid X)=\prod_{t=1}^{T}P(y_t\mid X,Y_{<t}).
+$$
+
+Maximizing this product is one possible objective. The first two controls below change the probabilities **before** a token is selected.
+
+&nbsp;
+
+(temperature)=
 ## Temperature
-- **What**: Randomness control.
-- **Why**: **Boltzmann distribution** from statistical mechanics: $p_i\propto\exp\left(-\frac{E_i}{kT}\right)$
-	- This describes the probability of a system being in a particular state $i$ given the state's energy $E_i$ and the system's temperature $T$.
-	- Temperature $T$ controls the randomness of physical systems:
-		- $T$⬆️ → Difference in $p$ between low-energy and high-energy states⬇️ → Can't stick to low-energy states → Randomness⬆️
-		- $T$⬇️ → Difference in $p$ between low-energy and high-energy states⬆️ → Stick to low-energy states → Randomness⬇️
-	- Identical problem setting:
-		- States $\Leftrightarrow$ Tokens
-		- Energy $\Leftrightarrow$ Logits
-		- $T$⬆️ → Less probable tokens become more probable → Randomness⬆️
-		- $T$⬇️ → Less probable tokens become even less probable → Randomness⬇️
-- **How**:
-	- $\tau\rightarrow 0$: More deterministic.
-	- $\tau\rightarrow \infty$: More random/uniform.
-	- $\tau=1$: Standard softmax. Probabilities reflect differences in logits.
-	- $\tau>1$: Generally NOT recommended ← Randomness goes BEYOND what the model has learnt.
 
+{span .concept-label}`What:` A positive temperature $\tau$ changes the **concentration** of the next-token distribution without changing token rank.
+
+```{figure} ../../images/nlp-decoding/temperature.svg
+:alt: With the same logits, sat has about 58% at temperature 0.5, 40% at 1 and 30% at 2. Its rank stays first.
+:width: 100%
+
+Lower temperature magnifies the lead of *sat*. Higher temperature spreads probability across alternatives.
+```
+
+{span .concept-label}`Why:` The same lead in score can become a near certainty or a slight preference. Temperature controls that difference during sampling. **It cannot change a unique greedy winner.**
+
+{span .concept-label}`How:` Divide every logit by $\tau$ before softmax. The odds between any two tokens expose the effect directly:
+
+$$
+\begin{aligned}
+p_i(\tau)&=\frac{e^{z_i/\tau}}{\sum_j e^{z_j/\tau}},\\
+\frac{p_i(\tau)}{p_j(\tau)}&=e^{(z_i-z_j)/\tau}.
+\end{aligned}
+$$
+
+At $\tau=1$, *sat* is twice as likely as *ran*: $0.40/0.20=2$.
+
+- **Colder** ($0<\tau<1$): at $\tau=0.5$ the odds become $2^2=4$. As $\tau\to0^+$, mass concentrates on the highest logits.
+- **Hotter** ($\tau>1$): at $\tau=2$ the odds fall to $\sqrt{2}$. As $\tau\to\infty$, the distribution becomes uniform over tokens with finite logits.
+
+In APIs that accept $\tau=0$, it usually requests greedy selection, not division by zero.
+
+:::{dropdown} Derivation · From Boltzmann weights to temperature scaling
+1. **Match the signs.** The Boltzmann probability of a state with energy $E_i$ is
+
+   $$
+   P_i=\frac{e^{-E_i/(k_BT)}}{\sum_j e^{-E_j/(k_BT)}}.
+   $$
+
+   Lower energy means higher probability. A higher logit does the same, so set $E_i=-z_i$ and $k_BT=\tau$.
+
+2. **Recover the logits up to a constant.** Let $Z=\sum_j e^{z_j}$. At unit temperature,
+
+   $$
+   p_i(1)=e^{z_i}/Z
+   \quad\Rightarrow\quad e^{z_i}=Zp_i(1).
+   $$
+
+3. **Cancel the common factor** $Z^{1/\tau}$:
+
+   $$
+   \begin{aligned}
+   p_i(\tau)
+   &=\frac{(Zp_i(1))^{1/\tau}}{\sum_j (Zp_j(1))^{1/\tau}}\\
+   &=\frac{p_i(1)^{1/\tau}}{\sum_j p_j(1)^{1/\tau}}.
+   \end{aligned}
+   $$
+
+4. **Take the ratio.** The normalizer cancels, giving
+
+   $$
+   \frac{p_i(\tau)}{p_j(\tau)}
+   =\left(\frac{p_i(1)}{p_j(1)}\right)^{1/\tau}.
+   $$
+
+   Halving the temperature squares the odds.
+:::
+
+&nbsp;
+
+(penalty)=
 ## Penalty
-- **What**: Penalize the logits of tokens present in current token sequence.
-- **Why**: Autoregressive LMs can fall into repetition loops. (Occurs much more often with Greedy/Beam Search)
-    - Autoregressive LMs are trained to predicted the most probable next token given current context.
-    - If a particular token/phrase is highly probable given the current context & gets picked, it becomes part of the new context.
-    - If the same token/phrase is still the most probable given this new slightly longer context, it's likely to get picked again.
-    - ...
-    - Infinite "positive" feedback loop.
 
-```{dropdown} Table: Penalty Types
-| Type | What | Math | Cons |
-|:-----|:-----|:-----|:-----|
-| **Frequency** | Subtraction based on how many times the token occurred in the output sequence | $z_{ti} \leftarrow z_{ti}-\alpha n_{v_i}$ | Suppresses important keywords |
-| **Presence** | Subtraction based on the **existence** of the token in the output sequence | $z_{ti} \leftarrow z_{ti}-\beta \mathbf{1}_{v_i}[Y_{<t}]$ | Incoherence ← Too harsh compared to frequency penalty |
-| **Repetition** | Multiplication based on the **existence** of the token in the **entire sequence** | $z_{ti} \leftarrow \begin{cases} z_{ti} / \rho & v_i \in [X, Y_{<t}]\ \& \ z_{ti} > 0 \\ z_{ti} \cdot \rho & v_i \in [X, Y_{<t}]\ \& \ z_{ti} < 0 \\ z_{ti} & v_i \notin [X, Y_{<t}] \end{cases}$ | Suppresses references to important keywords in the input | 
+{span .concept-label}`What:` Penalize tokens that appeared earlier. Unlike temperature, a penalty **can change the ranking**.
 
-Notations:
-- Hyperparams:
-	- $\alpha$: Frequency penalty hyperparam.
-	- $\beta$: Presence penalty hyperparam.
-	- $\rho$: Repetition penalty hyperparam.
-- Misc:
-	- $\mathbf{1}_{v_i}[Y_{<t}]$: 1 if token $v_i$ is present in $Y_{<t}$, else 0.
+```{figure} ../../images/nlp-decoding/penalty.svg
+:alt: For a token with logit 2, frequency penalty 0.5 lowers the logit to 1.5 after one occurrence and 0.5 after three. Presence penalty 0.5 holds it at 1.5. Repetition factor 2 holds it at 1.
+:width: 100%
+
+Only the frequency penalty grows with every occurrence. The other two depend on whether the token has appeared at all.
 ```
 
-## Greedy Search
-- **What**: Always take the most probable token at each step.
-- **Why**: Simplest.
+{span .concept-label}`Why:` A selected phrase becomes part of the next input. If the new context favors the same phrase again, the model can get stuck in a **repetition loop**. A blanket penalty can also suppress necessary names, keywords or punctuation.
 
-```{note} Math
-:class: dropdown
-Greedy Search:
+{span .concept-label}`How:` Adjust logits **before** temperature scaling. In [vLLM's convention](https://github.com/vllm-project/vllm/blob/v0.10.2/vllm/model_executor/layers/utils.py), frequency and presence count occurrences $n_i$ in the output. The repetition factor also checks the prompt.
 
-$$
-y_t=\arg\max_{v}P(y_t=v|Y_{*,<t},X)
-$$
-```
+:::{dropdown} Table · Penalty types
+:open:
 
-## Beam Search
-- **What**: Iteratively explore & evaluate multiple hypotheses (i.e., beams). 
-- **Why**: Greedy search focuses on local optima → May not lead to globally optimal sequence.
-- **How**:
-	1. Initialize $k$ beams with top $k$ most probable tokens.
-	2. For each step:
-		1. For each beam: Compute probability distribution for next token.
-		2. Consider all possible next tokens in vocab → Form candidate beams.
-		3. For each candidate beam: Compute a **score** based on the log probability of the beam sequence.
-		4. Select top $k$ beams with the highest scores.
-	3. Stop when
-		- Max length.
-		- All $k$ beams have generated the EOS token.
-	4. Output the beam with the highest score.
-
-```{note} Math
-:class: dropdown
-Beam Search:
-1. At $t=1$, select top $k$ most probable tokens via $P(y_1|X)$. Each forms an initial beam $Y_{1,i}=[y_{1,i}]$.
-2. $\forall t>1$:
-	1. $\forall Y_{t-1,i}=[y_{1,i},\cdots,y_{t-1,i}]$: Compute $P(y_t|Y_{t-1,i},X)$.
-	2. Consider all $|\mathcal{V}|$ possible tokens → Form $k\times|\mathcal{V}|$ candidate beams.
-	3. $\forall Y_{t,i}=[y_{1,i},\cdots,y_{t,i}]$: Compute $S(Y_t)=\log P(Y_t|X)=\sum_{t'=1}^{t}\log P(y_{t'}|Y_{<t'},X)$.
-	4. Select top $k$ beams with the highest scores.
-3. Termination.
-4. Output.
-```
-
-```{attention} Q&A
-:class: dropdown
-*Cons?*
-- Beam Search naturally favors shorter sequences ← Adding more log probabilities reduces the score.
-
-*Solution?*
-- **Length normalization**:
-
-	$$
-	S(Y_t)=\frac{1}{t^\alpha}\sum_{t'=1}^{t}\log P(y_{t'}|Y_{<t'},X)
-	$$
-	- $\alpha$: Length normalization hyperparameter.
-```
-
-## Sampling
-- **What**: Random selection from a set/distribution.
-- **Why**: Controlled randomness.
-	- Greedy or Beam Search lead to **deterministic** outcomes.
-		- Greedy: Most probable tokens at each step.
-		- Beam: Most probable sequence at the end.
-	- Deterministic outcomes = Generic, repetitive, lacking creativity.
-
-### Multinomial
-- **What**: Output token $\sim$ Full vocab distribution.
-    - a.k.a. **ancestral**/**pure** sampling. Combined w/ $\tau$ → **temperature sampling**.
-- **Why**: Unbiased — the output distribution IS the model's distribution.
-    - → Every **truncation** or **search** strategy below is a deliberate bias, traded for coherence.
-- **How**: Draw $y_t\sim P(\cdot|Y_{<t},X)$ at each step. ❌Truncation, ❌Search.
-
-```{attention} Q&A
-:class: dropdown
-*Why is it almost never used raw?*
-- $|\mathcal{V}|\sim10^5$ → each tail token is tiny, but the tail's **total** mass is not.
-- One junk token → enters the context → model conditions on its own mistake → derailment.
-- → Top-k/Top-p/Min-p all exist to cut that tail.
-```
-
-### Top-k
-- **What**: Output token $\sim$ Top-$k$ most probable tokens.
-- **Why**: Temperature sampling → Too much randomness if large temperature → Incoherent sequence
-	- Any token may be selected based on its probability, including less probable ones.
-	- We don't want that, so we limit the vocab options and resample.
-- **How**:
-	1. Compute probabilities of all tokens in vocab.
-	2. Select top $k$ tokens.
-	3. Re-normalize probabilities of top $k$ tokens.
-	4. Sample.
-
-### Top-p (Nucleus)
-- **What**: Output token $\sim$ Smallest possible set of tokens whose cumulative probability exceeds $p$.
-	- **Nucleus**: the set.
-- **Why**: In Top-k,
-	- If the model is very certain about the next word, large $k$ → too random.
-	- If the model is very uncertain about the next word, small $k$ → too deterministic.
-- **How**:
-	1. Compute probabilities of all tokens in vocab.
-	2. Sort tokens by probability.
-	3. Form nucleus.
-	4. Re-normalize probabilities of top $k$ tokens.
-	5. Sample.
-
-### Min-p
-- **What**: Output token $\sim$ Tokens whose probability is $\geq$ a fixed **fraction of the top token's** probability. {cite:p}`nguyen2024turning`
-- **Why**: Top-k & Top-p cutoffs are **absolute** → the same setting means different things at different confidence levels.
-    - Peaked (model certain) → top token alone may exceed $p$ → effectively greedy → Diversity⬇️
-    - Flat (model uncertain) → $p=0.9$ still sweeps in a long junk tail → Coherence⬇️
-    - → Scale the threshold by the model's own confidence $p_{\max}$ → **relative** truncation.
-- **How**:
-    1. Compute probabilities of all tokens in vocab.
-    2. Threshold $\leftarrow p_\text{base}\cdot p_{\max}$.
-    3. Keep tokens above threshold.
-    4. Re-normalize probabilities of kept tokens.
-    5. Sample.
-
-```{note} Math
-:class: dropdown
-Notations:
-- Hyperparams:
-    - $p_\text{base}\in(0,1]$: Base probability floor.
-- Misc:
-    - $p_{\max}=\max_jP(y_t=v_j|Y_{<t},X)$: Probability of the most likely token at step $t$.
-
-Truncation set:
-
-$$
-\mathcal{V}_\text{min-p}=\left\{v_i\in\mathcal{V}:P(y_t=v_i|Y_{<t},X)\geq p_\text{base}\cdot p_{\max}\right\}
-$$
-
-Then re-normalize over $\mathcal{V}_\text{min-p}$ & sample.
-```
-
-```{dropdown} Table: Truncation Samplers
-| Sampler | Cutoff | Set size | Adapts to confidence? | Failure mode |
-|:--|:--|:--|:--|:--|
-| **Top-k** | Fixed **count** $k$ | Fixed | ❌ | Peaked → junk admitted; Flat → over-truncated |
-| **Top-p** | Fixed **cumulative mass** $p$ | Varies | Partially | Flat → long junk tail still fits under $p$ |
-| **Min-p** | Fixed **ratio** to $p_{\max}$ | Varies | ✅ | Near-uniform → almost nothing filtered ($p_{\max}\approx$ every $p_i$) |
-```
-
-```{attention} Q&A
-:class: dropdown
-*Pros?*
-- Threshold tracks per-step confidence → Diversity⬆️ when unsure, Precision⬆️ when sure.
-- Holds up at **high temperature**, where Top-p turns incoherent (GPQA, GSM8K, AlpacaEval Creative Writing; Mistral & Llama 3, 1B-123B).
-- Adopted in HF Transformers, vLLM, llama.cpp → de-facto standard knob.
-
-*Cons?*
-- ❌Bounds the candidate count → a near-uniform distribution passes almost everything through.
-- Redundant w/ Top-p → normally one or the other, not both.
-
-*Why is it "argmax invariant"?*
-- $p_\text{base}\leq1$ → $p_{\max}\geq p_\text{base}\cdot p_{\max}$ → the top token is NEVER filtered.
-- → Min-p can't change a greedy decode → free to skip when $\tau=0$.
-```
-
-## Sampler Pipeline
-- **What**: The order in which logit modifiers & truncators are applied at each step.
-- **Why**: They do NOT commute → same hyperparams, different order, different distribution.
-    - $\tau$ rescales logits → changes the very probability mass that Top-p/Min-p measure.
-    - Truncate-then-temper $\neq$ temper-then-truncate.
-- **How**: Penalties → Temperature → Truncation → Re-normalize → Sample.
-    - Penalties act on **raw logits** ← defined as logit offsets.
-    - Truncators act on **tempered probabilities** ← their thresholds are probability-space quantities.
-
-```{dropdown} Table: Applied Order
-| # | HF Transformers `generate` | vLLM v1 `Sampler` |
+| Penalty | Adjusted logit | Effect |
 |:--|:--|:--|
-| 1 | Penalties, logit bias, bad-word masks | Penalties, logit bias, bad-word masks |
-| 2 | Temperature | Temperature |
-| 3 | Top-k | **Min-p** |
-| 4 | Top-p | Top-k |
-| 5 | **Min-p** | Top-p |
-| 6 | Sample | Sample |
+| Frequency | $z_i-\alpha n_i$ | Every repeat costs another $\alpha$. |
+| Presence | $z_i-\beta\,\mathbf 1[n_i>0]$ | One fixed cost $\beta$ for any count above zero. |
+| Repetition | $z_i/\rho$ if positive, $\rho z_i$ otherwise | Applies once to each seen token; unseen logits stay unchanged. |
+:::
 
-⚠️ Stages 1-2 agree; the **truncator order differs**. Same `(top_p, min_p)` → different distribution across engines.
+For $\rho>1$, both positive and negative logits must decrease. Dividing $-2$ by 2 would **reward** repetition by raising it to $-1$. Multiplying instead gives $-4$.
+
+&nbsp;
+
+(greedy-search)=
+## Greedy Search
+
+{span .concept-label}`What:` Select the **highest-scoring token** at every step. Keep only that prefix.
+
+```{figure} ../../images/nlp-decoding/greedy.svg
+:alt: Greedy chooses sat at 0.40 over slept at 0.25. The next best token after sat is down at 0.50. The resulting two-token probability is 0.20.
+:width: 100%
+
+The first choice discards *slept* before its continuations are scored.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
+{span .concept-label}`Why:` One active prefix, no sampling, and deterministic output for fixed scores and tie-breaking. The cost is an irreversible local decision.
 
-def sample(logits, prev_ids, temp=1.0, top_k=0, top_p=1.0, min_p=0.0,
-           freq_pen=0.0, pres_pen=0.0):
-    ## 1. penalties act on RAW logits <- they are defined as logit offsets
-    if freq_pen or pres_pen:
-        counts = torch.bincount(prev_ids, minlength=logits.size(-1))
-        logits = logits - freq_pen * counts - pres_pen * (counts > 0)
+{span .concept-label}`How:` Choose $y_t=v_{i^*}$ where $i^*=\arg\max_i p_i$. In the example, *sat down* has probability $0.40\times0.50=0.20$.
 
-    ## 2. temperature BEFORE truncation -> it reshapes the mass top-p/min-p measure
-    logits = logits / max(temp, 1e-5)
-    probs = torch.softmax(logits, -1)
+{span .critical}`The most likely next token need not start the most likely sequence.`
 
-    ## 3a. top-k: fixed COUNT
-    if top_k:
-        kth = probs.topk(top_k).values[-1]
-        probs = probs.masked_fill(probs < kth, 0.0)
-        probs = probs / probs.sum()             ## re-normalize -> top-p measures the SURVIVING mass
+&nbsp;
 
-    ## 3b. top-p: fixed CUMULATIVE MASS
-    if top_p < 1.0:
-        s, idx = probs.sort(descending=True)
-        drop = (s.cumsum(-1) - s) >= top_p      ## exclusive cumsum -> top token always kept
-        probs = probs.masked_fill(torch.zeros_like(drop).scatter(0, idx, drop), 0.0)
+(beam-search)=
+## Beam Search
 
-    ## 3c. min-p: fixed RATIO to the peak (scale-free -> re-normalization irrelevant here)
-    if min_p:
-        probs = probs.masked_fill(probs < min_p * probs.max(), 0.0)
+{span .concept-label}`What:` Keep up to $b$ **partial sequences**, called beams, instead of committing to one.
 
-    ## 4. re-normalize, then sample
-    return torch.multinomial(probs / probs.sum(), 1)
+```{figure} ../../images/nlp-decoding/beam.svg
+:alt: Width two retains sat and slept. Sat down scores 0.40 times 0.50, or 0.20. Slept soundly scores 0.25 times 0.90, or 0.225, overtaking sat down.
+:width: 100%
 
-## Example
-torch.manual_seed(0)
-print(sample(torch.randn(10), torch.tensor([3, 3, 7]), temp=0.8, top_p=0.9, min_p=0.05))
+Same first step as greedy search. At a two-token horizon, *slept soundly* wins despite its weaker start.
 ```
-````
 
+{span .concept-label}`Why:` A weaker start can have a stronger continuation. *Slept soundly* scores $0.25\times0.90=0.225$, beating the greedy choice of *sat down* at $0.20$.
+
+{span .concept-label}`How:` Approximate $Y^*=\arg\max_Y P(Y\mid X)$ without enumerating every sequence.
+
+1. **Expand.** From the prompt, keep the best $b$ first tokens. At later steps, extend each live prefix by each eligible token.
+2. **Score.** Add the new log probability to the parent's score:
+
+   $$
+   \begin{aligned}
+   S_t &= S_{t-1}+\log P(y_t\mid X,Y_{<t})\\
+       &= \sum_{j=1}^t\log P(y_j\mid X,Y_{<j}),
+   \end{aligned}
+   $$
+
+   with $S_0=0$.
+
+3. **Prune.** Rank extensions **across all parents**. Keep the best $b$ live prefixes and track completed ones separately.
+4. **Stop** at the length limit or when no surviving prefix can beat the best completion under the scoring rule.
+
+Width one with greedy stopping recovers greedy search. Even a wider beam can prune the eventual optimum.
+
+:::{dropdown} Q&A · Why can beam search favor short answers?
+Every additional token contributes $\log p\le0$. A longer continuation can never improve its own prefix's raw score.
+
+**Length normalization** changes how completed sequences compete:
+
+$$
+S_\alpha(Y)=\frac{\log P(Y\mid X)}{T^\alpha}.
+$$
+
+For $\alpha=1$, this is the mean log probability per token. A two-token answer scoring $-1.2$ beats a four-token answer scoring $-2.0$ on the raw sum. Their means, $-0.6$ and $-0.5$, reverse the result.
+
+For equal lengths, normalization leaves the ranking unchanged.
+:::
+
+&nbsp;
+
+(sampling)=
+## Sampling
+
+{span .concept-label}`What:` Draw the next token **in proportion to its probability**, rather than always taking the maximum.
+
+```{figure} ../../images/nlp-decoding/sampling.svg
+:alt: The same prefix The cat produces sat, ran or slept on three independent draws. The next-token distribution depends on the chosen branch.
+:width: 100%
+
+Each draw commits to one continuation. Unlike beams, these alternatives do not compete on a joint score.
+```
+
+{span .concept-label}`Why:` Many completions can be reasonable. Maximizing likelihood alone can produce generic or repetitive text. Sampling permits variation, but a large vocabulary also gives many implausible tokens a chance. {cite:p}`holtzman2020curious`
+
+{span .concept-label}`How:` The samplers below differ in **which tokens survive**.
+
+1. Choose a set $A$ of eligible token indices with positive total mass.
+2. **Renormalize** the surviving probabilities and draw $y_t\sim P_A$:
+
+$$
+P_A(v_i)=\frac{p_i\,\mathbf 1[i\in A]}{\sum_{j\in A}p_j}.
+$$
+
+For any two survivors, the odds stay the same: $P_A(v_i)/P_A(v_j)=p_i/p_j$ when $p_j>0$.
+
+&nbsp;
+
+(multinomial)=
+### Multinomial
+
+{span .concept-label}`What:` Sample from the **full vocabulary**. Repeating this one-token draw at each step is also called ancestral sampling.
+
+```{figure} ../../images/nlp-decoding/multinomial.svg
+:alt: Probability intervals for sat, slept, ran, hid and ate span zero to one. A uniform draw of 0.72 falls between 0.65 and 0.85, selecting ran.
+:width: 100%
+
+The interval for *ran* occupies 20% of the line. A uniform draw lands there 20% of the time.
+```
+
+{span .concept-label}`Why:` With unmodified logits, $\tau=1$ and no filtering, repeated draws reproduce the model distribution. The trade-off is the **long tail**: many individually unlikely tokens can collectively carry substantial mass.
+
+{span .concept-label}`How:` Draw $u\sim\mathrm{Uniform}[0,1)$ and select the first token whose cumulative probability exceeds $u$:
+
+$$
+i^*=\min\left\{i:\sum_{j=1}^{i}p_j>u\right\}.
+$$
+
+The interval for *ran* is $[0.65,0.85)$, so $u=0.72$ selects it.
+
+&nbsp;
+
+(top-k)=
+### Top-k
+
+{span .concept-label}`What:` Keep a fixed **count** of the most probable tokens. {cite:p}`fan2018hierarchical`
+
+```{figure} ../../images/nlp-decoding/top-k.svg
+:alt: Top-k with k equal to 2 retains sat and slept, totaling 65%. Their new probabilities are 61.5% and 38.5%.
+:width: 100%
+
+Two slots, regardless of how much probability those slots contain.
+```
+
+{span .concept-label}`Why:` A hard limit excludes the long tail. The same $k$ can admit poor choices when the model is confident or remove good ones when it is uncertain.
+
+{span .concept-label}`How:` Sort $p_{(1)}\ge\dots\ge p_{(V)}$. Keep ranks $1$ through $k$, renormalize, then sample.
+
+- **$k=1$:** greedy selection with fixed tie-breaking.
+- **$k=2$:** *sat* and *slept* survive. The new probability of *sat* is $0.40/0.65\approx0.615$.
+
+&nbsp;
+
+(top-p-nucleus)=
+### Top-p (Nucleus)
+
+{span .concept-label}`What:` Keep the shortest ranked prefix containing at least a specified **cumulative probability** $p$. That prefix is the nucleus. {cite:p}`holtzman2020curious`
+
+```{figure} ../../images/nlp-decoding/top-p.svg
+:alt: The first two tokens reach 65%, below the 80% target. Including ran reaches 85%, so three tokens survive.
+:width: 100%
+
+The token crossing the threshold stays. The nucleus contains 85%, not exactly 80%.
+```
+
+{span .concept-label}`Why:` Unlike [top-k](#top-k), the number of survivors adapts to the distribution. One confident prediction may cover the entire target mass. A flat distribution may require most of the vocabulary.
+
+{span .concept-label}`How:` Sort in descending order and find
+
+$$
+m=\min\left\{r:\sum_{j=1}^{r}p_{(j)}\ge p\right\}.
+$$
+
+Renormalize the first $m$ tokens and sample. For $p=0.80$, the cumulative masses are $0.40,\ 0.65,\ 0.85$. **The third token stays** because the first two fall short.
+
+&nbsp;
+
+(min-p)=
+### Min-p
+
+{span .concept-label}`What:` Keep tokens whose probability reaches a fixed **fraction of the leading probability**. {cite:p}`nguyen2024turning`
+
+```{figure} ../../images/nlp-decoding/min-p.svg
+:alt: A 20% relative cutoff times the leading 40% probability gives an 8% floor. Hid at 10% stays. Ate at 5% is removed.
+:width: 100%
+
+Min-p of 0.20 means 20% of the leader, not a 20% absolute minimum.
+```
+
+{span .concept-label}`Why:` A strong leader sets a high floor. A weak leader lowers it, admitting more alternatives. At high temperatures this can filter out unlikely tokens, but a nearly uniform distribution may still pass every token.
+
+{span .concept-label}`How:` For $0\le r\le1$, keep the set
+
+$$
+A=\{i:p_i\ge r\max_j p_j\}.
+$$
+
+Renormalize and sample. **The leader always survives** because $r\le1$, so min-p alone cannot change a unique greedy choice.
+
+:::{dropdown} Table · Three ways to cut the same tail
+:open:
+
+| Rule | Fixed quantity | Survivors | Mass kept |
+|:--|:--|:--|--:|
+| Top-k, $k=2$ | Count | sat, slept | 65% |
+| Top-p, $p=0.80$ | Cumulative mass target | sat, slept, ran | 85% |
+| Min-p, $r=0.20$ | Ratio to leader | sat, slept, ran, hid | 95% |
+:::
+
+&nbsp;
+
+(sampler-pipeline)=
+## Sampler Pipeline
+
+{span .concept-label}`What:` The **order** in which a decoder modifies scores, filters candidates, and draws a token.
+
+```{figure} ../../images/nlp-decoding/pipeline.svg
+:alt: With top-p 0.80 and temperature 0.5, filtering first keeps sat, slept and ran. Applying temperature first gives the first two tokens 80.9% together, removing ran.
+:width: 100%
+
+Same logits and settings. Reversing two operations changes whether *ran* can be sampled.
+```
+
+{span .concept-label}`Why:` Temperature preserves **rank**, but top-p measures **mass**. At $\tau=1$ the first two tokens carry 65%. At $\tau=0.5$, squaring the five probabilities gives a total of $0.275$. The first two now carry
+
+$$
+\frac{0.40^2+0.25^2}{0.275}\approx 0.809.
+$$
+
+That crosses the 80% cutoff before *ran* enters the nucleus.
+
+{span .concept-label}`How:`
+
+1. **Adjust logits** for [penalties](#penalty) and [hard constraints](#constrained-decoding).
+2. **Scale** by temperature: $z_i\leftarrow z_i/\tau$.
+3. **Filter** the current candidates. Each cumulative cutoff uses the probability mass remaining after earlier filters.
+4. **Renormalize and sample** one token.
+
+{span .critical}`Matching the settings is not enough. Filter order can change the output distribution.`
+
+:::{dropdown} Table · Sampling order in two implementations
+:open:
+
+| Stage | [Transformers 4.55.4](https://github.com/huggingface/transformers/blob/v4.55.4/src/transformers/generation/utils.py) | [vLLM V1 0.10.2](https://github.com/vllm-project/vllm/blob/v0.10.2/vllm/v1/sample/sampler.py) |
+|:--|:--|:--|
+| Before filtering | Penalties, then temperature | Penalties, then temperature |
+| First | Top-k | Min-p |
+| Second | Top-p | Top-k |
+| Third | Min-p | Top-p |
+| Last | Sample | Sample |
+:::
+
+:::{dropdown} Q&A · Can two engines disagree even at temperature 1?
+Yes. Disable top-k and use top-p $p=0.75$ and min-p $r=0.30$. The relative floor is $0.30\times0.40=0.12$.
+
+- **Min-p first:** three tokens survive with mass $0.85$. The top two now cover $0.65/0.85\approx76.5\%$, enough for top-p. **Two remain.**
+- **Top-p first:** the top two cover only 65%, so *ran* joins the nucleus. All three clear the relative floor. **Three remain.**
+
+By contrast, positive temperature scaling alone never changes which tokens rank in the top $k$.
+:::
+
+&nbsp;
+
+(speculative-decoding)=
 ## Speculative Decoding
-- **What**: Cheap draft model proposes $\gamma$ tokens → target model verifies them all in ONE forward pass. {cite:p}`leviathan2023fast,chen2023accelerating`
-- **Why**: Autoregressive decoding is **memory-bandwidth-bound at low batch**, ❌compute-bound.
-    - Each step drags ALL params HBM → on-chip cache just to emit ONE token → GPU mostly idle.
-    - → Scoring 1 token and scoring $\gamma+1$ tokens cost nearly the same wall-clock.
-    - → Spend the wasted parallelism **verifying a guess** instead of generating one token.
-- **How**:
-    1. Draft model autoregressively generates $\gamma$ tokens (cheap, sequential).
-    2. Target model scores all $\gamma+1$ positions in one parallel pass.
-    3. Accept each drafted token w.p. $\min(1,p/q)$; stop at the first rejection.
-    4. On rejection, resample that token from the **residual** $\max(0,p-q)$.
-    5. On full acceptance, sample a **bonus** token from the target → $\gamma+1$ tokens in one iteration.
 
-```{note} Math
-:class: dropdown
-Notations:
-- Params:
-    - $q$: Draft (small) model distribution.
-    - $p$: Target (large) model distribution.
-- Hyperparams:
-    - $\gamma$: #Tokens drafted per iteration.
-- Misc:
-    - $\tilde{y}_i$: $i$th drafted token.
-    - $\alpha$: Expected acceptance rate.
-    - $D_{TV}$: Total variation distance.
+{span .concept-label}`What:` A cheap draft model proposes several tokens. The target model **checks them in parallel**. Exact speculative sampling can accelerate generation without changing the target [sampler's distribution](#sampler-pipeline). {cite:p}`leviathan2023fast,chen2023accelerating`
 
-Process:
-1. Draft $\tilde{y}_i\sim q(\cdot|Y_{<t},\tilde{y}_{<i})$ for $i=1,\cdots,\gamma$.
-2. One target pass → $p(\cdot|Y_{<t},\tilde{y}_{<i})$ for $i=1,\cdots,\gamma+1$.
-3. Accept $\tilde{y}_i$ with probability
+```{figure} ../../images/nlp-decoding/speculation.svg
+:alt: A draft proposes sat, by, the. The target accepts sat, rejects by, and discards the dependent third guess. A residual draw supplies on. If all guesses pass, the target supplies a bonus token.
+:width: 100%
 
-    $$
-    \min\left(1,\frac{p(\tilde{y}_i|Y_{<t},\tilde{y}_{<i})}{q(\tilde{y}_i|Y_{<t},\tilde{y}_{<i})}\right)
-    $$
-
-4. On the first rejection, resample that position from the normalized residual
-
-    $$
-    y_i\sim\frac{\max(0,p(\cdot)-q(\cdot))}{\sum_v\max(0,p(v)-q(v))}
-    $$
-
-Guarantee: the emitted tokens are distributed **exactly** as $p$, for ANY $q$.
-
-Acceptance rate:
-
-$$
-\alpha=\mathbb{E}\left[1-D_{TV}(p,q)\right]=\mathbb{E}\left[\sum_v\min(p(v),q(v))\right]
-$$
-- Written $D_{LK}$ in the original paper; it equals $D_{TV}$.
-
-Yield (assuming i.i.d. per-step acceptance) — a capped geometric over $1,\cdots,\gamma+1$:
-
-$$
-\mathbb{E}[\#\text{tokens per iter}]=\frac{1-\alpha^{\gamma+1}}{1-\alpha}
-$$
-- $\alpha\rightarrow1$ (perfect draft): removable singularity → $\gamma+1$, the cap.
-
-Walltime improvement:
-
-$$
-\frac{1-\alpha^{\gamma+1}}{(1-\alpha)(\gamma c+1)}
-$$
-- $c$: Cost ratio of one draft run to one target run. ($c<0.05$ when $q$ is orders of magnitude smaller than $p$.)
-- → The $\gamma c$ term is exactly why $\gamma$ can't grow freely: drafting cost is linear, token yield saturates.
+Verification is parallel. Acceptance is a prefix: the first rejection makes every later guess depend on the wrong history.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
+{span .concept-label}`Why:` At small batches, [ordinary decode](../../inference/kv-cache.md) often spends more time moving weights than doing arithmetic. Checking several proposed positions together lets them share one weight load.
 
-@torch.no_grad()
-def speculative_step(p_fn, q_fn, prefix, gamma=4):
-    """p_fn(ctx, n) -> (n, V): target scores the last n positions in ONE pass.
-       q_fn(ctx)    -> (V,):   draft scores the next token."""
-    ## 1. draft: gamma cheap autoregressive steps
-    draft, q_probs, ctx = [], [], prefix
-    for _ in range(gamma):
-        q = q_fn(ctx)
-        tok = torch.multinomial(q, 1)
-        q_probs.append(q); draft.append(tok)
-        ctx = torch.cat([ctx, tok])
+{span .concept-label}`How:` At a shared prefix, $q$ is the draft distribution and $p$ is the desired target distribution, including sampler settings.
 
-    ## 2. verify: ONE target pass covers all gamma+1 positions
-    p_all = p_fn(ctx, gamma + 1)
+1. **Draft** $\gamma$ tokens sequentially from $q$.
+2. **Verify** all $\gamma$ positions and one bonus position in a single target pass.
+3. **Accept** proposals from left to right. For token $v$, the acceptance probability is $\min(1,p(v)/q(v))$.
+4. **On the first rejection**, discard that token and the rest of the draft. Draw one replacement from the normalized positive difference, where $[x]_+=\max(x,0)$:
 
-    ## 3. accept/reject left to right
-    out = []
-    for i, tok in enumerate(draft):
-        p, q = p_all[i], q_probs[i]
-        if torch.rand(1) < (p[tok] / q[tok]).clamp(max=1.0):
-            out.append(tok)
-        else:
-            ## 4. residual resample -> output law stays EXACTLY p, for any draft q
-            resid = (p - q).clamp(min=0)
-            return out + [torch.multinomial(resid / resid.sum(), 1)]
+   $$
+   r(v)=\frac{[p(v)-q(v)]_+}{\sum_u[p(u)-q(u)]_+}.
+   $$
 
-    ## 5. all accepted -> free bonus token from the target
-    return out + [torch.multinomial(p_all[gamma], 1)]
+5. **If all proposals pass**, draw one bonus token from $p$. EOS and the length limit still apply.
 
-## Example: toy models over a vocab of 8 (draft = a flattened copy of the target)
-torch.manual_seed(0)
-z = torch.randn(8)
-p_fn = lambda ctx, n: torch.softmax(z, -1).expand(n, 8)
-q_fn = lambda ctx: torch.softmax(z * 0.5, -1)
-print(len(speculative_step(p_fn, q_fn, torch.tensor([0]), gamma=4)))  ## 1..5
-```
-````
+For a **greedy target**, accept exactly when the proposal matches the target's argmax. For sampling, {span .critical}`resample from the residual, not the full target distribution.`
 
-```{attention} Q&A
-:class: dropdown
-*Why is it lossless?*
-- Accept-reject + residual resampling = **modified rejection sampling**, i.e. a **maximal coupling** of $p$ & $q$.
-    - ❌Textbook rejection sampling ← on rejection it draws from the residual & STOPS, it does NOT retry from $q$.
-- Accepted mass $\min(p,q)$ + residual mass $\max(0,p-q)$ = $p$ for every token.
-- → Output distribution is $p$ regardless of how bad $q$ is. $q$ affects SPEED only, ❌quality.
+:::{dropdown} Derivation · Why the target distribution is preserved
+1. **Accepted mass.** Let $a_v$ be the probability of proposing and accepting $v$. For $q(v)>0$,
 
-*Then why not make $\gamma$ huge?*
-- Acceptance is a prefix: one rejection discards ALL later drafted tokens.
-- Accepted run length decays geometrically as $\alpha^i$ → drafting cost grows linearly, payoff saturates.
-- → $\gamma$ is tuned to the draft/target cost ratio; typically single digits.
+   $$
+   \begin{aligned}
+   a_v&=q(v)\min\left(1,\frac{p(v)}{q(v)}\right)\\
+      &=\min(p(v),q(v)).
+   \end{aligned}
+   $$
 
-*When does it NOT help?*
-- Large batch / high throughput regime → decoding is already compute-bound, ❌spare parallelism.
-- Low $\alpha$ (draft poorly aligned) → drafting cost outweighs accepted tokens.
+   For $q(v)=0$, the same minimum gives $a_v=0$.
 
-*Greedy target?*
-- Accept iff the drafted token equals the target's argmax → verification becomes exact match.
-```
+2. **Rejection probability.** The target mass missing at $v$ is $d_v=p(v)-a_v=[p(v)-q(v)]_+$. Summing over the vocabulary gives
 
+   $$
+   \begin{aligned}
+   R&=1-\sum_v a_v\\
+    &=\sum_v\big(p(v)-a_v\big)=\sum_v d_v.
+   \end{aligned}
+   $$
+
+3. **Replacement mass.** If $R>0$, the residual distribution is $r(v)=d_v/R$. The total probability of emitting $v$ is
+
+   $$
+   \begin{aligned}
+   P(\text{emit }v)&=a_v+R\,r(v)\\
+                   &=a_v+d_v=p(v).
+   \end{aligned}
+   $$
+
+   If $R=0$, all proposals pass and no residual draw is needed. The identity holds at every prefix, so the chain rule gives the same sequence distribution.
+
+4. **Numerical check.** For $p=(0.4,0.6)$ and $q=(0.7,0.3)$, accepted mass is $(0.4,0.3)$ and $R=0.3$.
+
+   $$
+   \begin{aligned}
+   a+Rr&=(0.4,0.3)+0.3(0,1)\\
+       &=(0.4,0.6),\\
+   a+Rp&=(0.52,0.48)\ne p.
+   \end{aligned}
+   $$
+:::
+
+The **acceptance rate** is the overlap between the two distributions. At a fixed prefix,
+
+$$
+\begin{aligned}
+\alpha&=\sum_v\min(p(v),q(v))\\
+      &=1-\tfrac12\sum_v|p(v)-q(v)|\\
+      &=1-D_{\mathrm{TV}}(p,q).
+\end{aligned}
+$$
+
+Smaller total variation distance $D_{\mathrm{TV}}$ means fewer rejections. A costly draft or a device already at full utilization can still erase the gain.
+
+:::{dropdown} Derivation · Tokens per pass and idealized speedup
+Assume independent acceptances with constant probability $\alpha$, no early stop, and $\gamma$ proposed tokens. Let $L$ count the tokens emitted in one iteration.
+
+1. **Reach the next token.** A replacement or bonus guarantees at least one output. Emitting at least $j+1$ tokens requires the first $j$ proposals to pass:
+
+   $$
+   P(L\ge j+1)=\alpha^j,\quad 0\le j\le\gamma.
+   $$
+
+2. **Sum the tail probabilities.** Each extra output contributes one to $L$:
+
+   $$
+   \begin{aligned}
+   L&=\sum_{j=0}^{\gamma}\mathbf 1[L\ge j+1],\\
+   S=\mathbb E[L]&=\sum_{j=0}^{\gamma}\alpha^j.
+   \end{aligned}
+   $$
+
+3. **Evaluate the geometric sum.** Subtract $\alpha S$ from $S$:
+
+   $$
+   \begin{aligned}
+   S-\alpha S&=1-\alpha^{\gamma+1},\\
+   S&=\frac{1-\alpha^{\gamma+1}}{1-\alpha}
+   \quad(\alpha<1).
+   \end{aligned}
+   $$
+
+   At $\alpha=1$, every term is one, so $S=\gamma+1$.
+
+4. **Compare costs.** In units of one ordinary target step, let verification cost 1 and each draft step cost $c$. Then
+
+   $$
+   \text{speedup}\approx\frac{S}{1+\gamma c}.
+   $$
+
+   For $\alpha<1$ and $c>0$, $S\le1/(1-\alpha)$ while draft cost grows linearly. Longer drafts eventually hurt.
+:::
+
+The following variants change **where proposals come from**. Exactness depends on how the target verifies them.
+
+&nbsp;
+
+(medusa)=
 ### Medusa
-- **What**: Replace the draft model w/ $K$ extra decoding heads on the target's own last hidden state. {cite:p}`cai2024medusa`
-- **Why**: A separate draft model must be obtained, aligned, served & memory-resident.
-    - → Predict $t+2,\cdots,t+K+1$ directly from the backbone → ❌Second model.
-- **How**:
-    1. Attach $K$ lightweight heads to the last hidden state $h_t$; head $k$ predicts position $t+k+1$.
-        - The **original** LM head still predicts $t+1$ → $K+1$ positions covered per step.
-    2. Take top candidates per head → Cartesian product → many candidate continuations.
-    3. Verify them **all at once** via **tree attention** (one pass, a mask encodes the tree).
-    4. Accept the longest valid prefix.
 
-```{attention} Q&A
-:class: dropdown
-*Two recipes?*
-- **Medusa-1**: Heads on a **frozen** backbone → >2.2x speedup.
-- **Medusa-2**: Heads + backbone trained jointly → 2.3-2.8x, needs a recipe that preserves backbone quality.
-    - ⚠️ The arXiv v1 preprint reported 2.3-3.6x; the published version revises it down to 2.3-2.8x.
+{span .concept-label}`What:` **Extra prediction heads** on the target model propose tokens at several future positions in parallel. {cite:p}`cai2024medusa`
 
-*Is it really lossless?*
-- Only for Medusa-1 (backbone untouched) AND only under the **standard** accept/reject rule.
-- Medusa's proposed **typical acceptance** relaxes that rule to raise the acceptance rate → ❌Distribution-preserving.
+```{figure} ../../images/nlp-decoding/medusa.svg
+:alt: The same hidden state after cat feeds the ordinary next-token head and two extra heads. They propose alternatives for one, two and three positions ahead.
+:width: 100%
 
-*Why tree attention?*
-- Independent heads → the top-1 of each rarely forms one good sequence.
-- A tree evaluates many continuations for roughly the cost of one → Acceptance rate⬆️
+All heads see the same state. The head predicting the second word does not yet know which first word will win.
 ```
 
+{span .concept-label}`Why:` No separate draft model is required. Independent guesses can disagree, so committing to each head's top prediction can produce an unlikely sequence.
+
+{span .concept-label}`How:`
+
+1. **Predict.** From hidden state $h_t$, the original head predicts position $t+1$. Extra head $k$ predicts $t+k+1$.
+2. **Branch.** Combine candidates from different heads into a tree of continuations.
+3. **Verify.** The target checks the tree in one pass. Each node attends to the shared prefix, its own ancestors and itself, never a sibling branch.
+
+The published experiments compare two training recipes:
+
+- **Medusa-1:** frozen backbone, trained heads. Reported speedup: over $2.2\times$.
+- **Medusa-2:** jointly trained backbone and heads. Reported speedup: $2.3$–$2.8\times$.
+
+:::{dropdown} Q&A · Does a frozen backbone guarantee identical sampling?
+No. Freezing the backbone preserves the target logits, not the verification rule. **Typical acceptance** can accept a plausible draft token more often than exact sampling permits. This can improve speed while changing the output distribution.
+:::
+
+&nbsp;
+
+(eagle)=
 ### EAGLE
-- **Name**: Extrapolation Algorithm for Greater Language-model Efficiency {cite:p}`li2024eagle`
-- **What**: Autoregress at the **feature** level (second-to-top hidden state) instead of the token level.
-- **Why**: Medusa's heads predict each position **independently** → ❌conditioning on the previous draft token → Acceptance rate⬇️
-    - Feature sequences are smoother & more predictable than token sequences.
-    - But features alone are ambiguous ← the sampled token is unknown.
-    - → Feed the token sequence **shifted one step ahead** alongside the features → uncertainty resolved.
-- **How**: A one-layer autoregressive head consumes (features, shifted tokens) → predicts the next feature → reuse the frozen LM head → draft tokens → verify as usual.
 
-```{attention} Q&A
-:class: dropdown
-*Gains?*
-- 2.7-3.5x latency speedup on LLaMA2-Chat 70B, throughput doubled, generated distribution preserved.
+{span .concept-label}`What:` EAGLE (Extrapolation Algorithm for Greater Language-model Efficiency) drafts at the **feature level**. It predicts the next hidden representation before predicting the next token. {cite:p}`li2024eagle`
 
-*Why is it lossless?*
-- The draft mechanism changed; the accept/reject rule did NOT → still exact rejection sampling on $p$.
+```{figure} ../../images/nlp-decoding/eagle.svg
+:alt: The feature at cat plus the selected token sat predict a new feature. The language model head uses that feature to propose on. Choosing slept instead conditions the next feature on a different token.
+:width: 100%
+
+Unlike independent future heads, the next feature depends on the token actually selected.
 ```
 
+{span .concept-label}`Why:` A single hidden state can lead to several sampled tokens. Predicting a future feature from that state alone leaves the chosen branch ambiguous.
+
+{span .concept-label}`How:` Let $x_1,\ldots,x_t$ include the prompt and output so far. In original EAGLE, $h_i$ is the second-to-top-layer feature after reading $x_i$.
+
+The draft module $f$ pairs each $h_i$ with the selected token $x_{i+1}$, **one step ahead**. The shared output projection $W$ turns the predicted feature into next-token logits:
+
+$$
+\begin{aligned}
+\hat h_{t+1}&=f(h_{1:t},x_{2:t+1}),\\
+q_{t+2}&=\operatorname{softmax}(W\hat h_{t+1}).
+\end{aligned}
+$$
+
+The draft uses the predicted feature; the target still verifies the proposal.
+
+On LLaMA2-Chat 70B the authors report a $2.7$–$3.5\times$ latency speedup and double the throughput. The gain depends on the model, workload and verification cost.
+
+&nbsp;
+
+(prompt-lookup)=
 ### Prompt Lookup
-- **What**: Draft by **copying** an n-gram continuation from the existing context. {cite:p}`saxena2023prompt`
-- **Why**: ❌Draft model, ❌training, ❌extra memory.
-    - Many workloads are heavily **extractive** → the output largely repeats the input.
-- **How**:
-    1. Match the last $n$ generated tokens against the prompt/context.
-    2. On a hit, take the following few tokens as the draft.
-    3. Verify with the standard accept/reject rule.
 
-```{attention} Q&A
-:class: dropdown
-*When does it shine?*
-- ✅RAG, summarization, code editing, multi-turn edits → high verbatim overlap w/ input.
-- ❌Open-ended generation → almost no matches → falls back to plain decoding, near-zero overhead.
+{span .concept-label}`What:` Draft by **copying** the continuation of an earlier occurrence of the current token suffix. {cite:p}`saxena2023prompt`
+
+```{figure} ../../images/nlp-decoding/prompt-lookup.svg
+:alt: The current suffix cat sat matches an earlier cat sat in the prompt. The following tokens on the mat become a proposed continuation.
+:width: 100%
+
+The matching phrase locates the draft. Only the words after the match are proposed.
 ```
 
+{span .concept-label}`Why:` Extractive summaries, retrieval and document edits often reuse long spans verbatim. A matching span supplies a draft without training or serving another model.
+
+{span .concept-label}`How:`
+
+1. Match the last $n$ tokens against earlier context. Here $n=2$: *cat sat*.
+2. Copy the tokens **after** the match: *on the mat*.
+3. Verify the draft with the target. Without a useful match, fall back to ordinary decoding.
+
+&nbsp;
+
+(constrained-decoding)=
 ## Constrained Decoding
-- **What**: Mask the logits of every token that would violate a formal grammar. {cite:p}`willard2023efficient`
-- **Why**: Prompting for JSON/tool calls is a **soft** request → non-zero failure rate at any model scale.
-    - Downstream parsers are all-or-nothing → 1 stray token breaks the pipeline.
-    - Validity is a property of the **output space**, ❌the weights → enforce at decode time, ❌train time.
-- **How**:
-    1. Compile the schema (regex / JSON Schema / CFG) → FSM or pushdown automaton.
-    2. Index it against the vocab → each state maps to its set of **allowed** next tokens.
-    3. $z_{ti}\leftarrow-\infty$ for every disallowed token → re-normalize → sample as usual.
-    4. Advance the automaton with the chosen token.
 
-````{important} Code
-:class: dropdown
-```python
-import torch
+{span .concept-label}`What:` Restrict the next token to continuations allowed by a grammar. Unlike exact speculation, this deliberately changes the output distribution. {cite:p}`willard2023efficient`
 
-class GrammarMask:
-    """Compiled schema -> automaton state gives the allowed token set at each step."""
-    def __init__(self, transitions, start=0):
-        self.transitions = transitions   ## {state: {token_id: next_state}}
-        self.state = start
+```{figure} ../../images/nlp-decoding/constraints.svg
+:alt: With a required answer of yes or no, the model assigns 50% to maybe, 30% to yes and 20% to no. Masking maybe leaves yes at 60% and no at 40%.
+:width: 100%
 
-    def apply(self, logits):
-        ## -inf everywhere EXCEPT the grammar-legal tokens -> softmax zeroes them out
-        mask = torch.full_like(logits, float("-inf"))
-        mask[list(self.transitions[self.state])] = 0.0
-        return logits + mask
-
-    def advance(self, token_id):
-        self.state = self.transitions[self.state][int(token_id)]
-
-## Example: vocab of 5, grammar accepts only 1 -> (2|3) -> 4 -> EOS(0)
-g = GrammarMask({0: {1: 1}, 1: {2: 2, 3: 2}, 2: {4: 3}, 3: {0: 3}})
-print(torch.softmax(g.apply(torch.zeros(5)), -1))  ## [0., 1., 0., 0., 0.] -> only token 1
-```
-````
-
-```{attention} Q&A
-:class: dropdown
-*Is it lossless like speculative decoding?*
-- ❌ Speculative decoding preserves $p$ exactly; constrained decoding **deliberately changes** it.
-- It **locally normalizes** $p$ over the legal set at each step ← ❌Conditioning on "the FULL sequence is valid".
-- → Mass is redistributed myopically → can steer into a locally-legal path the model would never pick globally.
-- → Can force a token the model finds unlikely → Quality⬇️ if the grammar fights the model.
-
-*Cost?*
-- Naive: walk the automaton over all $|\mathcal{V}|$ tokens EVERY step → non-negligible overhead.
-- Outlines: precompute a state → allowed-token index → $O(1)$ mask lookup, but only for regex/FSM.
-- XGrammar: splits **context-independent** tokens (prechecked) from **context-dependent** ones (runtime), + persistent stack for CFGs → up to 100x over prior solutions, near-zero end-to-end overhead. {cite:p}`dong2024xgrammar`
-
-*Gotcha?*
-- Masks are over **tokens**, constraints are over **characters** → a single token may straddle a grammar boundary.
-- → Tokenizer-aware compilation is mandatory; naive char-level FSMs are wrong.
+The most likely token can be illegal. The remaining tokens keep their relative odds.
 ```
 
+{span .concept-label}`Why:` A prompt requests a format; a parser enforces it. One stray token can invalidate an entire structured response. **Valid syntax does not guarantee a true answer.**
+
+{span .concept-label}`How:` Track the grammar state $s$. A token belongs to the legal set $A(s)$ only if consuming it in full leaves a path to a valid completion. Before sampling, mask each invalid logit:
+
+$$
+z'_i=\begin{cases}
+z_i & v_i\in A(s),\\
+-\infty & \text{otherwise}.
+\end{cases}
+$$
+
+Two details matter for correctness:
+
+- **Token boundaries:** a single token can span multiple characters and grammar rules. Advance the parser through the entire token.
+- **Termination:** allow EOS only in an accepting state. A length limit can still interrupt an unfinished structure.
+
+For regular languages, a finite-state index can precompute legal tokens. Nested structures may require a stack. XGrammar prechecks context-independent tokens and reserves runtime work for the rest. {cite:p}`dong2024xgrammar`
+
+:::{dropdown} Q&A · Is masking equivalent to conditioning on a valid final answer?
+No. Let $G$ mean that the completed sequence is valid. At a fixed prefix, masking keeps any token $v$ that can still lead to a valid completion:
+
+$$
+p_{\text{mask}}(v)\propto p(v)\,\mathbf 1[v\in A(s)].
+$$
+
+Conditioning also weights each token by the probability that the **unmasked model** finishes legally after $v$:
+
+$$
+P(v\mid G)\propto p(v)P(G\mid v).
+$$
+
+For two equally likely legal tokens with completion probabilities $0.9$ and $0.1$, masking gives **50:50**. Conditioning gives **90:10**.
+:::
+
+&nbsp;
+
+(test-time-search)=
 ## Test-Time Search
-- **What**: Sample $N$ complete sequences → select/aggregate one.
-- **Why**: Trade inference compute for accuracy, ❌Retraining.
-    - One sample = one draw from a distribution that is right *often*, ❌always.
-    - $N$ draws surface correct answers the top-1 misses → 2 ways to cash that in:
-        - **Score** them → keep the best (Best-of-N).
-        - **Count** them → keep the most agreed-upon (Self-Consistency).
-- **How**: Orthogonal to everything above — those pick a **token**, these pick a **sequence**.
 
+{span .concept-label}`What:` Generate $N$ **complete candidates**, then select a completion or aggregate their answers.
+
+```{figure} ../../images/nlp-decoding/test-time.svg
+:alt: Five solutions to three times four produce answers 12, 10, 12, 10 and 12. The highest verifier score belongs to a solution answering 10. The most frequent answer is 12.
+:width: 100%
+
+One candidate pool, two selection rules. The best-scored solution and the most common answer can disagree.
+```
+
+{span .concept-label}`Why:` A [grammar](#constrained-decoding) can reject a malformed answer but cannot tell whether a valid one is correct. Sampling multiple solutions gives a verifier or a vote alternatives to compare without retraining.
+
+{span .concept-label}`How:` Draw independent attempts using the [sampler pipeline](#sampler-pipeline).
+
+- [Best-of-N](#best-of-n) scores **individual solutions**.
+- [Self-consistency](#self-consistency) counts **final answers**. Repeated samples count as separate votes.
+
+&nbsp;
+
+(best-of-n)=
 ### Best-of-N
-- **What**: Sample $N$ → score each w/ a verifier/RM → return the argmax. {cite:p}`cobbe2021training`
-    - a.k.a. **rejection sampling**, **reranking**.
-- **Why**: Verifying a solution is easier than generating one.
-    - The generator's top-1 is often wrong while a correct answer sits somewhere in its top-$N$.
-- **How**:
-    1. Sample $N$ i.i.d. completions at $\tau>0$.
-    2. Score each w/ a verifier (programmatic) or RM (learned).
-    3. Return the highest-scoring one.
 
-```{note} Math
-:class: dropdown
-Notations:
-- $\pi_\text{ref}$: Base sampling policy.
-- $\pi_{\text{BoN}}$: Induced best-of-$N$ policy.
-- $N$: #Samples.
+{span .concept-label}`What:` Return the highest-scoring of $N$ sampled completions according to a verifier or reward model. {cite:p}`cobbe2021training`
 
-KL cost of the induced policy:
+```{figure} ../../images/nlp-decoding/best-of-n.svg
+:alt: Five verifier scores are 0.65, 0.91, 0.80, 0.41 and 0.74. The largest is 0.91 for solution B, whose answer 10 is incorrect.
+:width: 100%
 
-$$
-D_{KL}(\pi_\text{BoN}\|\pi_\text{ref})\leq\log N-\frac{N-1}{N}
-$$
-- Long quoted as exact; proven to be an **upper bound** only. {cite:p}`beirami2024theoretical`
-- → BoN buys reward at a KL cost growing only **logarithmically** in $N$.
+The verifier selects B. A higher proxy score need not mean a better answer.
 ```
 
-```{attention} Q&A
-:class: dropdown
-*Why does accuracy saturate, or fall, as $N$⬆️?*
-- A learned RM is a **proxy** → argmax over more samples finds its holes faster → [reward hacking](../rh.md).
-- ✅Exact verifier: keeps improving. ❌Learned RM: peaks, then degrades.
+{span .concept-label}`Why:` Checking a proposed solution can be easier than generating one. If each independent attempt succeeds with probability $s$, a perfect verifier succeeds unless every attempt fails:
 
-*BoN vs. RLHF?*
-- BoN: inference-time, ❌weight change, cost $\propto N$ on EVERY query.
-- RLHF: train-time, cost paid once, free at inference.
-- Both trace a reward-vs-KL frontier → BoN is the baseline RLHF must beat.
+$$
+P(\text{success})=1-(1-s)^N.
+$$
 
-*Why is it also a training tool?*
-- BoN outputs → SFT data = **rejection sampling fine-tuning** → distills the search back into the weights.
-```
+{span .concept-label}`How:` Draw $Y_1,\ldots,Y_N$ independently from the sampling policy $\pi(\cdot\mid X)$. For a verifier score $R$, return $Y_{i^*}$ with
 
+$$
+i^*=\arg\max_{1\le i\le N}R(X,Y_i).
+$$
+
+A learned verifier is a **proxy**. A larger pool can include more correct answers and still make selection worse if a wrong answer exploits the scoring rule.
+
+For a fixed prompt, the selected policy's divergence from the sampling policy has an **upper bound**, not a general equality: {cite:p}`beirami2024theoretical`
+
+$$
+D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi)
+\le \log N-\frac{N-1}{N}.
+$$
+
+Reranking pays the generation cost on each request. Using selected outputs as supervised training data can transfer some of that benefit into the model weights.
+
+&nbsp;
+
+(self-consistency)=
 ### Self-Consistency
-- **What**: Sample $N$ CoT paths → **majority-vote** the final answer. {cite:p}`wang2022self`
-- **Why**: ❌Verifier, ❌RM, ❌Extra training.
-    - One question, many valid reasoning paths → they should converge on the same answer.
-    - Agreement across independent paths is itself evidence of correctness.
-- **How**:
-    1. Sample $N$ chains-of-thought at $\tau>0$.
-    2. Extract the final answer from each.
-    3. Return the most frequent answer.
 
-```{attention} Q&A
-:class: dropdown
-*Why not greedy-decode the single most likely chain?*
-- Greedy commits to one path → a single early misstep is unrecoverable.
-- Most likely **chain** $\neq$ most likely **answer**.
-- → Voting marginalizes over chains → approximates $\arg\max_a\sum_{\text{chains}\rightarrow a}P(\text{chain}|X)$.
+{span .concept-label}`What:` Return the most frequent final answer across independently sampled solutions. No learned verifier is required. {cite:p}`wang2022self`
 
-*Limits?*
-- Needs a **discrete, extractable** answer to vote on → ❌Open-ended generation.
-- Cost $\propto N$; gains flatten as $N$⬆️
-- ❌Detects a **consistently** wrong model → majority of garbage is still garbage.
+```{figure} ../../images/nlp-decoding/self-consistency.svg
+:alt: Solutions A, C and E answer 12. B and D answer 10. Grouping by answer gives 12 three votes against two for 10.
+:width: 100%
+
+Different solutions count toward the same answer. Here 12 wins despite B having the highest individual score.
 ```
+
+{span .concept-label}`Why:` The probability of one answer can be spread across many different solutions. Even the most likely individual solution need not contain the most likely answer.
+
+{span .concept-label}`How:` Extract a comparable answer $a(Y_i)$ from each solution and normalize equivalent forms. For answer $a$, the vote fraction estimates the total probability of all solutions that produce it:
+
+$$
+\begin{aligned}
+\hat P_N(a)&=\frac1N\sum_{i=1}^{N}\mathbf 1[a(Y_i)=a],\\
+P_\pi(a)&=\sum_{Y:\,a(Y)=a}\pi(Y\mid X),\\
+\hat a&=\arg\max_a\hat P_N(a).
+\end{aligned}
+$$
+
+In the example, $\hat P_5(12)=3/5$ and $\hat P_5(10)=2/5$. **A plurality suffices**; ties need a rule.
+
+Votes reflect the **chosen sampler** $\pi$, not necessarily the raw model. Voting works best for discrete answers and cannot correct a systematic error shared by most samples.

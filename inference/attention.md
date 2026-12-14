@@ -6,57 +6,47 @@
 Inside a decoder · 1 of 3
 :::
 
-Read **The cat sat**. Now add **on**. You might rethink where the cat was sitting. Can the model go back and update its representation of *sat*?
+**Causal self-attention** mixes information from the current token and its predecessors. Future tokens cannot affect earlier positions. {cite:p}`vaswani2017attention`
+
+(causal-mask)=
+## Visibility
 
 ```{figure} ../images/pilot/mask.svg
-:alt: Four query rows. The reads only itself. Cat reads The and cat. Sat reads The, cat and sat. Only the new row, on, can read all four.
+:alt: Four query rows. The reads itself, cat reads the first two words, sat reads the first three and on reads all four.
 :width: 100%
 
-Read across a row. Adding *on* opens a new row, not a new view for *sat*.
+Adding *on* creates a fourth row. The first three rows keep the same inputs.
 ```
 
-In a standard causal decoder, **no**. A decoder predicts the next token from the tokens it has already read. Here, we'll treat each word as one token.
-
-The decoder processes the sentence through a stack of layers. At each layer, attention lets a position read itself and earlier positions, never later ones. This restriction is the **causal mask**. Even a route through another word can't bring information back from the future.
-
-Why impose that rule? During training we already have the whole sentence. We want the row for *sat* to help predict *on*. If that row could read *on*, we'd be showing it the answer. The mask lets us train all rows together without giving the game away. {cite:p}`vaswani2017attention`
+For query position $i$, the mask admits key positions $j\le i$. Every layer respects this boundary. Training can process all positions together without exposing the next-token label.
 
 (one-row)=
-## Among the words it can read, which ones matter?
+## Mixing weights
 
-Zoom in on the *sat* row in one attention head. A head is one way to mix information from tokens. Several heads run in parallel, so the same row can pick up different patterns.
+One head compares a **query** $q_i$ with each visible **key** $k_j$. The resulting weights mix the corresponding **values** $v_j$.
 
-Each position produces three vectors from its current state. The **query** is used to search. A **key** is what the query matches against. A **value** is the information that gets mixed into the result.
+$$
+\begin{aligned}
+s_{ij} &= q_i^\top k_j/\sqrt{d_k},\\
+a_{ij} &= \frac{e^{s_{ij}}}{\sum_{r\le i} e^{s_{ir}}}
+  \quad (j\le i),\\
+o_i &= \sum_{j\le i} a_{ij}v_j.
+\end{aligned}
+$$
 
-For *sat*, we need one query, three keys and three values. Suppose the query matches the key for *cat* most strongly. What actually comes through?
+The scale $\sqrt{d_k}$ compensates for the width of the key vectors. Softmax normalizes the visible scores. Masked positions have zero weight.
 
 ```{figure} ../images/pilot/mix.svg
-:alt: The query at sat gives The, cat and sat weights of one quarter, one half and one quarter. One coordinate of their values is 2, 8 and 2. The contributions sum to 5.
+:alt: The query at sat gives The, cat and sat weights of one quarter, one half and one quarter. Value coordinates of 2, 8 and 2 contribute 0.5, 4 and 0.5.
 :width: 100%
 
-Toy numbers for one coordinate. The tallest bar belongs to *cat*. It contributes 4 of the 5 output units.
+At *sat*, scores $(0,\ln 2,0)$ give weights $(1/4,1/2,1/4)$. The output coordinate is 5.
 ```
 
-Where did the fractions come from? The head takes a dot product between the query at *sat* and each allowed key. It divides each score by the square root of the key dimension to keep the scores from growing too large with width.
+**Weight vs. contribution.** Changing the value for *cat* from 8 to 0 leaves its weight at $1/2$ but reduces the output to 1.
 
-Suppose the scaled scores are $0,\ln 2,0$. **Softmax** first exponentiates them, giving $1,2,1$. Then it divides by their sum, 4. Now we have the fractions in the picture. A masked position gets no share.
+:::{div}
+:class: bridge
 
-The head multiplies each value by its share and adds the results:
-
-$$
-\tfrac14(2)+\tfrac12(8)+\tfrac14(2)=5.
-$$
-
-That's one coordinate of one head, not a probability of the next word. Other heads mix other signals. The decoder combines them, processes the result through more layers, and finally scores possible next tokens.
-
-## Change one thing
-
-Keep the query and keys fixed. Replace the value coordinate for *cat* with 0. Does the head pay less attention to *cat*?
-
-:::{dropdown} Check your prediction
-No. Its weight stays at one half. Its contribution falls to zero, so the result becomes 1. A high weight and a large contribution are different things.
+**Reuse** · Earlier keys and values remain valid when a token is appended. The [KV cache](kv-cache.md) retains them across decoding steps.
 :::
-
-The next row will need the old keys and values. But look at the triangle again: none of the old rows can change.
-
-**Next:** [Which computations can we skip when the model generates another token?](kv-cache.md)

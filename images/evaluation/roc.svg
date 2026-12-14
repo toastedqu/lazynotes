@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 470">
+  <title>ROC for four changed and four unchanged scenes</title>
+  <rect width="600" height="470" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui,sans-serif" fill="#12383e" font-size="20">
+    <text x="92" y="34" font-weight="650">Hit rate</text>
+    <path d="M92 380V300H172V140H252V60H412V380Z" fill="#b4e6d7"/>
+    <g fill="none" stroke="#90b6ad" stroke-width="1.2">
+      <path d="M92 60H412V380M92 140H412M92 220H412M92 300H412"/>
+      <path d="M172 60V380M252 60V380M332 60V380"/>
+    </g>
+    <path d="M92 60V380H412" fill="none" stroke="#12383e" stroke-width="2.5"/>
+    <path d="M92 380L412 60" stroke="#567874" stroke-width="2.5" stroke-dasharray="7 6"/>
+    <path d="M92 380V300H172V140H252V60H412" fill="none" stroke="#11695f" stroke-width="5" stroke-linejoin="round"/>
+    <g fill="#11695f">
+      <circle cx="92" cy="380" r="5"/><circle cx="92" cy="300" r="5"/>
+      <circle cx="172" cy="300" r="5"/><circle cx="172" cy="220" r="5"/>
+      <circle cx="252" cy="140" r="5"/><circle cx="332" cy="60" r="5"/><circle cx="412" cy="60" r="5"/>
+    </g>
+    <g stroke="#913d13" stroke-width="2" fill="none">
+      <path d="M252 60l29-32h143M172 140l-24-24"/>
+      <circle cx="252" cy="60" r="8" fill="#ffdcad"/><circle cx="172" cy="140" r="8" fill="#ffdcad"/>
+    </g>
+    <g fill="#913d13" font-weight="600">
+      <text x="432" y="35">τ = 3</text>
+      <text x="104" y="106">τ = 5</text>
+    </g>
+    <g text-anchor="end">
+      <text x="76" y="387">0</text><text x="76" y="307">0.25</text>
+      <text x="76" y="227">0.5</text><text x="76" y="147">0.75</text><text x="76" y="67">1</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="92" y="410">0</text><text x="172" y="410">0.25</text>
+      <text x="252" y="410">0.5</text><text x="332" y="410">0.75</text><text x="412" y="410">1</text>
+      <text x="252" y="448" font-weight="650">False-alarm rate</text>
+    </g>
+    <rect x="434" y="206" width="30" height="20" rx="4" fill="#b4e6d7"/>
+    <text x="434" y="253" font-weight="650">AUC = 0.75</text>
+    <path d="M434 303h40" stroke="#567874" stroke-width="2.5" stroke-dasharray="7 6"/>
+    <text x="434" y="332">Chance</text>
+    <text x="434" y="357">ranking</text>
+  </g>
+</svg>

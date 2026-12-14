@@ -16,14 +16,21 @@ project:
       output: exports/book.pdf
   toc:
     - file: intro.md
-    - title: Inside a decoder
+    - title: NLP
       children:
         - file: inference/attention.md
-        - file: inference/kv-cache.md
-        - file: inference/paged-attention.md
-    - title: Consciousness
+        - title: Inference
+          children:
+            - file: nlp/infer/dec.md
+            - file: inference/kv-cache.md
+            - file: inference/paged-attention.md
+    - title: Perception & consciousness
       children:
         - file: mind/change-blindness.md
+        - file: mind/detection.md
+    - title: ML evaluation
+      children:
+        - file: evaluation/roc.md
     - file: interview.md
     - title: Reality
       children:

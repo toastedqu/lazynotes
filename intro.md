@@ -1,4 +1,4 @@
-# What can you see?
+# Visual handbook
 
 :::::{grid} 1 1 2 2
 :class: trails
@@ -11,11 +11,11 @@
 :width: 100%
 ```
 
-**How does a model read the past?**
+**Inside a decoder**
 
-Follow six words from an attention score to an address in GPU memory.
+One sentence, from attention weights to addresses in GPU memory.
 
-Start with causal attention
+Causal attention
 ::::
 
 ::::{card}
@@ -26,18 +26,20 @@ Start with causal attention
 :width: 100%
 ```
 
-**Did you see what changed?**
+**Perception and measurement**
 
-Switch between two scenes. What can a missed change tell us about conscious experience?
+One missed change, from conscious report to classifier evaluation.
 
-Try the experiment
+Change blindness
 ::::
 :::::
 
-**Interview soon?** [Try three questions without the notes.](interview.md)
+## Concept paths
 
-## Pick up in the middle
+**[Decoding](nlp/infer/dec.md)** · NLP / Inference · Token selection, sampling, verification and search.
 
-[KV cache](inference/kv-cache.md) · Why predicting a word doesn't put it in memory yet.
+**Reusing the past** · [Causal attention](inference/attention.md) fixes the past. The [KV cache](inference/kv-cache.md) reuses it. [PagedAttention](inference/paged-attention.md) allocates space as it grows.
 
-[PagedAttention](inference/paged-attention.md) · How six words fit into two scattered blocks.
+**Measuring perception** · [Change blindness](mind/change-blindness.md) exposes a gap between a scene and a report. [Signal detection](mind/detection.md) separates sensitivity from response bias. [ROC and AUC](evaluation/roc.md) compare decisions across thresholds.
+
+[Interview reference](interview.md) · Key distinctions and formulas

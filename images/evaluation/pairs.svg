@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 386">
+  <title>All sixteen cross-class pairs, with twelve wins for the changed scene</title>
+  <defs>
+    <g id="win">
+      <rect width="64" height="46" rx="9" fill="#b4e6d7"/>
+      <path d="M21 23l8 8 15-17" fill="none" stroke="#11695f" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+    </g>
+    <g id="loss">
+      <rect width="64" height="46" rx="9" fill="#ffdcad"/>
+      <path d="M24 15l16 16m0-16L24 31" stroke="#913d13" stroke-linecap="round" stroke-width="4"/>
+    </g>
+  </defs>
+  <rect width="600" height="386" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui,sans-serif" text-anchor="middle" font-size="21" fill="#12383e">
+    <g font-size="19" font-weight="650">
+      <text x="301" y="34">Unchanged score</text>
+      <text x="81" y="55">Changed</text><text x="81" y="78">score</text>
+      <text x="516" y="78">Wins</text>
+    </g>
+    <text x="190" y="77">7</text><text x="264" y="77">4</text><text x="338" y="77">2</text><text x="412" y="77">1</text>
+    <g transform="translate(0 94)">
+      <text x="81" y="30">3</text>
+      <use href="#loss" x="158"/><use href="#loss" x="232"/><use href="#win" x="306"/><use href="#win" x="380"/>
+      <text x="516" y="30">2 / 4</text>
+    </g>
+    <g transform="translate(0 149)">
+      <text x="81" y="30">5</text>
+      <use href="#loss" x="158"/><use href="#win" x="232"/><use href="#win" x="306"/><use href="#win" x="380"/>
+      <text x="516" y="30">3 / 4</text>
+    </g>
+    <g transform="translate(0 204)">
+      <text x="81" y="30">6</text>
+      <use href="#loss" x="158"/><use href="#win" x="232"/><use href="#win" x="306"/><use href="#win" x="380"/>
+      <text x="516" y="30">3 / 4</text>
+    </g>
+    <g transform="translate(0 259)">
+      <text x="81" y="30">8</text>
+      <use href="#win" x="158"/><use href="#win" x="232"/><use href="#win" x="306"/><use href="#win" x="380"/>
+      <text x="516" y="30">4 / 4</text>
+    </g>
+    <rect x="28" y="323" width="544" height="46" rx="10" fill="#12383e"/>
+    <text x="300" y="354" fill="#fff" font-weight="600">12 wins / 16 pairs = 0.75</text>
+  </g>
+</svg>
