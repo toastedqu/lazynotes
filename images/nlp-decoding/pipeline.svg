@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 273">
+  <title>Temperature and nucleus filtering do not commute</title>
+  <rect width="600" height="273" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="30" y="33" fill="#4c6669" font-size="18" font-weight="650" text-anchor="start">Operation order</text>
+    <text x="419" y="33" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Eligible tokens</text>
+    <text x="30" y="75" fill="#12383e" font-size="20" font-weight="640" text-anchor="start">Top-p first</text>
+    <text x="30" y="105" fill="#4c6669" font-size="18" font-weight="500" text-anchor="start">Top two: 65%</text>
+    <rect x="268" y="56" width="94" height="43" rx="9" fill="#b4e6d7"/>
+    <text x="315" y="84.3" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">sat</text>
+    <rect x="371" y="56" width="94" height="43" rx="9" fill="#b4e6d7"/>
+    <text x="418" y="84.3" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">slept</text>
+    <rect x="474" y="56" width="94" height="43" rx="9" fill="#b4e6d7"/>
+    <text x="521" y="84.3" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">ran</text>
+    <text x="30" y="172" fill="#12383e" font-size="20" font-weight="640" text-anchor="start">Temperature first</text>
+    <text x="30" y="202" fill="#4c6669" font-size="18" font-weight="500" text-anchor="start">Top two: 80.9%</text>
+    <rect x="268" y="153" width="94" height="43" rx="9" fill="#b4e6d7"/>
+    <text x="315" y="181.3" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">sat</text>
+    <rect x="371" y="153" width="94" height="43" rx="9" fill="#b4e6d7"/>
+    <text x="418" y="181.3" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">slept</text>
+    <rect x="474" y="153" width="94" height="43" rx="9" fill="#dee6e4"/>
+    <text x="521" y="181.3" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">ran</text>
+    <path d="M488 175h66" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 128H570" stroke="#b4c9c4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="300" y="251" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">τ = 0.5     ·     nucleus target = 80%</text>
+  </g>
+</svg>

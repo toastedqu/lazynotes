@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 266">
+  <title>Masking maybe preserves the ratio between yes and no</title>
+  <rect width="600" height="266" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="225" y="31" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Before mask</text>
+    <text x="361" y="31" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Grammar</text>
+    <text x="504" y="31" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">After mask</text>
+    <rect x="24" y="49" width="116" height="42" rx="9" fill="#ffffff"/>
+    <text x="82" y="76.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">maybe</text>
+    <rect x="166" y="49" width="118" height="42" rx="9" fill="#dee6e4"/>
+    <text x="225" y="76.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">50%</text>
+    <rect x="313" y="49" width="96" height="42" rx="9" fill="#ffdcad"/>
+    <text x="361" y="76.46" fill="#913d13" font-size="19" font-weight="620" text-anchor="middle">masked</text>
+    <rect x="446" y="49" width="118" height="42" rx="9" fill="#dee6e4"/>
+    <text x="505" y="76.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">0%</text>
+    <rect x="24" y="106" width="116" height="42" rx="9" fill="#ffffff"/>
+    <text x="82" y="133.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">yes</text>
+    <rect x="166" y="106" width="118" height="42" rx="9" fill="#dee6e4"/>
+    <text x="225" y="133.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">30%</text>
+    <rect x="313" y="106" width="96" height="42" rx="9" fill="#b4e6d7"/>
+    <text x="361" y="133.46" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">legal</text>
+    <rect x="446" y="106" width="118" height="42" rx="9" fill="#11695f"/>
+    <text x="505" y="133.8" fill="#ffffff" font-size="20" font-weight="620" text-anchor="middle">60%</text>
+    <rect x="24" y="163" width="116" height="42" rx="9" fill="#ffffff"/>
+    <text x="82" y="190.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">no</text>
+    <rect x="166" y="163" width="118" height="42" rx="9" fill="#dee6e4"/>
+    <text x="225" y="190.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">20%</text>
+    <rect x="313" y="163" width="96" height="42" rx="9" fill="#b4e6d7"/>
+    <text x="361" y="190.46" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">legal</text>
+    <rect x="446" y="163" width="118" height="42" rx="9" fill="#11695f"/>
+    <text x="505" y="190.8" fill="#ffffff" font-size="20" font-weight="620" text-anchor="middle">40%</text>
+    <text x="300" y="244" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">Required answer: yes or no</text>
+  </g>
+</svg>

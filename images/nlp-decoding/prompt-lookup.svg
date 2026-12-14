@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 246">
+  <title>A two-token suffix match proposes the following three tokens</title>
+  <rect width="600" height="246" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="33" fill="#4c6669" font-size="18" font-weight="650" text-anchor="start">Earlier context</text>
+    <text x="26" y="166" fill="#4c6669" font-size="18" font-weight="650" text-anchor="start">Current suffix</text>
+    <text x="380" y="166" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Copied draft</text>
+    <rect x="28" y="48" width="102" height="43" rx="9" fill="#b4e6d7"/>
+    <text x="79" y="76.64" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">cat</text>
+    <path d="M79 95v44" stroke="#11695f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+    <rect x="28" y="180" width="102" height="43" rx="9" fill="#b4e6d7"/>
+    <text x="79" y="208.64" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">cat</text>
+    <rect x="138" y="48" width="102" height="43" rx="9" fill="#b4e6d7"/>
+    <text x="189" y="76.64" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">sat</text>
+    <path d="M189 95v44" stroke="#11695f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+    <rect x="138" y="180" width="102" height="43" rx="9" fill="#b4e6d7"/>
+    <text x="189" y="208.64" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">sat</text>
+    <rect x="248" y="48" width="102" height="43" rx="9" fill="#dee6e4"/>
+    <text x="299" y="76.64" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">on</text>
+    <path d="M299 96V142m-6 -7l6 7 6-7" stroke="#913d13" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="248" y="180" width="102" height="43" rx="9" fill="#ffdcad"/>
+    <text x="299" y="208.64" fill="#913d13" font-size="21" font-weight="620" text-anchor="middle">on</text>
+    <rect x="358" y="48" width="102" height="43" rx="9" fill="#dee6e4"/>
+    <text x="409" y="76.64" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">the</text>
+    <path d="M409 96V142m-6 -7l6 7 6-7" stroke="#913d13" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="358" y="180" width="102" height="43" rx="9" fill="#ffdcad"/>
+    <text x="409" y="208.64" fill="#913d13" font-size="21" font-weight="620" text-anchor="middle">the</text>
+    <rect x="468" y="48" width="102" height="43" rx="9" fill="#dee6e4"/>
+    <text x="519" y="76.64" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">mat</text>
+    <path d="M519 96V142m-6 -7l6 7 6-7" stroke="#913d13" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="468" y="180" width="102" height="43" rx="9" fill="#ffdcad"/>
+    <text x="519" y="208.64" fill="#913d13" font-size="21" font-weight="620" text-anchor="middle">mat</text>
+    <path d="M242 38V230" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+  </g>
+</svg>

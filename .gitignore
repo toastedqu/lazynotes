@@ -1,4 +1,5 @@
 _build/
 *.bak
-.github/skills/
+.github/skills/*
+!.github/skills/handbook-figure/
 *copy*

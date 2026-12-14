@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 251">
+  <title>EAGLE conditions the next feature on the selected token</title>
+  <rect width="600" height="251" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="87" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Feature</text>
+    <text x="237" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Token</text>
+    <text x="392" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Predicted</text>
+    <text x="533" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Draft</text>
+    <rect x="24" y="100" width="122" height="46" rx="9" fill="#12383e"/>
+    <text x="85" y="130.14" fill="#ffffff" font-size="21" font-weight="620" text-anchor="middle">at cat</text>
+    <path d="M146 123H158V82H177M158 123V165H177" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="177" y="61" width="114" height="42" rx="9" fill="#b4e6d7"/>
+    <text x="234" y="89.14" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">sat</text>
+    <path d="M298 82H320m-7 -6l7 6-7 6" stroke="#11695f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="329" y="61" width="125" height="42" rx="9" fill="#b4e6d7"/>
+    <text x="391.5" y="88.46" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">at sat</text>
+    <path d="M462 82H482m-7 -6l7 6-7 6" stroke="#11695f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="489" y="61" width="91" height="42" rx="9" fill="#ffffff"/>
+    <text x="534.5" y="88.12" fill="#12383e" font-size="18" font-weight="620" text-anchor="middle">on</text>
+    <rect x="177" y="144" width="114" height="42" rx="9" fill="#ffdcad"/>
+    <text x="234" y="172.14" fill="#913d13" font-size="21" font-weight="620" text-anchor="middle">slept</text>
+    <path d="M298 165H320m-7 -6l7 6-7 6" stroke="#11695f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="329" y="144" width="125" height="42" rx="9" fill="#ffdcad"/>
+    <text x="391.5" y="171.46" fill="#913d13" font-size="19" font-weight="620" text-anchor="middle">at slept</text>
+    <path d="M462 165H482m-7 -6l7 6-7 6" stroke="#11695f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="489" y="144" width="91" height="42" rx="9" fill="#ffffff"/>
+    <text x="534.5" y="171.12" fill="#12383e" font-size="18" font-weight="620" text-anchor="middle">soundly</text>
+    <text x="300" y="227" fill="#12383e" font-size="19" font-weight="570" text-anchor="middle">The chosen token changes the predicted feature.</text>
+  </g>
+</svg>

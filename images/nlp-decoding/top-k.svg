@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 254">
+  <title>top-k: 2 of five tokens survive</title>
+  <rect width="600" height="254" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="start">Keep 2 highest ranks</text>
+    <text x="571" y="32" fill="#11695f" font-size="18" font-weight="650" text-anchor="end">65% kept</text>
+    <rect x="63" y="79" width="72" height="70" rx="4" fill="#11695f"/>
+    <text x="99" y="69" fill="#12383e" font-size="18" font-weight="620" text-anchor="middle">40%</text>
+    <rect x="55" y="160" width="88" height="37" rx="9" fill="#b4e6d7"/>
+    <text x="99" y="184.96" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">sat</text>
+    <rect x="164" y="105.25" width="72" height="43.75" rx="4" fill="#11695f"/>
+    <text x="200" y="95.25" fill="#12383e" font-size="18" font-weight="620" text-anchor="middle">25%</text>
+    <rect x="156" y="160" width="88" height="37" rx="9" fill="#b4e6d7"/>
+    <text x="200" y="184.96" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">slept</text>
+    <rect x="265" y="114" width="72" height="35" rx="4" fill="#becbc8"/>
+    <text x="301" y="104" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">20%</text>
+    <rect x="257" y="160" width="88" height="37" rx="9" fill="#dee6e4"/>
+    <text x="301" y="184.96" fill="#4c6669" font-size="19" font-weight="620" text-anchor="middle">ran</text>
+    <path d="M267 179h68" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="366" y="131.5" width="72" height="17.5" rx="4" fill="#becbc8"/>
+    <text x="402" y="121.5" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">10%</text>
+    <rect x="358" y="160" width="88" height="37" rx="9" fill="#dee6e4"/>
+    <text x="402" y="184.96" fill="#4c6669" font-size="19" font-weight="620" text-anchor="middle">hid</text>
+    <path d="M368 179h68" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="467" y="140.25" width="72" height="8.75" rx="4" fill="#becbc8"/>
+    <text x="503" y="130.25" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">5%</text>
+    <rect x="459" y="160" width="88" height="37" rx="9" fill="#dee6e4"/>
+    <text x="503" y="184.96" fill="#4c6669" font-size="19" font-weight="620" text-anchor="middle">ate</text>
+    <path d="M469 179h68" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M250 53V199" stroke="#913d13" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+    <text x="300" y="234" fill="#12383e" font-size="20" font-weight="570" text-anchor="middle">After normalization:  sat 61.5%   ·   slept 38.5%</text>
+  </g>
+</svg>

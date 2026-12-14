@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 247">
+  <title>Greedy selection discards slept</title>
+  <rect width="600" height="247" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="start">Prefix</text>
+    <text x="225" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Step 1</text>
+    <text x="392" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Step 2</text>
+    <text x="537" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Joint</text>
+    <rect x="20" y="99" width="105" height="44" rx="9" fill="#12383e"/>
+    <text x="72.5" y="127.46" fill="#ffffff" font-size="19" font-weight="620" text-anchor="middle">The cat</text>
+    <path d="M125 121H143V78H162" stroke="#11695f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M143 121V164H162" stroke="#799793" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+    <rect x="162" y="56" width="128" height="44" rx="9" fill="#11695f"/>
+    <text x="226" y="84.8" fill="#ffffff" font-size="20" font-weight="620" text-anchor="middle">sat  .40</text>
+    <rect x="162" y="142" width="128" height="44" rx="9" fill="#dee6e4"/>
+    <text x="226" y="170.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">slept  .25</text>
+    <path d="M298 78H318m-7 -6l7 6-7 6" stroke="#11695f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="326" y="56" width="136" height="44" rx="9" fill="#ffffff"/>
+    <text x="394" y="84.46" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">down  .50</text>
+    <text x="535" y="85" fill="#11695f" font-size="21" font-weight="670" text-anchor="middle">0.200</text>
+    <path d="M302 164h33" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+    <path d="M335 157l14 14m-14 0 14-14" stroke="#913d13" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="365" y="171" fill="#913d13" font-size="19" font-weight="600" text-anchor="start">not explored</text>
+    <text x="300" y="224" fill="#12383e" font-size="20" font-weight="640" text-anchor="middle">Width 1   ·   sat down wins</text>
+  </g>
+</svg>

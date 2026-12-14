@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 274">
+  <title>Three ways to penalize the same token</title>
+  <rect width="600" height="274" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="28" y="33" fill="#4c6669" font-size="18" font-weight="650" text-anchor="start">Logit after penalty</text>
+    <text x="241" y="33" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Not seen</text>
+    <text x="372" y="33" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Once</text>
+    <text x="503" y="33" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">3 times</text>
+    <text x="28" y="81" fill="#12383e" font-size="19" font-weight="600" text-anchor="start">Frequency</text>
+    <rect x="185" y="54" width="112" height="40" rx="6" fill="#ffffff"/>
+    <rect x="185" y="54" width="112" height="40" rx="6" fill="#dee6e4"/>
+    <text x="241" y="81" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">2</text>
+    <rect x="316" y="54" width="112" height="40" rx="6" fill="#ffffff"/>
+    <rect x="316" y="54" width="84" height="40" rx="6" fill="#b4e6d7"/>
+    <text x="372" y="81" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1.5</text>
+    <rect x="447" y="54" width="112" height="40" rx="6" fill="#ffffff"/>
+    <rect x="447" y="54" width="28" height="40" rx="6" fill="#b4e6d7"/>
+    <text x="503" y="81" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">0.5</text>
+    <text x="28" y="138" fill="#12383e" font-size="19" font-weight="600" text-anchor="start">Presence</text>
+    <rect x="185" y="111" width="112" height="40" rx="6" fill="#ffffff"/>
+    <rect x="185" y="111" width="112" height="40" rx="6" fill="#dee6e4"/>
+    <text x="241" y="138" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">2</text>
+    <rect x="316" y="111" width="112" height="40" rx="6" fill="#ffffff"/>
+    <rect x="316" y="111" width="84" height="40" rx="6" fill="#b4e6d7"/>
+    <text x="372" y="138" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1.5</text>
+    <rect x="447" y="111" width="112" height="40" rx="6" fill="#ffffff"/>
+    <rect x="447" y="111" width="84" height="40" rx="6" fill="#b4e6d7"/>
+    <text x="503" y="138" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1.5</text>
+    <text x="28" y="195" fill="#12383e" font-size="19" font-weight="600" text-anchor="start">Repetition</text>
+    <rect x="185" y="168" width="112" height="40" rx="6" fill="#ffffff"/>
+    <rect x="185" y="168" width="112" height="40" rx="6" fill="#dee6e4"/>
+    <text x="241" y="195" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">2</text>
+    <rect x="316" y="168" width="112" height="40" rx="6" fill="#ffffff"/>
+    <rect x="316" y="168" width="56" height="40" rx="6" fill="#b4e6d7"/>
+    <text x="372" y="195" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1</text>
+    <rect x="447" y="168" width="112" height="40" rx="6" fill="#ffffff"/>
+    <rect x="447" y="168" width="56" height="40" rx="6" fill="#b4e6d7"/>
+    <text x="503" y="195" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1</text>
+    <path d="M26 224H574" stroke="#b4c9c4" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="300" y="254" fill="#12383e" font-size="19" font-weight="500" text-anchor="middle">Initial logit 2     ·     α = β = 0.5     ·     ρ = 2</text>
+  </g>
+</svg>

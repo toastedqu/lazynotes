@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 273">
+  <title>The highest verifier score selects solution B</title>
+  <rect width="600" height="273" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="start">Solution</text>
+    <text x="284" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Verifier score</text>
+    <text x="530" y="32" fill="#4c6669" font-size="18" font-weight="650" text-anchor="middle">Answer</text>
+    <text x="65" y="71" fill="#12383e" font-size="20" font-weight="650" text-anchor="middle">A</text>
+    <rect x="122" y="53" width="191.1" height="21" rx="4" fill="#11695f"/>
+    <text x="459" y="71" fill="#12383e" font-size="18" font-weight="600" text-anchor="end">0.65</text>
+    <text x="530" y="71" fill="#12383e" font-size="20" font-weight="650" text-anchor="middle">12</text>
+    <rect x="19" y="88" width="562" height="41" rx="7" fill="#ffdcad"/>
+    <text x="65" y="114" fill="#12383e" font-size="20" font-weight="650" text-anchor="middle">B</text>
+    <rect x="122" y="96" width="267.54" height="21" rx="4" fill="#913d13"/>
+    <text x="459" y="114" fill="#12383e" font-size="18" font-weight="600" text-anchor="end">0.91</text>
+    <text x="530" y="114" fill="#913d13" font-size="20" font-weight="650" text-anchor="middle">10</text>
+    <text x="65" y="157" fill="#12383e" font-size="20" font-weight="650" text-anchor="middle">C</text>
+    <rect x="122" y="139" width="235.2" height="21" rx="4" fill="#11695f"/>
+    <text x="459" y="157" fill="#12383e" font-size="18" font-weight="600" text-anchor="end">0.80</text>
+    <text x="530" y="157" fill="#12383e" font-size="20" font-weight="650" text-anchor="middle">12</text>
+    <text x="65" y="200" fill="#12383e" font-size="20" font-weight="650" text-anchor="middle">D</text>
+    <rect x="122" y="182" width="120.54" height="21" rx="4" fill="#11695f"/>
+    <text x="459" y="200" fill="#12383e" font-size="18" font-weight="600" text-anchor="end">0.41</text>
+    <text x="530" y="200" fill="#12383e" font-size="20" font-weight="650" text-anchor="middle">10</text>
+    <text x="65" y="243" fill="#12383e" font-size="20" font-weight="650" text-anchor="middle">E</text>
+    <rect x="122" y="225" width="217.56" height="21" rx="4" fill="#11695f"/>
+    <text x="459" y="243" fill="#12383e" font-size="18" font-weight="600" text-anchor="end">0.74</text>
+    <text x="530" y="243" fill="#12383e" font-size="20" font-weight="650" text-anchor="middle">12</text>
+  </g>
+</svg>

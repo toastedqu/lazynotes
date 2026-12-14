@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 220">
+  <title>Three independent draws from the same prefix</title>
+  <rect width="600" height="220" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <rect x="28" y="87" width="124" height="46" rx="9" fill="#12383e"/>
+    <text x="90" y="117.14" fill="#ffffff" font-size="21" font-weight="620" text-anchor="middle">The cat</text>
+    <path d="M152 110H189V49H216" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="218" y="28" width="105" height="42" rx="9" fill="#b4e6d7"/>
+    <text x="270.5" y="56.14" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">sat</text>
+    <path d="M332 49H369m-7 -6l7 6-7 6" stroke="#11695f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="388" y="56" fill="#12383e" font-size="21" font-weight="560" text-anchor="start">The cat sat</text>
+    <path d="M152 110H189V110H216" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="218" y="89" width="105" height="42" rx="9" fill="#ffdcad"/>
+    <text x="270.5" y="117.14" fill="#913d13" font-size="21" font-weight="620" text-anchor="middle">ran</text>
+    <path d="M332 110H369m-7 -6l7 6-7 6" stroke="#11695f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="388" y="117" fill="#12383e" font-size="21" font-weight="560" text-anchor="start">The cat ran</text>
+    <path d="M152 110H189V171H216" stroke="#799793" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="218" y="150" width="105" height="42" rx="9" fill="#dee6e4"/>
+    <text x="270.5" y="178.14" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">slept</text>
+    <path d="M332 171H369m-7 -6l7 6-7 6" stroke="#11695f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="388" y="178" fill="#12383e" font-size="21" font-weight="560" text-anchor="start">The cat slept</text>
+  </g>
+</svg>
