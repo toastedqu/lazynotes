@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 357">
+  <title>Every source row can see both sides of its position</title>
+  <rect width="600" height="357" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="37.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Source</text>
+    <text x="248" y="37.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">All positions visible</text>
+    <path d="M107 106L107 183" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M107 106L300 183" fill="none" stroke="#11695f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M107 106L493 183" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="32.5" y="59" width="149" height="40" rx="8" fill="#ffffff"/>
+    <text x="107" y="85.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">Le</text>
+    <rect x="32.5" y="188" width="149" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="107" y="214.12" font-size="18" font-weight="620" fill="#12383e" text-anchor="middle">context: Le</text>
+    <path d="M107 234V253m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="39" y="262" width="11" height="36" rx="3" fill="#b4e6d7"/>
+    <rect x="53" y="262" width="11" height="36" rx="3" fill="#11695f"/>
+    <rect x="67" y="262" width="11" height="36" rx="3" fill="#b4e6d7"/>
+    <rect x="81" y="262" width="11" height="36" rx="3" fill="#dee6e4"/>
+    <rect x="95" y="262" width="11" height="36" rx="3" fill="#11695f"/>
+    <rect x="109" y="262" width="11" height="36" rx="3" fill="#dee6e4"/>
+    <rect x="123" y="262" width="11" height="36" rx="3" fill="#dee6e4"/>
+    <rect x="137" y="262" width="11" height="36" rx="3" fill="#12383e"/>
+    <rect x="151" y="262" width="11" height="36" rx="3" fill="#dee6e4"/>
+    <rect x="165" y="262" width="11" height="36" rx="3" fill="#b4e6d7"/>
+    <path d="M300 106L107 183" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M300 106L300 183" fill="none" stroke="#11695f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M300 106L493 183" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="225.5" y="59" width="149" height="40" rx="8" fill="#ffffff"/>
+    <text x="300" y="85.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">chat</text>
+    <rect x="225.5" y="188" width="149" height="40" rx="8" fill="#11695f"/>
+    <text x="300" y="214.12" font-size="18" font-weight="620" fill="#ffffff" text-anchor="middle">context: chat</text>
+    <path d="M300 234V253m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="232" y="262" width="11" height="36" rx="3" fill="#11695f"/>
+    <rect x="246" y="262" width="11" height="36" rx="3" fill="#dee6e4"/>
+    <rect x="260" y="262" width="11" height="36" rx="3" fill="#11695f"/>
+    <rect x="274" y="262" width="11" height="36" rx="3" fill="#12383e"/>
+    <rect x="288" y="262" width="11" height="36" rx="3" fill="#dee6e4"/>
+    <rect x="302" y="262" width="11" height="36" rx="3" fill="#12383e"/>
+    <rect x="316" y="262" width="11" height="36" rx="3" fill="#12383e"/>
+    <rect x="330" y="262" width="11" height="36" rx="3" fill="#b4e6d7"/>
+    <rect x="344" y="262" width="11" height="36" rx="3" fill="#12383e"/>
+    <rect x="358" y="262" width="11" height="36" rx="3" fill="#11695f"/>
+    <path d="M493 106L107 183" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M493 106L300 183" fill="none" stroke="#11695f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M493 106L493 183" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="418.5" y="59" width="149" height="40" rx="8" fill="#ffffff"/>
+    <text x="493" y="85.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">dort</text>
+    <rect x="418.5" y="188" width="149" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="493" y="214.12" font-size="18" font-weight="620" fill="#12383e" text-anchor="middle">context: dort</text>
+    <path d="M493 234V253m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="425" y="262" width="11" height="36" rx="3" fill="#dee6e4"/>
+    <rect x="439" y="262" width="11" height="36" rx="3" fill="#12383e"/>
+    <rect x="453" y="262" width="11" height="36" rx="3" fill="#dee6e4"/>
+    <rect x="467" y="262" width="11" height="36" rx="3" fill="#b4e6d7"/>
+    <rect x="481" y="262" width="11" height="36" rx="3" fill="#12383e"/>
+    <rect x="495" y="262" width="11" height="36" rx="3" fill="#b4e6d7"/>
+    <rect x="509" y="262" width="11" height="36" rx="3" fill="#b4e6d7"/>
+    <rect x="523" y="262" width="11" height="36" rx="3" fill="#11695f"/>
+    <rect x="537" y="262" width="11" height="36" rx="3" fill="#b4e6d7"/>
+    <rect x="551" y="262" width="11" height="36" rx="3" fill="#dee6e4"/>
+    <text x="300" y="335.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="middle">After 6 layers  ·  3 memory rows × 512 features</text>
+  </g>
+</svg>

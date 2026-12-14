@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 267">
+  <title>One row lookup and an input scale of two</title>
+  <rect width="600" height="267" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="33.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">ID</text>
+    <text x="82" y="33.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Piece</text>
+    <text x="218" y="33.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Four learned features</text>
+    <rect x="21" y="51" width="34" height="34" rx="8" fill="#dee6e4"/>
+    <text x="38" y="74.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <text x="82" y="74.8" font-size="20" font-weight="620" fill="#4c6669" text-anchor="start">Le</text>
+    <rect x="207" y="48" width="80" height="40" rx="8" fill="#ffffff"/>
+    <text x="247" y="74.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <rect x="301" y="48" width="80" height="40" rx="8" fill="#ffffff"/>
+    <text x="341" y="74.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0.5</text>
+    <rect x="395" y="48" width="80" height="40" rx="8" fill="#ffffff"/>
+    <text x="435" y="74.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <rect x="489" y="48" width="80" height="40" rx="8" fill="#ffffff"/>
+    <text x="529" y="74.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <rect x="21" y="98" width="34" height="34" rx="8" fill="#11695f"/>
+    <text x="38" y="121.46" font-size="19" font-weight="620" fill="#ffffff" text-anchor="middle">2</text>
+    <text x="82" y="121.8" font-size="20" font-weight="620" fill="#11695f" text-anchor="start">chat</text>
+    <rect x="207" y="95" width="80" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="247" y="121.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0.5</text>
+    <rect x="301" y="95" width="80" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="341" y="121.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <rect x="395" y="95" width="80" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="435" y="121.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">−0.5</text>
+    <rect x="489" y="95" width="80" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="529" y="121.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0.5</text>
+    <rect x="21" y="145" width="34" height="34" rx="8" fill="#dee6e4"/>
+    <text x="38" y="168.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="middle">3</text>
+    <text x="82" y="168.8" font-size="20" font-weight="620" fill="#4c6669" text-anchor="start">dort</text>
+    <rect x="207" y="142" width="80" height="40" rx="8" fill="#ffffff"/>
+    <text x="247" y="168.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <rect x="301" y="142" width="80" height="40" rx="8" fill="#ffffff"/>
+    <text x="341" y="168.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <rect x="395" y="142" width="80" height="40" rx="8" fill="#ffffff"/>
+    <text x="435" y="168.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <rect x="489" y="142" width="80" height="40" rx="8" fill="#ffffff"/>
+    <text x="529" y="168.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">−1</text>
+    <path d="M148 115H177V223H193m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="24" y="230.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="start">× √4 = 2</text>
+    <rect x="207" y="203" width="80" height="40" rx="8" fill="#11695f"/>
+    <text x="247" y="229.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="301" y="203" width="80" height="40" rx="8" fill="#11695f"/>
+    <text x="341" y="229.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">0</text>
+    <rect x="395" y="203" width="80" height="40" rx="8" fill="#11695f"/>
+    <text x="435" y="229.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">−1</text>
+    <rect x="489" y="203" width="80" height="40" rx="8" fill="#11695f"/>
+    <text x="529" y="229.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">1</text>
+  </g>
+</svg>

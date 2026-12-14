@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 282">
+  <title>During three gradient evaluations the behavior probability is fixed</title>
+  <rect width="600" height="282" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="33" fill="#12383e" font-size="21" font-weight="620" text-anchor="start">Probability of 12</text>
+    <text x="574" y="33" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">Illustrative batch</text>
+    <text x="206" y="76" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Step 1</text>
+    <text x="302" y="76" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Step 2</text>
+    <text x="398" y="76" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Step 3</text>
+    <text x="528" y="76" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Refresh</text>
+    <path d="M463 55L463 264" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6"/>
+    <text x="26" y="123" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Current</text>
+    <rect x="166" y="96" width="80" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="206" y="122.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">0.40</text>
+    <rect x="262" y="96" width="80" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="302" y="122.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">0.44</text>
+    <rect x="358" y="96" width="80" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="398" y="122.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">0.60</text>
+    <rect x="488" y="96" width="80" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="528" y="122.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">0.60</text>
+    <text x="26" y="184" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Logged</text>
+    <rect x="166" y="157" width="272" height="40" rx="7" fill="#ffdcad"/>
+    <rect x="166" y="157" width="80" height="40" rx="7" fill="#ffdcad"/>
+    <text x="206" y="183.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">0.40</text>
+    <rect x="262" y="157" width="80" height="40" rx="7" fill="#ffdcad"/>
+    <text x="302" y="183.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">0.40</text>
+    <rect x="358" y="157" width="80" height="40" rx="7" fill="#ffdcad"/>
+    <text x="398" y="183.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">0.40</text>
+    <rect x="488" y="157" width="80" height="40" rx="7" fill="#ffdcad"/>
+    <text x="528" y="183.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">0.60</text>
+    <text x="26" y="245" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Reference</text>
+    <rect x="166" y="218" width="402" height="40" rx="7" fill="#dee6e4"/>
+    <rect x="166" y="218" width="80" height="40" rx="7" fill="#dee6e4"/>
+    <text x="206" y="244.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">0.50</text>
+    <rect x="262" y="218" width="80" height="40" rx="7" fill="#dee6e4"/>
+    <text x="302" y="244.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">0.50</text>
+    <rect x="358" y="218" width="80" height="40" rx="7" fill="#dee6e4"/>
+    <text x="398" y="244.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">0.50</text>
+    <rect x="488" y="218" width="80" height="40" rx="7" fill="#dee6e4"/>
+    <text x="528" y="244.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">0.50</text>
+    <path d="M528 141L528 152" fill="none" stroke="#11695f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M528 152L523 144" fill="none" stroke="#11695f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M528 152L533 144" fill="none" stroke="#11695f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

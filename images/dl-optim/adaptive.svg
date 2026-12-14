@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 231">
+  <title>Identical current gradients follow different histories</title>
+  <rect width="600" height="231" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Gradient by coordinate</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Four training steps</text>
+    <text x="224" y="78" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">step 1</text>
+    <text x="317" y="78" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">step 2</text>
+    <text x="410" y="78" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">step 3</text>
+    <text x="503" y="78" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">step 4</text>
+    <text x="26" y="119" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">A  ·  active</text>
+    <rect x="186" y="94" width="76" height="38" rx="6" fill="#ffdcad"/>
+    <text x="224" y="120" fill="#913d13" font-size="20" font-weight="600" text-anchor="middle">8</text>
+    <rect x="279" y="94" width="76" height="38" rx="6" fill="#b4e6d7"/>
+    <text x="317" y="120" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">−2</text>
+    <rect x="372" y="94" width="76" height="38" rx="6" fill="#b4e6d7"/>
+    <text x="410" y="120" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">−2</text>
+    <rect x="465" y="94" width="76" height="38" rx="6" fill="#b4e6d7"/>
+    <text x="503" y="120" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">−2</text>
+    <text x="26" y="177" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">B  ·  rare</text>
+    <rect x="186" y="152" width="76" height="38" rx="6" fill="#dee6e4"/>
+    <text x="224" y="178" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">0</text>
+    <rect x="279" y="152" width="76" height="38" rx="6" fill="#dee6e4"/>
+    <text x="317" y="178" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">0</text>
+    <rect x="372" y="152" width="76" height="38" rx="6" fill="#dee6e4"/>
+    <text x="410" y="178" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">0</text>
+    <rect x="465" y="152" width="76" height="38" rx="6" fill="#b4e6d7"/>
+    <text x="503" y="178" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">−2</text>
+    <path d="M457 88 H549 V197 H457 Z" stroke="#11695f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

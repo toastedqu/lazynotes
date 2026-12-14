@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 315">
+  <title>Input dependencies for an update to the middle row</title>
+  <rect width="600" height="315" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="104" y="38.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="middle">Attention</text>
+    <text x="67" y="85.78" font-size="17" font-weight="600" fill="#4c6669" text-anchor="end">Le</text>
+    <rect x="77" y="65" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="103" y="65" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="129" y="65" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="155" y="65" width="22" height="30" rx="4" fill="#11695f"/>
+    <text x="67" y="132.78" font-size="17" font-weight="600" fill="#4c6669" text-anchor="end">chat</text>
+    <rect x="77" y="112" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="103" y="112" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="129" y="112" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="155" y="112" width="22" height="30" rx="4" fill="#11695f"/>
+    <text x="67" y="179.78" font-size="17" font-weight="600" fill="#4c6669" text-anchor="end">dort</text>
+    <rect x="77" y="159" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="103" y="159" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="129" y="159" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="155" y="159" width="22" height="30" rx="4" fill="#11695f"/>
+    <path d="M184 80h7v94h-7M184 127h7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M114 199V218m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="77" y="228" width="22" height="30" rx="4" fill="#ffdcad"/>
+    <rect x="103" y="228" width="22" height="30" rx="4" fill="#ffdcad"/>
+    <rect x="129" y="228" width="22" height="30" rx="4" fill="#ffdcad"/>
+    <rect x="155" y="228" width="22" height="30" rx="4" fill="#ffdcad"/>
+    <text x="104" y="292.78" font-size="17" font-weight="620" fill="#12383e" text-anchor="middle">Read three tokens</text>
+    <text x="300" y="38.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="middle">FFN</text>
+    <text x="263" y="85.78" font-size="17" font-weight="600" fill="#4c6669" text-anchor="end">Le</text>
+    <rect x="273" y="65" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="299" y="65" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="325" y="65" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="351" y="65" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <text x="263" y="132.78" font-size="17" font-weight="600" fill="#4c6669" text-anchor="end">chat</text>
+    <rect x="273" y="112" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="299" y="112" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="325" y="112" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="351" y="112" width="22" height="30" rx="4" fill="#11695f"/>
+    <text x="263" y="179.78" font-size="17" font-weight="600" fill="#4c6669" text-anchor="end">dort</text>
+    <rect x="273" y="159" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="299" y="159" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="325" y="159" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="351" y="159" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <path d="M310 199V218m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="273" y="228" width="22" height="30" rx="4" fill="#ffdcad"/>
+    <rect x="299" y="228" width="22" height="30" rx="4" fill="#ffdcad"/>
+    <rect x="325" y="228" width="22" height="30" rx="4" fill="#ffdcad"/>
+    <rect x="351" y="228" width="22" height="30" rx="4" fill="#ffdcad"/>
+    <text x="300" y="292.78" font-size="17" font-weight="620" fill="#12383e" text-anchor="middle">Read one token</text>
+    <text x="496" y="38.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="middle">Residual</text>
+    <text x="459" y="85.78" font-size="17" font-weight="600" fill="#4c6669" text-anchor="end">Le</text>
+    <rect x="469" y="65" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="495" y="65" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="521" y="65" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="547" y="65" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <text x="459" y="132.78" font-size="17" font-weight="600" fill="#4c6669" text-anchor="end">chat</text>
+    <rect x="469" y="112" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="495" y="112" width="22" height="30" rx="4" fill="#11695f"/>
+    <rect x="521" y="112" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="547" y="112" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <text x="459" y="179.78" font-size="17" font-weight="600" fill="#4c6669" text-anchor="end">dort</text>
+    <rect x="469" y="159" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="495" y="159" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="521" y="159" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="547" y="159" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <path d="M506 199V218m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="469" y="228" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="495" y="228" width="22" height="30" rx="4" fill="#ffdcad"/>
+    <rect x="521" y="228" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <rect x="547" y="228" width="22" height="30" rx="4" fill="#dee6e4"/>
+    <text x="496" y="292.78" font-size="17" font-weight="620" fill="#12383e" text-anchor="middle">Add cell by cell</text>
+  </g>
+</svg>

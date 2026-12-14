@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 316">
+  <title>Per-token penalty magnitudes for wrong answers before the group average</title>
+  <rect width="600" height="316" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="34" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Wrong answers   ·   magnitude per token</text>
+    <text x="26" y="67" fill="#12383e" font-size="19" font-weight="620" text-anchor="start">GRPO</text>
+    <path d="M119 140L213 140" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="123" y="76" width="39" height="64" rx="2" fill="#913d13"/>
+    <rect x="168" y="76" width="39" height="64" rx="2" fill="#913d13"/>
+    <text x="165" y="65" fill="#913d13" font-size="19" font-weight="620" text-anchor="middle">1/2</text>
+    <text x="165" y="165" fill="#4c6669" font-size="17" font-weight="620" text-anchor="middle">B  ·  2 tokens</text>
+    <path d="M301 140L575 140" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="305" y="118.67" width="39" height="21.33" rx="2" fill="#913d13"/>
+    <rect x="350" y="118.67" width="39" height="21.33" rx="2" fill="#913d13"/>
+    <rect x="395" y="118.67" width="39" height="21.33" rx="2" fill="#913d13"/>
+    <rect x="440" y="118.67" width="39" height="21.33" rx="2" fill="#913d13"/>
+    <rect x="485" y="118.67" width="39" height="21.33" rx="2" fill="#913d13"/>
+    <rect x="530" y="118.67" width="39" height="21.33" rx="2" fill="#913d13"/>
+    <text x="437" y="107.67" fill="#913d13" font-size="19" font-weight="620" text-anchor="middle">1/6</text>
+    <text x="437" y="165" fill="#4c6669" font-size="17" font-weight="620" text-anchor="middle">D  ·  6 tokens</text>
+    <text x="26" y="199" fill="#12383e" font-size="19" font-weight="620" text-anchor="start">Dr. GRPO</text>
+    <path d="M119 272L213 272" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="123" y="264" width="39" height="8" rx="2" fill="#11695f"/>
+    <rect x="168" y="264" width="39" height="8" rx="2" fill="#11695f"/>
+    <text x="165" y="253" fill="#11695f" font-size="19" font-weight="620" text-anchor="middle">1/16</text>
+    <text x="165" y="297" fill="#4c6669" font-size="17" font-weight="620" text-anchor="middle">B  ·  2 tokens</text>
+    <path d="M301 272L575 272" fill="none" stroke="#b4c9c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="305" y="264" width="39" height="8" rx="2" fill="#11695f"/>
+    <rect x="350" y="264" width="39" height="8" rx="2" fill="#11695f"/>
+    <rect x="395" y="264" width="39" height="8" rx="2" fill="#11695f"/>
+    <rect x="440" y="264" width="39" height="8" rx="2" fill="#11695f"/>
+    <rect x="485" y="264" width="39" height="8" rx="2" fill="#11695f"/>
+    <rect x="530" y="264" width="39" height="8" rx="2" fill="#11695f"/>
+    <text x="437" y="253" fill="#11695f" font-size="19" font-weight="620" text-anchor="middle">1/16</text>
+    <text x="437" y="297" fill="#4c6669" font-size="17" font-weight="620" text-anchor="middle">D  ·  6 tokens</text>
+  </g>
+</svg>

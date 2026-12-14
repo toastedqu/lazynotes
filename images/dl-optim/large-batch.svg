@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 244">
+  <title>Identical SGD steps change a small layer ten times as much in relative terms</title>
+  <rect width="600" height="244" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Relative step length</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">SGD  ·  rate 0.1</text>
+    <text x="26" y="95" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Norm 2</text>
+    <text x="26" y="119" fill="#4c6669" font-size="17" font-weight="600" text-anchor="start">step 0.5</text>
+    <rect x="168" y="79" width="340" height="24" rx="2" fill="#dee6e4"/>
+    <rect x="168" y="79" width="340" height="24" rx="2" fill="#913d13"/>
+    <text x="518" y="97" fill="#913d13" font-size="19" font-weight="600" text-anchor="start">25%</text>
+    <text x="26" y="168" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Norm 20</text>
+    <text x="26" y="192" fill="#4c6669" font-size="17" font-weight="600" text-anchor="start">step 0.5</text>
+    <rect x="168" y="152" width="340" height="24" rx="2" fill="#dee6e4"/>
+    <rect x="168" y="152" width="34" height="24" rx="2" fill="#913d13"/>
+    <text x="518" y="170" fill="#913d13" font-size="19" font-weight="600" text-anchor="start">2.5%</text>
+    <path d="M168 191 L168 196" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="168" y="218" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">0%</text>
+    <path d="M236 191 L236 196" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="236" y="218" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">5%</text>
+    <path d="M304 191 L304 196" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="304" y="218" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">10%</text>
+    <path d="M372 191 L372 196" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="372" y="218" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">15%</text>
+    <path d="M440 191 L440 196" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="440" y="218" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">20%</text>
+    <path d="M508 191 L508 196" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="508" y="218" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">25%</text>
+  </g>
+</svg>

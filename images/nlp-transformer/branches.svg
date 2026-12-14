@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 314">
+  <title>Length normalization reverses two candidate rankings</title>
+  <rect width="600" height="314" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="39.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Hypothesis</text>
+    <text x="400" y="39.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="middle">Raw log P</text>
+    <text x="526" y="39.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="middle">Score</text>
+    <rect x="21.5" y="116" width="115" height="40" rx="8" fill="#12383e"/>
+    <text x="79" y="142.46" font-size="19" font-weight="620" fill="#ffffff" text-anchor="middle">The cat</text>
+    <path d="M137 136H153V88H170M153 136V184H170" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="170.5" y="68" width="159" height="40" rx="8" fill="#ffffff"/>
+    <text x="250" y="94.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="middle">sleeps  end</text>
+    <text x="250" y="129.78" font-size="17" font-weight="620" fill="#4c6669" text-anchor="middle">4 tokens</text>
+    <rect x="351.5" y="68" width="99" height="40" rx="8" fill="#11695f"/>
+    <text x="401" y="94.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">−1.20</text>
+    <rect x="475" y="68" width="102" height="40" rx="8" fill="#dee6e4"/>
+    <text x="526" y="94.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">−0.941</text>
+    <rect x="170.5" y="164" width="159" height="40" rx="8" fill="#ffffff"/>
+    <text x="250" y="190.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="middle">is asleep  end</text>
+    <text x="250" y="225.78" font-size="17" font-weight="620" fill="#4c6669" text-anchor="middle">5 tokens</text>
+    <rect x="351.5" y="164" width="99" height="40" rx="8" fill="#dee6e4"/>
+    <text x="401" y="190.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">−1.25</text>
+    <rect x="475" y="164" width="102" height="40" rx="8" fill="#11695f"/>
+    <text x="526" y="190.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">−0.920</text>
+    <path d="M24 253H576" fill="none" stroke="#b4c9c4" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="300" y="290.46" font-size="19" font-weight="620" fill="#11695f" text-anchor="middle">Higher wins  ·  length penalty α = 0.6</text>
+  </g>
+</svg>

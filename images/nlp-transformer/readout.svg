@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 298">
+  <title>Logits become a probability distribution</title>
+  <rect width="600" height="298" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="37.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Candidate</text>
+    <text x="162" y="37.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Logit</text>
+    <text x="271" y="37.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Softmax probability</text>
+    <text x="24" y="91.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="start">sleeps</text>
+    <rect x="152" y="64" width="68" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="186" y="90.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">2</text>
+    <path d="M231 84H259m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="272" y="67" width="218" height="34" rx="5" fill="#dee6e4"/>
+    <rect x="272" y="67" width="145.023" height="34" rx="5" fill="#11695f"/>
+    <text x="577" y="90.46" font-size="19" font-weight="650" fill="#12383e" text-anchor="end">66.5%</text>
+    <text x="24" y="148.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="start">runs</text>
+    <rect x="152" y="121" width="68" height="40" rx="8" fill="#ffffff"/>
+    <text x="186" y="147.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <path d="M231 141H259m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="272" y="124" width="218" height="34" rx="5" fill="#dee6e4"/>
+    <rect x="272" y="124" width="53.3508" height="34" rx="5" fill="#729992"/>
+    <text x="577" y="147.46" font-size="19" font-weight="650" fill="#12383e" text-anchor="end">24.5%</text>
+    <text x="24" y="205.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="start">purrs</text>
+    <rect x="152" y="178" width="68" height="40" rx="8" fill="#ffffff"/>
+    <text x="186" y="204.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <path d="M231 198H259m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="272" y="181" width="218" height="34" rx="5" fill="#dee6e4"/>
+    <rect x="272" y="181" width="19.6267" height="34" rx="5" fill="#729992"/>
+    <text x="577" y="204.46" font-size="19" font-weight="650" fill="#12383e" text-anchor="end">9.0%</text>
+    <path d="M24 241H576" fill="none" stroke="#b4c9c4" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="300" y="276.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="middle">Three candidates only  ·  probabilities sum to 1</text>
+  </g>
+</svg>

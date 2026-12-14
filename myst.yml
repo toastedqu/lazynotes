@@ -154,7 +154,8 @@ project:
     - file: about.md
 site:
   options:
-    logo: logo.png
+    logo: logo.svg
+    logo_alt: Lazynotes home
     folders: true
     style: ./handbook.css
   template: book-theme

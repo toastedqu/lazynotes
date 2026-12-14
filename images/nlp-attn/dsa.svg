@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 349">
+  <title>Scoring all eight keys lets the main attention read only keys two, five and eight</title>
+  <rect width="600" height="349" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="35" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">Toy index scores  ·  query 8</text>
+    <text x="575" y="35" fill="#913d13" font-size="18" font-weight="600" text-anchor="end">Highest 3</text>
+    <rect x="147" y="186" width="47" height="16" rx="4" fill="#dee6e4"/>
+    <text x="170" y="177" fill="#4c6669" font-size="19" font-weight="630" text-anchor="middle">1</text>
+    <rect x="201" y="90" width="47" height="112" rx="4" fill="#ffdcad"/>
+    <text x="224" y="81" fill="#913d13" font-size="19" font-weight="630" text-anchor="middle">7</text>
+    <rect x="255" y="154" width="47" height="48" rx="4" fill="#dee6e4"/>
+    <text x="278" y="145" fill="#4c6669" font-size="19" font-weight="630" text-anchor="middle">3</text>
+    <rect x="309" y="170" width="47" height="32" rx="4" fill="#dee6e4"/>
+    <text x="332" y="161" fill="#4c6669" font-size="19" font-weight="630" text-anchor="middle">2</text>
+    <rect x="363" y="74" width="47" height="128" rx="4" fill="#ffdcad"/>
+    <text x="386" y="65" fill="#913d13" font-size="19" font-weight="630" text-anchor="middle">8</text>
+    <rect x="417" y="138" width="47" height="64" rx="4" fill="#dee6e4"/>
+    <text x="440" y="129" fill="#4c6669" font-size="19" font-weight="630" text-anchor="middle">4</text>
+    <rect x="471" y="186" width="47" height="16" rx="4" fill="#dee6e4"/>
+    <text x="494" y="177" fill="#4c6669" font-size="19" font-weight="630" text-anchor="middle">1</text>
+    <rect x="525" y="106" width="47" height="96" rx="4" fill="#ffdcad"/>
+    <text x="548" y="97" fill="#913d13" font-size="19" font-weight="630" text-anchor="middle">6</text>
+    <text x="24" y="191" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">Score</text>
+    <text x="24" y="250" fill="#12383e" font-size="19" font-weight="630" text-anchor="start">Key ID</text>
+    <rect x="147" y="222" width="47" height="41" rx="7" fill="#ffffff"/>
+    <text x="170.5" y="249.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1</text>
+    <rect x="201" y="222" width="47" height="41" rx="7" fill="#ffffff"/>
+    <text x="224.5" y="249.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">2</text>
+    <rect x="255" y="222" width="47" height="41" rx="7" fill="#ffffff"/>
+    <text x="278.5" y="249.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">3</text>
+    <rect x="309" y="222" width="47" height="41" rx="7" fill="#ffffff"/>
+    <text x="332.5" y="249.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">4</text>
+    <rect x="363" y="222" width="47" height="41" rx="7" fill="#ffffff"/>
+    <text x="386.5" y="249.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">5</text>
+    <rect x="417" y="222" width="47" height="41" rx="7" fill="#ffffff"/>
+    <text x="440.5" y="249.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">6</text>
+    <rect x="471" y="222" width="47" height="41" rx="7" fill="#ffffff"/>
+    <text x="494.5" y="249.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">7</text>
+    <rect x="525" y="222" width="47" height="41" rx="7" fill="#ffffff"/>
+    <text x="548.5" y="249.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">8</text>
+    <text x="24" y="312" fill="#12383e" font-size="19" font-weight="630" text-anchor="start">Main read</text>
+    <rect x="147" y="284" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="170.5" y="311.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="201" y="284" width="47" height="41" rx="7" fill="#ffdcad"/>
+    <text x="224.5" y="311.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">2</text>
+    <rect x="255" y="284" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="278.5" y="311.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="309" y="284" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="332.5" y="311.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="363" y="284" width="47" height="41" rx="7" fill="#ffdcad"/>
+    <text x="386.5" y="311.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">5</text>
+    <rect x="417" y="284" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="440.5" y="311.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="471" y="284" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="494.5" y="311.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="525" y="284" width="47" height="41" rx="7" fill="#ffdcad"/>
+    <text x="548.5" y="311.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">8</text>
+  </g>
+</svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 330">
+  <title>Positive log-probability gradient weights vanish or saturate after clipping</title>
+  <rect width="600" height="330" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <path d="M26 28L58 28" fill="none" stroke="#4c6669" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+    <text x="69" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="start">PPO</text>
+    <path d="M182 28L214 28" fill="none" stroke="#913d13" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="225" y="34" fill="#913d13" font-size="18" font-weight="620" text-anchor="start">DAPO</text>
+    <path d="M359 28L391 28" fill="none" stroke="#11695f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="402" y="34" fill="#11695f" font-size="18" font-weight="620" text-anchor="start">CISPO</text>
+    <text x="67" y="256" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">0</text>
+    <path d="M82 250L557 250" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="67" y="177.4" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">0.6</text>
+    <path d="M82 171.4L557 171.4" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="67" y="98.8" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">1.2</text>
+    <path d="M82 92.8L557 92.8" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M82 64L82 253" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="82" y="278" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">0.6</text>
+    <path d="M272 64L272 253" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="272" y="278" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">1</text>
+    <path d="M367 64L367 253" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="358" y="278" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">1.2</text>
+    <path d="M405 64L405 253" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="414" y="278" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">1.28</text>
+    <path d="M509.5 64L509.5 253" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="509.5" y="278" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">1.5</text>
+    <text x="82" y="67" fill="#12383e" font-size="18" font-weight="620" text-anchor="start">Gradient weight   ·   A = +1</text>
+    <path d="M82 171.4L367 92.8" fill="none" stroke="#12383e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M367 92.8L557 92.8" fill="none" stroke="#11695f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M367 92.8L405 82.32" fill="none" stroke="#913d13" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M405 82.32L405 250" fill="none" stroke="#913d13" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+    <path d="M405 250L557 250" fill="none" stroke="#913d13" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="405" cy="82.32" r="4" stroke="#913d13" stroke-width="2.5" fill="#f3f6f4"/>
+    <circle cx="405" cy="250" r="4" stroke="#913d13" stroke-width="2.5" fill="#f3f6f4"/>
+    <path d="M367 92.8L367 250" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+    <path d="M367 250L557 250" fill="none" stroke="#4c6669" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+    <circle cx="367" cy="92.8" r="4" stroke="#4c6669" stroke-width="2.5" fill="#f3f6f4"/>
+    <circle cx="367" cy="250" r="4" stroke="#4c6669" stroke-width="2.5" fill="#f3f6f4"/>
+    <text x="232" y="208" fill="#12383e" font-size="18" font-weight="620" text-anchor="middle">All three</text>
+    <path d="M251 184L243 139" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M243 139L249.32 146" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M243 139L239.48 147.75" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="492" y="139" fill="#11695f" font-size="18" font-weight="620" text-anchor="middle">Cap 1.2</text>
+    <text x="492" y="227" fill="#913d13" font-size="18" font-weight="620" text-anchor="middle">Mask</text>
+    <text x="300" y="309" fill="#12383e" font-size="18" font-weight="620" text-anchor="middle">Token ratio</text>
+  </g>
+</svg>

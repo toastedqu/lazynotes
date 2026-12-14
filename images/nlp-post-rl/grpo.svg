@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">
+  <title>Group standardization broadcasts one advantage to each response token</title>
+  <rect width="600" height="300" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Mean 0.5   ·   standard deviation 0.5</text>
+    <text x="82" y="77" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Reward</text>
+    <text x="352" y="77" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Advantage per generated token</text>
+    <text x="34" y="116" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">A</text>
+    <rect x="63.5" y="90" width="45" height="38" rx="7" fill="#ffffff"/>
+    <text x="86" y="115.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">1</text>
+    <path d="M121 109L151 109" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M151 109L143 114" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M151 109L143 104" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="169" y="90" width="60" height="38" rx="7" fill="#b4e6d7"/>
+    <text x="199" y="115.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">+1</text>
+    <rect x="237" y="90" width="60" height="38" rx="7" fill="#b4e6d7"/>
+    <text x="267" y="115.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">+1</text>
+    <text x="318" y="115" fill="#4c6669" font-size="18" font-weight="620" text-anchor="start">2 tokens</text>
+    <text x="34" y="165" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">B</text>
+    <rect x="63.5" y="139" width="45" height="38" rx="7" fill="#ffffff"/>
+    <text x="86" y="164.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">0</text>
+    <path d="M121 158L151 158" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M151 158L143 163" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M151 158L143 153" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="169" y="139" width="60" height="38" rx="7" fill="#ffdcad"/>
+    <text x="199" y="164.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">−1</text>
+    <rect x="237" y="139" width="60" height="38" rx="7" fill="#ffdcad"/>
+    <text x="267" y="164.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">−1</text>
+    <text x="318" y="164" fill="#4c6669" font-size="18" font-weight="620" text-anchor="start">2 tokens</text>
+    <text x="34" y="214" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">C</text>
+    <rect x="63.5" y="188" width="45" height="38" rx="7" fill="#ffffff"/>
+    <text x="86" y="213.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">1</text>
+    <path d="M121 207L151 207" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M151 207L143 212" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M151 207L143 202" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="169" y="188" width="60" height="38" rx="7" fill="#b4e6d7"/>
+    <text x="199" y="213.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">+1</text>
+    <rect x="237" y="188" width="60" height="38" rx="7" fill="#b4e6d7"/>
+    <text x="267" y="213.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">+1</text>
+    <rect x="305" y="188" width="60" height="38" rx="7" fill="#b4e6d7"/>
+    <text x="335" y="213.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">+1</text>
+    <rect x="373" y="188" width="60" height="38" rx="7" fill="#b4e6d7"/>
+    <text x="403" y="213.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">+1</text>
+    <rect x="441" y="188" width="60" height="38" rx="7" fill="#b4e6d7"/>
+    <text x="471" y="213.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">+1</text>
+    <rect x="509" y="188" width="60" height="38" rx="7" fill="#b4e6d7"/>
+    <text x="539" y="213.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">+1</text>
+    <text x="34" y="263" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">D</text>
+    <rect x="63.5" y="237" width="45" height="38" rx="7" fill="#ffffff"/>
+    <text x="86" y="262.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">0</text>
+    <path d="M121 256L151 256" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M151 256L143 261" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M151 256L143 251" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="169" y="237" width="60" height="38" rx="7" fill="#ffdcad"/>
+    <text x="199" y="262.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">−1</text>
+    <rect x="237" y="237" width="60" height="38" rx="7" fill="#ffdcad"/>
+    <text x="267" y="262.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">−1</text>
+    <rect x="305" y="237" width="60" height="38" rx="7" fill="#ffdcad"/>
+    <text x="335" y="262.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">−1</text>
+    <rect x="373" y="237" width="60" height="38" rx="7" fill="#ffdcad"/>
+    <text x="403" y="262.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">−1</text>
+    <rect x="441" y="237" width="60" height="38" rx="7" fill="#ffdcad"/>
+    <text x="471" y="262.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">−1</text>
+    <rect x="509" y="237" width="60" height="38" rx="7" fill="#ffdcad"/>
+    <text x="539" y="262.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">−1</text>
+  </g>
+</svg>

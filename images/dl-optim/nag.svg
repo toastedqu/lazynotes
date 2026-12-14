@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 284">
+  <title>Nesterov evaluates the slope after coasting past zero and turns back</title>
+  <rect width="600" height="284" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Quadratic loss</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Minimum at 0</text>
+    <text x="26" y="66" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Momentum</text>
+    <path d="M125 98 L125 108" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M225 98 L225 108" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M325 98 L325 108" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M425 98 L425 108" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M525 98 L525 108" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M94 103 L555 103" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M525 83 L225 83" stroke="#4c6669" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M234 89 L225 83 L234 77" stroke="#4c6669" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="525" cy="103" r="6" fill="#913d13" stroke="none" stroke-width="2"/>
+    <circle cx="225" cy="103" r="5" fill="#ffffff" stroke="#4c6669" stroke-width="2"/>
+    <path d="M225 120 L125 120" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M134 126 L125 120 L134 114" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="125" cy="103" r="6" fill="#11695f" stroke="none" stroke-width="2"/>
+    <text x="125" y="146" fill="#11695f" font-size="20" font-weight="600" text-anchor="middle">−1</text>
+    <text x="525" y="134" fill="#913d13" font-size="20" font-weight="600" text-anchor="middle">1</text>
+    <text x="325" y="128" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">0</text>
+    <text x="374" y="70" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">coast to −0.5</text>
+    <text x="26" y="178" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Nesterov</text>
+    <path d="M125 210 L125 220" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M225 210 L225 220" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M325 210 L325 220" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M425 210 L425 220" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M525 210 L525 220" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M94 215 L555 215" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M525 195 L225 195" stroke="#4c6669" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M234 201 L225 195 L234 189" stroke="#4c6669" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="525" cy="215" r="6" fill="#913d13" stroke="none" stroke-width="2"/>
+    <circle cx="225" cy="215" r="5" fill="#ffffff" stroke="#4c6669" stroke-width="2"/>
+    <path d="M225 232 L275 232" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M266 226 L275 232 L266 238" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="275" cy="215" r="6" fill="#11695f" stroke="none" stroke-width="2"/>
+    <text x="275" y="258" fill="#11695f" font-size="20" font-weight="600" text-anchor="middle">−0.25</text>
+    <text x="525" y="246" fill="#913d13" font-size="20" font-weight="600" text-anchor="middle">1</text>
+    <text x="325" y="240" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">0</text>
+    <text x="374" y="182" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">coast to −0.5</text>
+  </g>
+</svg>

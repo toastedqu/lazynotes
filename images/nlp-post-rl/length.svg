@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260">
+  <title>A four-token soft length penalty ramp ends at minus one</title>
+  <rect width="600" height="260" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="34" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Reward adjustment</text>
+    <text x="572" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">Toy budget: 8 tokens</text>
+    <rect x="316" y="73" width="220" height="110" rx="0" fill="#ffead1"/>
+    <path d="M96 73L542 73" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="78" y="79" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">0</text>
+    <path d="M96 128L542 128" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="78" y="134" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">−0.5</text>
+    <path d="M96 183L542 183" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="78" y="189" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">−1</text>
+    <path d="M96 73L96 183" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="96" y="209" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">0</text>
+    <path d="M206 73L206 183" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="206" y="209" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">2</text>
+    <path d="M316 73L316 183" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="316" y="209" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">4</text>
+    <path d="M426 73L426 183" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="426" y="209" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">6</text>
+    <path d="M536 73L536 183" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="536" y="209" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">8</text>
+    <path d="M96 73L316 73" fill="none" stroke="#11695f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M316 73L536 183" fill="none" stroke="#913d13" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="316" cy="73" r="5" stroke="#913d13" stroke-width="2.5" fill="#913d13"/>
+    <circle cx="426" cy="128" r="5" stroke="#913d13" stroke-width="2.5" fill="#913d13"/>
+    <circle cx="536" cy="183" r="5" stroke="#913d13" stroke-width="2.5" fill="#913d13"/>
+    <text x="203" y="116" fill="#11695f" font-size="19" font-weight="620" text-anchor="middle">No charge</text>
+    <text x="300" y="239" fill="#12383e" font-size="18" font-weight="620" text-anchor="middle">Generated tokens</text>
+  </g>
+</svg>

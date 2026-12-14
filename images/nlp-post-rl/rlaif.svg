@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 273">
+  <title>An order swap tests whether the judge follows the answer or its slot</title>
+  <rect width="600" height="273" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="21" font-weight="620" text-anchor="start">Judge: prefer a visible calculation</text>
+    <text x="116" y="76" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">First</text>
+    <text x="338" y="76" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Second</text>
+    <text x="525" y="76" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Choice</text>
+    <path d="M116 125L338 213" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+    <path d="M338 125L116 213" fill="none" stroke="#11695f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="25" y="94" width="182" height="44" rx="7" fill="#ffffff"/>
+    <text x="116" y="122.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">A   12</text>
+    <rect x="247" y="94" width="182" height="44" rx="7" fill="#b4e6d7"/>
+    <text x="338" y="122.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">C   6 + 6 = 12</text>
+    <path d="M442 116L482 116" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M482 116L474 121" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M482 116L474 111" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="490" y="94" width="70" height="44" rx="7" fill="#11695f"/>
+    <text x="525" y="123.14" fill="#ffffff" font-size="21" font-weight="620" text-anchor="middle">C</text>
+    <rect x="25" y="203" width="182" height="44" rx="7" fill="#b4e6d7"/>
+    <text x="116" y="231.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">C   6 + 6 = 12</text>
+    <rect x="247" y="203" width="182" height="44" rx="7" fill="#ffffff"/>
+    <text x="338" y="231.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">A   12</text>
+    <path d="M442 225L482 225" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M482 225L474 230" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M482 225L474 220" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="490" y="203" width="70" height="44" rx="7" fill="#11695f"/>
+    <text x="525" y="232.14" fill="#ffffff" font-size="21" font-weight="620" text-anchor="middle">C</text>
+  </g>
+</svg>

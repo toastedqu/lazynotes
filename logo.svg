@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36" viewBox="0 0 64 36">
+  <mask id="nap">
+    <path fill="white" d="M14 27C19 20 25 7 38 7C48 7 52 14 53 22H60
+      A2.5 2.5 0 0 1 60 27Z"/>
+    <path fill="white" stroke="black" stroke-width="2" stroke-linejoin="round"
+      d="M2 23Q2 20 5 17L6 10Q6 8 8 9L14 13Q17 12 21 13L27 9
+      Q29 8 29 10L30 17C36 24 31 29 24 29H10Q2 29 2 23Z"/>
+    <path fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round"
+      d="M9 21Q11.5 23 14 21M20 21Q22.5 23 25 21"/>
+  </mask>
+  <rect width="64" height="36" fill="#000" mask="url(#nap)"/>
+</svg>

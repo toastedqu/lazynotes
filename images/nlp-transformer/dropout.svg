@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 344">
+  <title>The residual bypass survives a dropped update</title>
+  <rect width="600" height="344" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="25" y="52.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="start">Update</text>
+    <rect x="167.5" y="26" width="83" height="40" rx="8" fill="#ffffff"/>
+    <text x="209" y="52.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1.8</text>
+    <rect x="272.5" y="26" width="83" height="40" rx="8" fill="#ffffff"/>
+    <text x="314" y="52.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0.9</text>
+    <rect x="377.5" y="26" width="83" height="40" rx="8" fill="#ffffff"/>
+    <text x="419" y="52.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">−0.9</text>
+    <rect x="482.5" y="26" width="83" height="40" rx="8" fill="#ffffff"/>
+    <text x="524" y="52.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0.9</text>
+    <text x="25" y="161.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="start">After mask</text>
+    <rect x="167.5" y="135" width="83" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="209" y="161.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">2</text>
+    <rect x="272.5" y="135" width="83" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="314" y="161.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <rect x="377.5" y="135" width="83" height="40" rx="8" fill="#ffdcad"/>
+    <text x="419" y="161.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">0</text>
+    <rect x="482.5" y="135" width="83" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="524" y="161.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <text x="25" y="228.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="start">Shortcut</text>
+    <rect x="167.5" y="202" width="83" height="40" rx="8" fill="#ffffff"/>
+    <text x="209" y="228.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <rect x="272.5" y="202" width="83" height="40" rx="8" fill="#ffffff"/>
+    <text x="314" y="228.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">2</text>
+    <rect x="377.5" y="202" width="83" height="40" rx="8" fill="#ffffff"/>
+    <text x="419" y="228.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <rect x="482.5" y="202" width="83" height="40" rx="8" fill="#ffffff"/>
+    <text x="524" y="228.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <text x="25" y="305.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="start">Sum</text>
+    <rect x="167.5" y="279" width="83" height="40" rx="8" fill="#11695f"/>
+    <text x="209" y="305.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">3</text>
+    <rect x="272.5" y="279" width="83" height="40" rx="8" fill="#11695f"/>
+    <text x="314" y="305.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">3</text>
+    <rect x="377.5" y="279" width="83" height="40" rx="8" fill="#11695f"/>
+    <text x="419" y="305.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="482.5" y="279" width="83" height="40" rx="8" fill="#11695f"/>
+    <text x="524" y="305.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">1</text>
+    <text x="209" y="100.12" font-size="18" font-weight="620" fill="#11695f" text-anchor="middle">÷ 0.9</text>
+    <path d="M209 110V126m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="314" y="100.12" font-size="18" font-weight="620" fill="#11695f" text-anchor="middle">÷ 0.9</text>
+    <path d="M314 110V126m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="419" y="100.12" font-size="18" font-weight="620" fill="#913d13" text-anchor="middle">drop</text>
+    <path d="M419 110V126m-6 -7 6 7 6 -7" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="524" y="100.12" font-size="18" font-weight="620" fill="#11695f" text-anchor="middle">÷ 0.9</text>
+    <path d="M524 110V126m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M388 26L450 66" fill="none" stroke="#913d13" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="148" y="230.16" font-size="24" font-weight="620" fill="#12383e" text-anchor="middle">+</text>
+    <path d="M24 261H576" fill="none" stroke="#b4c9c4" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+</svg>

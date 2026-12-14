@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 254">
+  <title>A half-retained velocity builds up on repeated gradients and cancels on reversals</title>
+  <rect width="600" height="254" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Accumulated velocity</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Retain half each step</text>
+    <text x="26" y="117" fill="#11695f" font-size="20" font-weight="600" text-anchor="start">Aligned</text>
+    <text x="26" y="142" fill="#4c6669" font-size="17" font-weight="600" text-anchor="start">2, 2, 2, 2</text>
+    <path d="M164 123 L567 123" stroke="#becbc8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="183" y="99" width="48" height="24" rx="3" fill="#11695f"/>
+    <text x="207" y="91" fill="#11695f" font-size="19" font-weight="600" text-anchor="middle">2</text>
+    <rect x="290" y="87" width="48" height="36" rx="3" fill="#11695f"/>
+    <text x="314" y="79" fill="#11695f" font-size="19" font-weight="600" text-anchor="middle">3</text>
+    <rect x="397" y="81" width="48" height="42" rx="3" fill="#11695f"/>
+    <text x="421" y="73" fill="#11695f" font-size="19" font-weight="600" text-anchor="middle">3.5</text>
+    <rect x="504" y="78" width="48" height="45" rx="3" fill="#11695f"/>
+    <text x="528" y="70" fill="#11695f" font-size="19" font-weight="600" text-anchor="middle">3.75</text>
+    <text x="26" y="190" fill="#913d13" font-size="20" font-weight="600" text-anchor="start">Reversing</text>
+    <text x="26" y="215" fill="#4c6669" font-size="17" font-weight="600" text-anchor="start">2, −2, 2, −2</text>
+    <path d="M164 196 L567 196" stroke="#becbc8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="183" y="172" width="48" height="24" rx="3" fill="#913d13"/>
+    <text x="207" y="164" fill="#913d13" font-size="19" font-weight="600" text-anchor="middle">2</text>
+    <rect x="290" y="196" width="48" height="12" rx="3" fill="#913d13"/>
+    <text x="314" y="231" fill="#913d13" font-size="19" font-weight="600" text-anchor="middle">−1</text>
+    <rect x="397" y="178" width="48" height="18" rx="3" fill="#913d13"/>
+    <text x="421" y="170" fill="#913d13" font-size="19" font-weight="600" text-anchor="middle">1.5</text>
+    <rect x="504" y="196" width="48" height="15" rx="3" fill="#913d13"/>
+    <text x="528" y="234" fill="#913d13" font-size="19" font-weight="600" text-anchor="middle">−1.25</text>
+  </g>
+</svg>

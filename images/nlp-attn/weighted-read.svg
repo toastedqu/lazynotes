@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 274">
+  <title>At sleeps, the largest contribution comes from cat</title>
+  <rect width="600" height="274" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">Value at each token</text>
+    <text x="576" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Toy head</text>
+    <rect x="40" y="50" width="152" height="42" rx="7" fill="#ffffff"/>
+    <text x="116" y="77.8" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">The  ·  0</text>
+    <path d="M116 103C116 156 246.64 155 246.64 202" fill="none" stroke="#4c6669" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="81" y="117" width="70" height="35" rx="7" fill="#f3f6f4"/>
+    <text x="116" y="140.96" fill="#4c6669" font-size="19" font-weight="630" text-anchor="middle">20%</text>
+    <rect x="224" y="50" width="152" height="42" rx="7" fill="#b4e6d7"/>
+    <text x="300" y="77.8" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">cat  ·  10</text>
+    <path d="M300 103C300 156 300.0 155 300.0 202" fill="none" stroke="#11695f" stroke-width="19.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="265" y="117" width="70" height="35" rx="7" fill="#11695f"/>
+    <text x="300" y="140.96" fill="#ffffff" font-size="19" font-weight="630" text-anchor="middle">60%</text>
+    <rect x="408" y="50" width="152" height="42" rx="7" fill="#ffffff"/>
+    <text x="484" y="77.8" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">sleeps  ·  5</text>
+    <path d="M484 103C484 156 353.36 155 353.36 202" fill="none" stroke="#4c6669" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="449" y="117" width="70" height="35" rx="7" fill="#f3f6f4"/>
+    <text x="484" y="140.96" fill="#4c6669" font-size="19" font-weight="630" text-anchor="middle">20%</text>
+    <rect x="178" y="202" width="244" height="48" rx="7" fill="#12383e"/>
+    <text x="300" y="233.48" fill="#ffffff" font-size="22" font-weight="630" text-anchor="middle">Read at sleeps:  7</text>
+  </g>
+</svg>

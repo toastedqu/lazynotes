@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 351">
+  <title>The PPO surrogate flattens on one side for each sign of the advantage</title>
+  <rect width="600" height="351" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <path d="M26 29L58 29" fill="none" stroke="#11695f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="69" y="35" fill="#11695f" font-size="18" font-weight="620" text-anchor="start">Advantage +1</text>
+    <path d="M322 29L354 29" fill="none" stroke="#913d13" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="365" y="35" fill="#913d13" font-size="18" font-weight="620" text-anchor="start">Advantage −1</text>
+    <rect x="246" y="55" width="156" height="244" rx="0" fill="#e0eeea"/>
+    <path d="M90 79.8L558 79.8" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="73" y="85.8" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">1.2</text>
+    <path d="M90 110.2L558 110.2" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="73" y="116.2" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">0.8</text>
+    <path d="M90 171L558 171" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="73" y="177" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">0</text>
+    <path d="M90 231.8L558 231.8" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="73" y="237.8" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">−0.8</text>
+    <path d="M90 262.2L558 262.2" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="73" y="268.2" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">−1.2</text>
+    <text x="90" y="325" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">0.4</text>
+    <path d="M246 53L246 300" fill="none" stroke="#4c6669" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+    <text x="246" y="325" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">0.8</text>
+    <text x="324" y="325" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">1</text>
+    <path d="M402 53L402 300" fill="none" stroke="#4c6669" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+    <text x="402" y="325" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">1.2</text>
+    <text x="558" y="325" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">1.6</text>
+    <path d="M90 140.6L402 79.8L558 79.8" fill="none" stroke="#11695f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M90 231.8L246 231.8L558 292.6" fill="none" stroke="#913d13" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="402" cy="79.8" r="5" stroke="#11695f" stroke-width="2.5" fill="#11695f"/>
+    <circle cx="246" cy="231.8" r="5" stroke="#913d13" stroke-width="2.5" fill="#913d13"/>
+    <text x="479" y="63" fill="#11695f" font-size="18" font-weight="620" text-anchor="middle">flat</text>
+    <text x="164" y="254" fill="#913d13" font-size="18" font-weight="620" text-anchor="middle">flat</text>
+    <text x="101" y="198" fill="#4c6669" font-size="17" font-weight="620" text-anchor="start">Objective</text>
+    <text x="548" y="198" fill="#4c6669" font-size="17" font-weight="620" text-anchor="end">Token ratio →</text>
+  </g>
+</svg>

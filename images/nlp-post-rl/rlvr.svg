@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 262">
+  <title>A final-answer verifier can accept a false intermediate equality</title>
+  <rect width="600" height="262" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="138" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Written solution</text>
+    <text x="349" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Extract</text>
+    <text x="510" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Target: 12</text>
+    <rect x="26" y="55" width="213" height="44" rx="7" fill="#ffffff"/>
+    <text x="151" y="84" fill="#12383e" font-size="21" font-weight="620" text-anchor="end">6 + 6 =</text>
+    <rect x="162" y="60" width="60" height="34" rx="7" fill="#b4e6d7"/>
+    <text x="192" y="84.14" fill="#11695f" font-size="21" font-weight="620" text-anchor="middle">12</text>
+    <path d="M251 77L293 77" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M293 77L285 82" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M293 77L285 72" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="308" y="57" width="82" height="40" rx="7" fill="#12383e"/>
+    <text x="349" y="84.14" fill="#ffffff" font-size="21" font-weight="620" text-anchor="middle">12</text>
+    <path d="M404 77L432 77" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M432 77L424 82" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M432 77L424 72" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="447.5" y="57" width="125" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="510" y="83.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">pass  1</text>
+    <rect x="26" y="117" width="213" height="44" rx="7" fill="#ffffff"/>
+    <text x="151" y="146" fill="#12383e" font-size="21" font-weight="620" text-anchor="end">6 + 4 =</text>
+    <rect x="162" y="122" width="60" height="34" rx="7" fill="#ffdcad"/>
+    <text x="192" y="146.14" fill="#913d13" font-size="21" font-weight="620" text-anchor="middle">10</text>
+    <path d="M251 139L293 139" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M293 139L285 144" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M293 139L285 134" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="308" y="119" width="82" height="40" rx="7" fill="#12383e"/>
+    <text x="349" y="146.14" fill="#ffffff" font-size="21" font-weight="620" text-anchor="middle">10</text>
+    <path d="M404 139L432 139" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M432 139L424 144" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M432 139L424 134" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="447.5" y="119" width="125" height="40" rx="7" fill="#ffdcad"/>
+    <text x="510" y="145.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">fail  0</text>
+    <rect x="26" y="179" width="213" height="44" rx="7" fill="#ffffff"/>
+    <text x="151" y="208" fill="#913d13" font-size="21" font-weight="620" text-anchor="end">6 + 4 =</text>
+    <rect x="162" y="184" width="60" height="34" rx="7" fill="#b4e6d7"/>
+    <text x="192" y="208.14" fill="#11695f" font-size="21" font-weight="620" text-anchor="middle">12</text>
+    <path d="M251 201L293 201" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M293 201L285 206" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M293 201L285 196" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="308" y="181" width="82" height="40" rx="7" fill="#12383e"/>
+    <text x="349" y="208.14" fill="#ffffff" font-size="21" font-weight="620" text-anchor="middle">12</text>
+    <path d="M404 201L432 201" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M432 201L424 206" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M432 201L424 196" fill="none" stroke="#4c6669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="447.5" y="181" width="125" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="510" y="207.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">pass  1</text>
+    <path d="M72 218L149 218" fill="none" stroke="#913d13" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="26" y="245" fill="#913d13" font-size="17" font-weight="620" text-anchor="start">False equality</text>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 345">
+  <title>The KL penalty moves the maximum from 100% to 75% for answer 12</title>
+  <rect width="600" height="345" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <path d="M26 29L58 29" fill="none" stroke="#4c6669" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/>
+    <text x="69" y="35" fill="#4c6669" font-size="18" font-weight="620" text-anchor="start">Reward</text>
+    <path d="M202 29L234 29" fill="none" stroke="#11695f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="245" y="35" fill="#11695f" font-size="18" font-weight="620" text-anchor="start">Reward minus KL penalty</text>
+    <path d="M84 233.5L548 233.5" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="68" y="239.5" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">−0.5</text>
+    <path d="M84 177L548 177" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="68" y="183" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">0</text>
+    <path d="M84 120.5L548 120.5" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="68" y="126.5" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">0.5</text>
+    <path d="M84 64L548 64" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="68" y="70" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">1</text>
+    <text x="84" y="285" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">0%</text>
+    <path d="M84 63L84 254" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 6"/>
+    <text x="200" y="285" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">25%</text>
+    <path d="M200 63L200 254" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 6"/>
+    <text x="316" y="285" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">50%</text>
+    <path d="M316 63L316 254" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 6"/>
+    <text x="432" y="285" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">75%</text>
+    <path d="M432 63L432 254" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 6"/>
+    <text x="548" y="285" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">100%</text>
+    <path d="M548 63L548 254" fill="none" stroke="#b4c9c4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 6"/>
+    <path d="M84 177L548 64" fill="none" stroke="#4c6669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/>
+    <path d="M84 248.3L87.87 242.4L91.73 237.69L95.6 233.45L99.47 229.5L103.33 225.77L107.2 222.23L111.07 218.83L114.93 215.57L118.8 212.42L122.67 209.38L126.53 206.42L130.4 203.56L134.27 200.77L138.13 198.06L142 195.42L145.87 192.84L149.73 190.32L153.6 187.87L157.47 185.47L161.33 183.12L165.2 180.82L169.07 178.58L172.93 176.38L176.8 174.23L180.67 172.12L184.53 170.05L188.4 168.03L192.27 166.05L196.13 164.11L200 162.2L203.87 160.34L207.73 158.51L211.6 156.72L215.47 154.97L219.33 153.25L223.2 151.56L227.07 149.91L230.93 148.29L234.8 146.71L238.67 145.16L242.53 143.64L246.4 142.15L250.27 140.69L254.13 139.27L258 137.87L261.87 136.51L265.73 135.18L269.6 133.87L273.47 132.6L277.33 131.35L281.2 130.14L285.07 128.95L288.93 127.79L292.8 126.67L296.67 125.57L300.53 124.5L304.4 123.45L308.27 122.44L312.13 121.46L316 120.5L319.87 119.57L323.73 118.67L327.6 117.8L331.47 116.96L335.33 116.15L339.2 115.37L343.07 114.61L346.93 113.88L350.8 113.19L354.67 112.52L358.53 111.88L362.4 111.27L366.27 110.69L370.13 110.14L374 109.62L377.87 109.14L381.73 108.68L385.6 108.25L389.47 107.86L393.33 107.49L397.2 107.16L401.07 106.86L404.93 106.6L408.8 106.36L412.67 106.17L416.53 106L420.4 105.87L424.27 105.78L428.13 105.72L432 105.7L435.87 105.72L439.73 105.78L443.6 105.88L447.47 106.02L451.33 106.2L455.2 106.43L459.07 106.69L462.93 107.01L466.8 107.37L470.67 107.79L474.53 108.25L478.4 108.77L482.27 109.34L486.13 109.97L490 110.67L493.87 111.43L497.73 112.26L501.6 113.16L505.47 114.14L509.33 115.21L513.2 116.37L517.07 117.64L520.93 119.02L524.8 120.53L528.67 122.19L532.53 124.03L536.4 126.1L540.27 128.46L544.13 131.28L548 135.3" fill="none" stroke="#11695f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="548" cy="64" r="5" stroke="#4c6669" stroke-width="2.5" fill="#4c6669"/>
+    <circle cx="432" cy="105.7" r="6" stroke="#11695f" stroke-width="2.5" fill="#11695f"/>
+    <path d="M432 116.7L432 256" fill="none" stroke="#11695f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+    <text x="344" y="78" fill="#11695f" font-size="18" font-weight="620" text-anchor="middle">peak: 0.631</text>
+    <path d="M396 81L420 98" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M420 98L410.58 97.46" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M420 98L416.36 89.3" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="316" y="321" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">Probability of 12   ·   β = 1 / ln 3</text>
+  </g>
+</svg>

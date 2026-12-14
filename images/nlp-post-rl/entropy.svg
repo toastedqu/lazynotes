@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 255">
+  <title>Entropy falls as the dominant next token absorbs probability mass</title>
+  <rect width="600" height="255" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="97" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Two choices</text>
+    <text x="308" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Probability split</text>
+    <text x="517" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Entropy</text>
+    <text x="95" y="83" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">50 : 50</text>
+    <rect x="172" y="56" width="137" height="42" rx="0" fill="#11695f"/>
+    <rect x="309" y="56" width="137" height="42" rx="0" fill="#ffdcad"/>
+    <text x="240.5" y="84" fill="#ffffff" font-size="20" font-weight="620" text-anchor="middle">50%</text>
+    <text x="377.5" y="84" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">50%</text>
+    <text x="517" y="83" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">1.000 bits</text>
+    <text x="95" y="144" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">90 : 10</text>
+    <rect x="172" y="117" width="246.6" height="42" rx="0" fill="#11695f"/>
+    <rect x="418.6" y="117" width="27.4" height="42" rx="0" fill="#ffdcad"/>
+    <text x="295.3" y="145" fill="#ffffff" font-size="20" font-weight="620" text-anchor="middle">90%</text>
+    <text x="517" y="144" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">0.469 bits</text>
+    <text x="95" y="205" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">99 : 1</text>
+    <rect x="172" y="178" width="271.26" height="42" rx="0" fill="#11695f"/>
+    <rect x="443.26" y="178" width="2.74" height="42" rx="0" fill="#ffdcad"/>
+    <text x="307.63" y="206" fill="#ffffff" font-size="20" font-weight="620" text-anchor="middle">99%</text>
+    <text x="517" y="205" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">0.081 bits</text>
+  </g>
+</svg>

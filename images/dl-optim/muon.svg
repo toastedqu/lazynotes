@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 302">
+  <title>Five quintic steps bring singular values with ratio four close together, not exactly to one</title>
+  <rect width="600" height="302" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Singular values</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">After Frobenius scaling</text>
+    <path d="M62 228 L506 228" stroke="#becbc8" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="50" y="234" fill="#4c6669" font-size="17" font-weight="600" text-anchor="end">0</text>
+    <path d="M62 167 L506 167" stroke="#becbc8" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="50" y="173" fill="#4c6669" font-size="17" font-weight="600" text-anchor="end">0.5</text>
+    <path d="M62 106 L506 106" stroke="#becbc8" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="50" y="112" fill="#4c6669" font-size="17" font-weight="600" text-anchor="end">1</text>
+    <text x="66" y="252" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">0</text>
+    <text x="154" y="252" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">1</text>
+    <text x="242" y="252" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">2</text>
+    <text x="330" y="252" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">3</text>
+    <text x="418" y="252" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">4</text>
+    <text x="506" y="252" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">5</text>
+    <text x="285" y="281" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">Newton–Schulz iterations</text>
+    <path d="M66 109.64 L154 139.24 L242 96.08 L330 143.75 L418 90.73 L506 138.04" stroke="#11695f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="59" y="102.64" width="14" height="14" rx="1" fill="#11695f"/>
+    <rect x="147" y="132.24" width="14" height="14" rx="1" fill="#11695f"/>
+    <rect x="235" y="89.08" width="14" height="14" rx="1" fill="#11695f"/>
+    <rect x="323" y="136.75" width="14" height="14" rx="1" fill="#11695f"/>
+    <rect x="411" y="83.73" width="14" height="14" rx="1" fill="#11695f"/>
+    <rect x="499" y="131.04" width="14" height="14" rx="1" fill="#11695f"/>
+    <text x="74" y="94.64" fill="#11695f" font-size="18" font-weight="600" text-anchor="start">0.970</text>
+    <text x="574" y="166.04" fill="#11695f" font-size="18" font-weight="600" text-anchor="end">0.737</text>
+    <path d="M66 198.41 L154 134.18 L242 103.11 L330 144.13 L418 90.32 L506 137.37" stroke="#913d13" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+    <circle cx="66" cy="198.41" r="4" fill="#913d13" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="154" cy="134.18" r="4" fill="#913d13" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="242" cy="103.11" r="4" fill="#913d13" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="330" cy="144.13" r="4" fill="#913d13" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="418" cy="90.32" r="4" fill="#913d13" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="506" cy="137.37" r="4" fill="#913d13" stroke="#ffffff" stroke-width="2"/>
+    <text x="74" y="217.41" fill="#913d13" font-size="18" font-weight="600" text-anchor="start">0.243</text>
+    <text x="574" y="120.37" fill="#913d13" font-size="18" font-weight="600" text-anchor="end">0.743</text>
+  </g>
+</svg>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 317">
+  <title>Reference prefixes make all four predictions available together</title>
+  <rect width="600" height="317" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="25" y="38.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Shifted input</text>
+    <text x="310" y="38.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Reference prefix supplied</text>
+    <rect x="26" y="59" width="122" height="40" rx="8" fill="#ffffff"/>
+    <text x="87" y="85.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">start</text>
+    <rect x="168" y="59" width="122" height="40" rx="8" fill="#ffffff"/>
+    <text x="229" y="85.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">The</text>
+    <rect x="310" y="59" width="122" height="40" rx="8" fill="#ffffff"/>
+    <text x="371" y="85.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">cat</text>
+    <rect x="452" y="59" width="122" height="40" rx="8" fill="#ffffff"/>
+    <text x="513" y="85.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">sleeps</text>
+    <path d="M87 105V124m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M87 184V204m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M229 105V124m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M229 184V204m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M371 105V124m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M371 184V204m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M513 105V124m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M513 184V204m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="24" y="130" width="552" height="48" rx="8" fill="#12383e"/>
+    <text x="300" y="161.14" font-size="21" font-weight="620" fill="#ffffff" text-anchor="middle">One causal decoder pass</text>
+    <rect x="26" y="214" width="122" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="87" y="240.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">The</text>
+    <rect x="168" y="214" width="122" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="229" y="240.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">cat</text>
+    <rect x="310" y="214" width="122" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="371" y="240.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">sleeps</text>
+    <rect x="452" y="214" width="122" height="40" rx="8" fill="#ffdcad"/>
+    <text x="513" y="240.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">end</text>
+    <text x="300" y="293.8" font-size="20" font-weight="620" fill="#11695f" text-anchor="middle">Four positions  ·  four next-token losses</text>
+  </g>
+</svg>

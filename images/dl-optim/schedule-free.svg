@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 267">
+  <title>The gradient point is halfway from the current iterate to its running average</title>
+  <rect width="600" height="267" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Quadratic loss</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Equal interpolation</text>
+    <text x="26" y="102" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Now</text>
+    <path d="M111 96 L555 96" stroke="#becbc8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M215 90 L215 102" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M325 90 L325 102" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M435 90 L435 102" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M545 90 L545 102" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="26" y="208" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Next</text>
+    <path d="M111 202 L555 202" stroke="#becbc8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M215 196 L215 208" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M325 196 L325 208" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M435 196 L435 208" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M545 196 L545 208" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="325" cy="96" r="7" fill="#913d13" stroke="none" stroke-width="2"/>
+    <text x="325" y="79" fill="#913d13" font-size="18" font-weight="600" text-anchor="middle">base 2</text>
+    <circle cx="435" cy="96" r="7" fill="#11695f" stroke="none" stroke-width="2"/>
+    <text x="435" y="79" fill="#11695f" font-size="18" font-weight="600" text-anchor="middle">average 3</text>
+    <circle cx="187.5" cy="202" r="7" fill="#913d13" stroke="none" stroke-width="2"/>
+    <text x="187.5" y="235" fill="#913d13" font-size="18" font-weight="600" text-anchor="middle">base 0.75</text>
+    <circle cx="352.5" cy="202" r="7" fill="#11695f" stroke="none" stroke-width="2"/>
+    <text x="352.5" y="235" fill="#11695f" font-size="18" font-weight="600" text-anchor="middle">average 2.25</text>
+    <rect x="374" y="90" width="12" height="12" rx="1" fill="#12383e"/>
+    <text x="342" y="147" fill="#12383e" font-size="17" font-weight="600" text-anchor="middle">probe 2.5</text>
+    <path d="M380 108 L380 117 L342 117 L342 124" stroke="#12383e" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M325 109 L187.5 189" stroke="#913d13" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M198.3 189.66 L187.5 189 L192.26 179.29" stroke="#913d13" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M435 109 L352.5 189" stroke="#11695f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M363.14 187.04 L352.5 189 L354.78 178.43" stroke="#11695f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

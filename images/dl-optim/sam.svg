@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">
+  <title>SAM probes at weight three, then uses that slope to update from two to one half</title>
+  <rect width="600" height="300" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Quadratic loss</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Radius 1  ·  rate 0.5</text>
+    <path d="M39 232 L560 232" stroke="#becbc8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M162 56 L162 237" stroke="#becbc8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+    <path d="M64.1 221.72 L68.55 222.63 L73 223.5 L77.45 224.33 L81.9 225.12 L86.35 225.86 L90.8 226.56 L95.25 227.22 L99.7 227.84 L104.15 228.41 L108.6 228.94 L113.05 229.43 L117.5 229.88 L121.95 230.28 L126.4 230.64 L130.85 230.96 L135.3 231.24 L139.75 231.47 L144.2 231.66 L148.65 231.81 L153.1 231.91 L157.55 231.98 L162 232 L166.45 231.98 L170.9 231.91 L175.35 231.81 L179.8 231.66 L184.25 231.47 L188.7 231.24 L193.15 230.96 L197.6 230.64 L202.05 230.28 L206.5 229.88 L210.95 229.43 L215.4 228.94 L219.85 228.41 L224.3 227.84 L228.75 227.22 L233.2 226.56 L237.65 225.86 L242.1 225.12 L246.55 224.33 L251 223.5 L255.45 222.63 L259.9 221.72 L264.35 220.76 L268.8 219.76 L273.25 218.72 L277.7 217.63 L282.15 216.51 L286.6 215.34 L291.05 214.13 L295.5 212.88 L299.95 211.58 L304.4 210.24 L308.85 208.86 L313.3 207.44 L317.75 205.97 L322.2 204.46 L326.65 202.91 L331.1 201.31 L335.55 199.68 L340 198 L344.45 196.28 L348.9 194.51 L353.35 192.71 L357.8 190.86 L362.25 188.97 L366.7 187.04 L371.15 185.06 L375.6 183.04 L380.05 180.98 L384.5 178.88 L388.95 176.73 L393.4 174.54 L397.85 172.31 L402.3 170.03 L406.75 167.72 L411.2 165.36 L415.65 162.96 L420.1 160.51 L424.55 158.03 L429 155.5 L433.45 152.93 L437.9 150.31 L442.35 147.66 L446.8 144.96 L451.25 142.22 L455.7 139.44 L460.15 136.61 L464.6 133.74 L469.05 130.83 L473.5 127.88 L477.95 124.88 L482.4 121.84 L486.85 118.76 L491.3 115.63 L495.75 112.47 L500.2 109.26 L504.65 106.01 L509.1 102.72 L513.55 99.38 L518 96 L522.45 92.58 L526.9 89.12 L531.35 85.61 L535.8 82.06" stroke="#12383e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="162" y="259" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">0</text>
+    <text x="28" y="259" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">weight</text>
+    <path d="M206.5 229.88 L206.5 232" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <circle cx="206.5" cy="229.88" r="6" fill="#11695f" stroke="none" stroke-width="2"/>
+    <text x="206.5" y="259" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">0.5</text>
+    <path d="M340 198 L340 232" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <circle cx="340" cy="198" r="6" fill="#12383e" stroke="none" stroke-width="2"/>
+    <text x="340" y="259" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">2</text>
+    <path d="M429 155.5 L429 232" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <circle cx="429" cy="155.5" r="6" fill="#913d13" stroke="none" stroke-width="2"/>
+    <text x="429" y="259" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">3</text>
+    <path d="M340 110 L429 110" stroke="#913d13" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M420 104 L429 110 L420 116" stroke="#913d13" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="380" y="94" fill="#913d13" font-size="20" font-weight="600" text-anchor="middle">probe +1</text>
+    <path d="M340 119 L340 185" stroke="#12383e" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <path d="M340 166 L206.5 166" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M215.5 172 L206.5 166 L215.5 160" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="247" y="151" fill="#11695f" font-size="20" font-weight="600" text-anchor="middle">step −1.5</text>
+    <text x="466" y="167" fill="#913d13" font-size="18" font-weight="600" text-anchor="start">slope 3</text>
+  </g>
+</svg>

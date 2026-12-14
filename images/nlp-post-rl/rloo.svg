@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 252">
+  <title>Each leave-one-out baseline excludes the rollout it grades</title>
+  <rect width="600" height="252" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="25" y="35" fill="#4c6669" font-size="18" font-weight="620" text-anchor="start">Grade</text>
+    <text x="144" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">A</text>
+    <text x="198" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">B</text>
+    <text x="252" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">C</text>
+    <text x="306" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">D</text>
+    <text x="402" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Peers</text>
+    <text x="522" y="34" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">Advantage</text>
+    <rect x="28" y="68" width="54" height="40" rx="7" fill="#11695f"/>
+    <text x="55" y="94.8" fill="#ffffff" font-size="20" font-weight="620" text-anchor="middle">A</text>
+    <rect x="122.5" y="66" width="43" height="44" rx="7" fill="#dee6e4"/>
+    <text x="144" y="94.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">1</text>
+    <path d="M127 105L161 71" fill="none" stroke="#913d13" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="176.5" y="66" width="43" height="44" rx="7" fill="#ffffff"/>
+    <text x="198" y="94.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">0</text>
+    <rect x="230.5" y="66" width="43" height="44" rx="7" fill="#ffffff"/>
+    <text x="252" y="94.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">1</text>
+    <rect x="284.5" y="66" width="43" height="44" rx="7" fill="#ffffff"/>
+    <text x="306" y="94.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">0</text>
+    <text x="402" y="95" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">1/3</text>
+    <rect x="471" y="68" width="102" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="522" y="94.8" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">+2/3</text>
+    <rect x="28" y="144" width="54" height="40" rx="7" fill="#913d13"/>
+    <text x="55" y="170.8" fill="#ffffff" font-size="20" font-weight="620" text-anchor="middle">B</text>
+    <rect x="122.5" y="142" width="43" height="44" rx="7" fill="#ffffff"/>
+    <text x="144" y="170.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">1</text>
+    <rect x="176.5" y="142" width="43" height="44" rx="7" fill="#dee6e4"/>
+    <text x="198" y="170.8" fill="#4c6669" font-size="20" font-weight="620" text-anchor="middle">0</text>
+    <path d="M181 181L215 147" fill="none" stroke="#913d13" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="230.5" y="142" width="43" height="44" rx="7" fill="#ffffff"/>
+    <text x="252" y="170.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">1</text>
+    <rect x="284.5" y="142" width="43" height="44" rx="7" fill="#ffffff"/>
+    <text x="306" y="170.8" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">0</text>
+    <text x="402" y="171" fill="#12383e" font-size="20" font-weight="620" text-anchor="middle">2/3</text>
+    <rect x="471" y="144" width="102" height="40" rx="7" fill="#ffdcad"/>
+    <text x="522" y="170.8" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">−2/3</text>
+    <text x="300" y="227" fill="#12383e" font-size="19" font-weight="620" text-anchor="middle">Three peers supply each baseline.</text>
+  </g>
+</svg>

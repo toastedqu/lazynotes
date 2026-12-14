@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 249">
+  <title>The largest raw second moment remains 32 after the spike</title>
+  <rect width="600" height="249" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Raw second moment</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Decay 0.5</text>
+    <text x="96" y="225" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">step 1</text>
+    <text x="234" y="225" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">step 2</text>
+    <text x="372" y="225" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">step 3</text>
+    <text x="510" y="225" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">step 4</text>
+    <path d="M96 92 L510 92" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="303" y="75" fill="#11695f" font-size="20" font-weight="600" text-anchor="middle">Running maximum  ·  32</text>
+    <path d="M96 92 L234 136.19 L372 158.28 L510 169.33" stroke="#913d13" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/>
+    <rect x="90" y="86" width="12" height="12" rx="1" fill="#11695f"/>
+    <circle cx="96" cy="92" r="5" fill="#913d13" stroke="none" stroke-width="2"/>
+    <rect x="228" y="86" width="12" height="12" rx="1" fill="#11695f"/>
+    <circle cx="234" cy="136.19" r="5" fill="#913d13" stroke="none" stroke-width="2"/>
+    <text x="234" y="162.19" fill="#913d13" font-size="19" font-weight="600" text-anchor="middle">18</text>
+    <rect x="366" y="86" width="12" height="12" rx="1" fill="#11695f"/>
+    <circle cx="372" cy="158.28" r="5" fill="#913d13" stroke="none" stroke-width="2"/>
+    <text x="372" y="184.28" fill="#913d13" font-size="19" font-weight="600" text-anchor="middle">11</text>
+    <rect x="504" y="86" width="12" height="12" rx="1" fill="#11695f"/>
+    <circle cx="510" cy="169.33" r="5" fill="#913d13" stroke="none" stroke-width="2"/>
+    <text x="510" y="195.33" fill="#913d13" font-size="19" font-weight="600" text-anchor="middle">7.5</text>
+    <text x="54" y="183" fill="#913d13" font-size="18" font-weight="600" text-anchor="start">Moving mean</text>
+  </g>
+</svg>

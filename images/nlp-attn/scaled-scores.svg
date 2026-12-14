@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260">
+  <title>Dividing a 64-channel dot product by eight gives log odds of three for cat</title>
+  <rect width="600" height="260" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">Key</text>
+    <text x="211" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">Dot product</text>
+    <text x="359" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">Score</text>
+    <text x="507" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">Weight</text>
+    <text x="26" y="78" fill="#12383e" font-size="20" font-weight="630" text-anchor="start">The</text>
+    <rect x="140" y="51" width="142" height="39" rx="7" fill="#ffffff"/>
+    <text x="211" y="77.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">0</text>
+    <rect x="311" y="51" width="96" height="39" rx="7" fill="#ffffff"/>
+    <text x="359" y="77.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">0</text>
+    <rect x="436" y="51" width="140" height="39" rx="7" fill="#dee6e4"/>
+    <rect x="436" y="51" width="28" height="39" rx="5" fill="#b4e6d7"/>
+    <text x="543" y="77" fill="#12383e" font-size="18" font-weight="630" text-anchor="middle">20%</text>
+    <text x="26" y="130" fill="#12383e" font-size="20" font-weight="630" text-anchor="start">cat</text>
+    <rect x="140" y="103" width="142" height="39" rx="7" fill="#ffffff"/>
+    <text x="211" y="129.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">8 ln 3</text>
+    <rect x="311" y="103" width="96" height="39" rx="7" fill="#ffdcad"/>
+    <text x="359" y="129.3" fill="#913d13" font-size="20" font-weight="630" text-anchor="middle">ln 3</text>
+    <rect x="436" y="103" width="140" height="39" rx="7" fill="#dee6e4"/>
+    <rect x="436" y="103" width="84" height="39" rx="5" fill="#11695f"/>
+    <text x="543" y="129" fill="#12383e" font-size="18" font-weight="630" text-anchor="middle">60%</text>
+    <text x="26" y="182" fill="#12383e" font-size="20" font-weight="630" text-anchor="start">sleeps</text>
+    <rect x="140" y="155" width="142" height="39" rx="7" fill="#ffffff"/>
+    <text x="211" y="181.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">0</text>
+    <rect x="311" y="155" width="96" height="39" rx="7" fill="#ffffff"/>
+    <text x="359" y="181.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">0</text>
+    <rect x="436" y="155" width="140" height="39" rx="7" fill="#dee6e4"/>
+    <rect x="436" y="155" width="28" height="39" rx="5" fill="#b4e6d7"/>
+    <text x="543" y="181" fill="#12383e" font-size="18" font-weight="630" text-anchor="middle">20%</text>
+    <text x="211" y="235" fill="#913d13" font-size="18" font-weight="600" text-anchor="middle">÷ 8</text>
+    <path d="M254 229H298m-7 -6l7 6-7 6" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="438" y="235" fill="#11695f" font-size="18" font-weight="600" text-anchor="middle">row softmax</text>
+  </g>
+</svg>

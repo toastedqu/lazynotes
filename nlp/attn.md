@@ -8,1134 +8,1263 @@ kernelspec:
   display_name: Python 3
   language: python
   name: python3
+site:
+  hide_outline: false
+  outline_maxdepth: 3
 ---
 # Attention
-The attention structures that ship in modern LLMs. Cache economics & serving of the same variants: [Cache](infer/cache.md).
 
-Notations:
-- $m$: #Tokens in sequence
-- $d$: Model dim
-- $h$: #Query heads
-- $r$: Head idx
-- $d_k$: Dim per query/key head
-- $d_v$: Dim per value head
-- $W$: Sliding window size
-- $X\in\mathbb{R}^{m\times d}$: Input token representations
-- $Q$: Query matrix
-- $K$: Key matrix
-- $V$: Value matrix
-- $\mathbf{q}_i$: Query vector of token $i$
-- $\mathbf{k}_j$: Key vector of token $j$
-- $\mathbf{v}_j$: Value vector of token $j$
-- $S=QK^\top/\sqrt{d_k}$: Attention logits
-- $M$: Additive mask matrix
-- $A=\mathrm{softmax}(S+M)$: Attention weights
-- $\mathcal{A}_i$: Keys visible to query $i$
+:::{div}
+:class: handbook-index
 
-Override: $m$ = #tokens (global $m$ = #samples), matching [Cache](infer/cache.md).
-Override: $i$ = query position, $j$ = key position (global: sample idx, feature idx).
-Subscripted $W_Q,W_K,W_V,W_O$ are projection matrices, not window sizes.
+[Scores](#scaled-dot-product-attention) · [Masks](#masking) · [Cross](#cross-attention) · [Heads](#multi-head-attention) · [Sharing](#head-sharing) · [QK-Norm](#qk-norm) · [Sinks](#attention-sink) · [Flash](#flashattention) · [Sparse](#sparse-attention) · [Linear](#linear-attention)
+:::
+
+```{figure} ../images/nlp-attn/weighted-read.svg
+:alt: At sleeps, a toy head puts 20%, 60% and 20% on The, cat and sleeps. Their values are 0, 10 and 5. The weighted average is 7.
+:width: 100%
+
+Each word represents one token. In this output coordinate, *cat* contributes 6 of the 7 units read at *sleeps*.
+```
+
+{span .concept-label}`What:` Attention lets a token **choose how much to read from each visible position**.
+
+{span .concept-label}`Why:` In *The cat sleeps*, the verb can use information about its subject. What if many words separate them?
+
+- A recurrent model passes that information through intervening states.
+- A local convolution needs enough layers to span the distance.
+- Full attention connects the two positions in one layer, with weights that depend on the input.
+
+{span .concept-label}`How:` An attention **head** uses three kinds of vectors:
+
+- The **query** represents what the current position seeks.
+- Each **key** describes a candidate for comparison with the query.
+- Each **value** carries the information available at that position. The best match need not have the largest value.
+
+For query $i$, ordinary softmax attention assigns nonnegative weights $a_{ij}$ summing to one over the visible positions $j\in\mathcal A_i$. The read averages their values $\mathbf v_j$; the second line shows one coordinate:
+
+$$
+\begin{aligned}
+\mathbf o_i&=\sum_{j\in\mathcal A_i}a_{ij}\mathbf v_j,\\
+o_{\text{sleeps}}&=0.2(0)+0.6(10)+0.2(5)=7.
+\end{aligned}
+$$
+
+- In **self-attention**, all three inputs come from the same sequence.
+- In [cross attention](#cross-attention), the query reads a different sequence.
+- In both cases the weights index **positions**, not vocabulary entries as in [next-token prediction](infer/dec.md).
+
+:::{note} Q&A
+:class: dropdown
+
+**Can you recover the attention weights from the output?**
+
+Not in general. For the scalar values $(0,10,5)$, two different rows give the same read:
+
+- $(0.2,0.6,0.2)$ gives $6+1=7$.
+- $(0.1,0.5,0.4)$ gives $5+2=7$.
+
+For vector values, uniqueness requires the visible values to be affinely independent if every weight is positive. More than $d_v+1$ values in $d_v$ dimensions cannot meet that condition.
+:::
 
 &nbsp;
 
+(scaled-dot-product-attention)=
 ## Scaled Dot-Product Attention
-- **What**: Value average weighted by softmax of scaled query-key dot products. {cite:p}`vaswani2017attention`
-- **Why**: Content-addressed token mixing.
-    - Recurrence mixes by position → sequential over time, distant info decays through many steps.
-    - Convolution mixes by position → fixed local kernel, reach grows only with depth.
-    - Attention mixes by similarity → any token reaches any token in 1 hop; pattern set at runtime per input.
-- **How**: Soft dictionary lookup.
-    1. Each token emits $\mathbf{q}$ (what it wants), $\mathbf{k}$ (what it offers), $\mathbf{v}$ (what it carries).
-    2. $\mathbf{q}_i\cdot\mathbf{k}_j$ → relevance of $j$ to $i$.
-    3. Scale by $1/\sqrt{d_k}$ → softmax → non-negative weights, sum 1.
-    4. Weighted sum of $\mathbf{v}$ → new representation of $i$.
 
-```{note} Math
-:class: dropdown
-Notations:
-- IO:
-    - $O\in\mathbb{R}^{m\times d_v}$: Output.
-- Params:
-    - $W_Q\in\mathbb{R}^{d\times d_k}$: Query projection.
-    - $W_K\in\mathbb{R}^{d\times d_k}$: Key projection.
-    - $W_V\in\mathbb{R}^{d\times d_v}$: Value projection.
+```{figure} ../images/nlp-attn/scaled-scores.svg
+:alt: For the query at sleeps, dividing dot products 0, 8 times log 3 and 0 by 8 gives scores 0, log 3 and 0. Row softmax gives 20%, 60% and 20%.
+:width: 100%
 
-Forward:
-
-$$
-O=\mathrm{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}+M\right)V,\qquad Q=XW_Q,\quad K=XW_K,\quad V=XW_V
-$$
-
-$$
-\mathbf{o}_i=\sum_{j\in\mathcal{A}_i}a_{ij}\mathbf{v}_j,\qquad a_{ij}=\frac{\exp(s_{ij})}{\sum_{j'\in\mathcal{A}_i}\exp(s_{ij'})},\qquad s_{ij}=\frac{\mathbf{q}_i\cdot\mathbf{k}_j}{\sqrt{d_k}}
-$$
-
-- $\mathbf{o}_i$: Row $i$ of $O$.
-- $a_{ij}$: Entry $(i,j)$ of $A$.
-- $s_{ij}$: Entry $(i,j)$ of $S$.
-
-Backward:
-
-$$\begin{align*}
-&\frac{\partial\mathcal{L}}{\partial V}=A^\top\frac{\partial\mathcal{L}}{\partial O} \\
-&\frac{\partial\mathcal{L}}{\partial S}=A\odot\left(G-\left(\left(A\odot G\right)\mathbf{1}\right)\mathbf{1}^\top\right),\qquad G=\frac{\partial\mathcal{L}}{\partial O}V^\top \\
-&\frac{\partial\mathcal{L}}{\partial Q}=\frac{1}{\sqrt{d_k}}\frac{\partial\mathcal{L}}{\partial S}K,\qquad \frac{\partial\mathcal{L}}{\partial K}=\frac{1}{\sqrt{d_k}}\left(\frac{\partial\mathcal{L}}{\partial S}\right)^\top Q
-\end{align*}$$
-
-- $G$: $\partial\mathcal{L}/\partial A$.
-- $\mathbf{1}\in\mathbb{R}^{m}$: All-ones vector.
+The scaled score for *cat* exceeds the others by $\ln 3$. It receives three times as much weight as either neighbor.
 ```
 
-```{tip} Derivation
+{span .concept-label}`What:` Scaled dot-product attention (SDPA) applies a **row-wise softmax** to scaled query–key dot products. {cite:p}`vaswani2017attention`
+
+{span .concept-label}`Why:`
+
+- Dot products score all pairs with one matrix multiplication. Additive attention instead evaluates a small neural network on each pair.
+- At initialization, wider heads typically produce larger dot products. Large gaps can saturate [softmax](../dl/basics/activation.md#softmax), leaving almost no gradient to change the match.
+
+{span .concept-label}`How:` In one self-attention head, $X\in\mathbb R^{m\times d_{\text{model}}}$ contains $m$ token states, one per row.
+
+1. Form $Q=XW_Q$, $K=XW_K$ and $V=XW_V$. The learned projections give queries and keys width $d_k$, and values width $d_v$.
+2. Compare query $i$ with key $j$. Writing individual vectors as columns, the score is $s_{ij}=\mathbf q_i^\top\mathbf k_j/\sqrt{d_k}$.
+3. Add the [mask](#masking) $M$: zero on visible keys $j\in\mathcal A_i$ and $-\infty$ elsewhere.
+4. Normalize over visible keys and mix their values $\mathbf v_j$. The weight on key $j\in\mathcal A_i$ is $a_{ij}=e^{s_{ij}}/\sum_{\ell\in\mathcal A_i}e^{s_{i\ell}}$.
+
+For all queries at once:
+
+$$
+\begin{aligned}
+S&=QK^\top/\sqrt{d_k},\\
+A&=\operatorname{softmax}_{\text{row}}(S+M),\\
+O&=AV\in\mathbb R^{m\times d_v}.
+\end{aligned}
+$$
+
+For $d_k=64$, the divisor is 8. At *sleeps*, the scores $(0,\ln 3,0)$ exponentiate to $(1,3,1)$, so the weights are $(1,3,1)/5$.
+
+- **Keys and queries must agree in width. Values need not.** Multiplication by $A$ combines rows of $V$, regardless of their width. [MLA](infer/cache.md#mla) uses this freedom.
+- Dense scores and value mixing cost $\Theta(m^2(d_k+d_v))$ per head. [Sparse attention](#sparse-attention) skips some pairs.
+- Storing $A$ takes $m^2$ entries per head. [FlashAttention](#flashattention) avoids storing them.
+
+:::{note} Q&A
 :class: dropdown
-*Why divide by $\sqrt{d_k}$?*
 
-1. At init, treat entries of $\mathbf{q}_i,\mathbf{k}_j$ as iid, mean 0, variance 1.
-2. $\mathbf{q}_i\cdot\mathbf{k}_j=\sum_{c=1}^{d_k}q_ck_c$ → $\mathbb{E}=0$, $\mathrm{Var}=d_k$ → std $=\sqrt{d_k}$.
-3. → Logit spread grows with head dim → softmax saturates → $\mathbf{a}\to$ one-hot.
-4. Softmax Jacobian $\mathrm{diag}(\mathbf{a})-\mathbf{a}\mathbf{a}^\top\to0$ as $\mathbf{a}\to$ one-hot → grads vanish.
-5. $\div\sqrt{d_k}$ → $\mathrm{Var}(s_{ij})=1$, independent of $d_k$ → same softmax sharpness at any head width.
-```
+**Can the dot product tell which token came first?**
 
-````{important} Code
+- Without a mask or position signal, jointly permuting keys and values leaves each read unchanged. Permuting queries permutes the outputs. This is [permutation equivariance](pos.md#permutation-equivariance).
+- [RoPE](pos.md#rope) rotates queries and keys so their relative offset affects the score.
+- A [causal mask](#causal) also breaks the symmetry. Even [without explicit positions](pos.md#nope), different rows see different prefixes.
+
+**A new kernel returns plausible weights but wrong gradients. What invariants would you check?**
+
+- Adding a constant to all visible scores in a row leaves the output unchanged. The score gradients in that row must therefore sum to zero.
+- A blocked score has zero gradient. A row with just one allowed key also has zero score gradients, but its value still receives the output gradient.
+- With dropout disabled, compare directional derivatives against centered finite differences on a tiny, nonsaturated example in high precision.
+:::
+
+:::{tip} Derivation · Why divide by the square root of the width?
 :class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
 
-class ScaledDotProductAttention(nn.Module):
-    def forward(self, q, k, v, mask=None):
-        ## q: (..., m_q, d_k) | k: (..., m_kv, d_k) | v: (..., m_kv, d_v)
-        s = q @ k.transpose(-2, -1) / q.shape[-1] ** 0.5
-        if mask is not None:
-            s = s + mask.to(s)  ## 0 = allowed, -inf = blocked -> exp(-inf) = 0 after softmax
-        return F.softmax(s, dim=-1) @ v
+1. **Model initialization.** Suppose all components of $\mathbf q,\mathbf k$ are independent, centered and have unit variance. For channel $c$,
 
-## Example
-q, k, v = (torch.randn(2, 5, 8) for _ in range(3))
-print(ScaledDotProductAttention()(q, k, v).shape)  ## torch.Size([2, 5, 8])
-```
-````
+   $$
+   \mathbb E[q_ck_c]=0,\qquad
+   \mathbb E[q_c^2k_c^2]=\mathbb E[q_c^2]\mathbb E[k_c^2]=1.
+   $$
 
-```{attention} Q&A
+2. **Add independent terms.** The variances add, so
+
+   $$
+   \operatorname{Var}(\mathbf q^\top\mathbf k)=d_k,\qquad
+   \operatorname{Var}\left(\frac{\mathbf q^\top\mathbf k}{\sqrt{d_k}}\right)=1.
+   $$
+
+3. **Check the gradient.** For softmax probabilities $\mathbf a$, the Jacobian is $\operatorname{diag}(\mathbf a)-\mathbf a\mathbf a^\top$. As the row approaches a one-hot vector, the terms cancel.
+4. Scaling limits the initial spread but does not constrain learned projections. [QK-Norm](#qk-norm) addresses that later drift.
+:::
+
+:::{tip} Derivation · Backpropagation without a softmax Jacobian per row
 :class: dropdown
-*Why a dot product instead of a learned scoring MLP (additive/Bahdanau attention)?*
-- Dot product = 1 GEMM → tensor cores.
-- Additive scoring runs an MLP on all $m^2$ pairs → slower, more memory.
-- Additive beats unscaled dot product at large $d_k$. The $1/\sqrt{d_k}$ scale targets exactly that gap.
 
-*Where does position enter?*
-- Nowhere in SDPA itself.
-    - Permute keys & values jointly → output unchanged.
-    - Permute queries → outputs permute the same way.
-- → Inject position externally. Modern LLMs use **RoPE**: rotate $\mathbf{q},\mathbf{k}$ before the dot product.
-- A causal mask breaks the symmetry → decoder LMs w/o positional encoding still learn some position info.
+Write $\bar X=\partial\mathcal L/\partial X$ for any variable $X$ and scalar loss $\mathcal L$. Assume a fixed mask, nonempty rows and no dropout.
 
-*Why can $d_v\neq d_k$?*
-- $QK^\top$ forces $\mathbf{q},\mathbf{k}$ into one shared space. $\mathbf{v}$ only gets weighted → $d_v$ is free.
-- Usually $d_v=d_k$. DeepSeek's [MLA](infer/cache.md#mla) is a live counterexample.
+1. **Differentiate the read.** From $O=AV$,
 
-*Cost?*
-- $\mathcal{O}(m^2d_k)$ FLOPs per head.
-- $\mathcal{O}(m^2)$ activation memory if $A$ is materialized → [FlashAttention](#flashattention) removes this.
+   $$
+   \bar V=A^\top\bar O,\qquad G=\bar A=\bar O V^\top.
+   $$
 
-*Cons?*
-- Quadratic in $m$ → the long-context bottleneck.
-- Softmax sums to 1 → a head cannot attend to nothing → [Attention Sink](#attention-sink).
-- Same cost per pair, however irrelevant → [Sparse Attention](#sparse-attention).
-```
+2. **Differentiate a row.** The derivative of $a_{i\ell}$ with respect to $s_{ij}$ is $a_{i\ell}(\mathbf 1[\ell=j]-a_{ij})$. Contracting with row $i$ of $G$ gives
+
+   $$
+   \bar s_{ij}=a_{ij}\left(G_{ij}-\sum_\ell a_{i\ell}G_{i\ell}\right).
+   $$
+
+3. **Reuse the output.** Since $\mathbf o_i=\sum_\ell a_{i\ell}\mathbf v_\ell$, the sum is $\mathbf o_i^\top\bar{\mathbf o}_i$. A tiled kernel can compute that scalar **before** reconstructing any probabilities.
+
+4. **Differentiate the scores.** Both paths inherit the same scale:
+
+   $$
+   \bar Q=\bar S K/\sqrt{d_k},\qquad
+   \bar K=\bar S^\top Q/\sqrt{d_k}.
+   $$
+:::
 
 &nbsp;
 
+(masking)=
 ## Masking
-- **What**: Additive $-\infty$ pattern that sets which (query, key) pairs interact.
-- **Why**: All-to-all attention is wrong for 2 independent reasons.
-    - **Causality**: next-token prediction is trivial if a token sees its own future.
-    - **Batching**: packed/padded sequences must not leak into each other.
-- **How**: $M_{ij}=0$ (allow) or $-\infty$ (block), added to $S$ before softmax → blocked weights become exactly 0.
 
-```{dropdown} Table: Masks
-| Mask | Allowed $(i,j)$ | Where |
+```{figure} ../images/nlp-attn/masking.svg
+:alt: For the query at cat, blocking sleeps removes 60% of the unrestricted weight. The and cat each rise from 20% to 50%.
+:width: 100%
+
+Removing *sleeps* leaves 40% of the old mass. Each surviving weight is divided by 0.4.
+```
+
+{span .concept-label}`What:` A hard attention mask determines **which keys participate** in each query's softmax.
+
+{span .concept-label}`Why:` A high score does not make a key valid.
+
+- A future token can reveal a training label.
+- A different document can introduce unrelated context.
+- Padding can steal weight from real tokens, even when its value is zero.
+
+{span .concept-label}`How:`
+
+1. Intersect the visibility requirements to get the allowed set $\mathcal A_i$ for query $i$.
+2. Add the mask $M$ to the score matrix $S$ **before** computing the probabilities $A$:
+
+$$
+\begin{aligned}
+M_{ij}&=\begin{cases}
+0&j\in\mathcal A_i,\\
+-\infty&j\notin\mathcal A_i
+\end{cases}\\
+A&=\operatorname{softmax}_{\text{row}}(S+M).
+\end{aligned}
+$$
+
+- Since $e^{-\infty}=0$, a blocked key contributes to neither the numerator nor the denominator.
+- Zeroing weights **after** softmax without renormalizing leaves only 40% of the mass in the example. The two surviving weights should each be $0.2/0.4=0.5$.
+- {span .critical}`An entirely blocked row has denominator zero.` Omit padded queries or handle them explicitly.
+
+For regular masks, [tiled kernels](#flashattention) can infer causal and window boundaries from indices and skip fully blocked tiles.
+
+:::{dropdown} Table · Visibility rules, with positions numbered from 1
+
+| Mask | Key $j$ is visible to query $i$ when… | Use |
 |:--|:--|:--|
-| Full (bidirectional) | all | Encoders, embedding/rerank models |
-| [Causal](#causal) | $j\leq i$ | Autoregressive decoder-only LMs |
-| [Prefix](#prefix) | $(i<p\wedge j<p)\vee j\leq i$ | Prefix-LM, prompt-conditioned VLMs |
-| [Document](#document) | $\mathrm{doc}(i)=\mathrm{doc}(j)\wedge j\leq i$ | Packed pretraining batches |
-| [Sliding window](#sliding-window) | $i-W<j\leq i$ | Local layers |
+| Full | Every real key is visible | Bidirectional encoder, reranker |
+| Padding | $j$ is not padding | Variable-length batches |
+| [Causal](#causal) | $j\le i$ | Next-token prediction |
+| [Prefix](#prefix) | $j\le\max(p,i)$ for prefix length $p$ | Known prompt, generated answer |
+| [Document](#document) | $j\le i$ and both belong to the same document | Packed causal training |
+| [Sliding window](#sliding-window) | $i-W<j\le i$ for width $W$ | Local decoder layer |
+:::
 
-- $p$: Prefix length.
-- $\mathrm{doc}(i)$: Document id of token $i$.
-```
-
-````{important} Code
+:::{note} Q&A
 :class: dropdown
-```python
-import torch
 
-class AttentionMask:
-    def __init__(self, kind="causal", p=None, w=None):
-        self.kind, self.p, self.w = kind, p, w
+**Will replacing every blocked score with a large negative finite number fix NaNs?**
 
-    def __call__(self, m, doc_id=None):
-        i = torch.arange(m)[:, None]
-        j = torch.arange(m)[None, :]
-        allow = j <= i                                         ## causal base
-        if self.kind == "full":
-            allow = torch.ones(m, m, dtype=torch.bool)
-        elif self.kind == "prefix":
-            allow = allow | ((i < self.p) & (j < self.p))      ## prefix block is bidirectional
-        elif self.kind == "document":
-            allow = allow & (doc_id[:, None] == doc_id[None, :])
-        elif self.kind == "window":
-            allow = allow & (j > i - self.w)                   ## keep the last w keys only
-        ## -inf where blocked -> softmax sends those weights to exactly 0
-        return torch.where(allow, 0.0, float("-inf"))
+- If all scores in a row become the same finite number, softmax returns a **uniform distribution over forbidden keys**.
+- If the number overflows to $-\infty$ in a lower precision, the original problem returns.
+- Check for empty rows after combining masks. For unused queries, skip the read or define its output as zero without evaluating an invalid softmax.
 
-## Example: 2 docs packed into one length-6 sequence
-doc = torch.tensor([0, 0, 0, 1, 1, 1])
-print(AttentionMask("document")(6, doc_id=doc)[4])
-## tensor([-inf, -inf, -inf, 0., 0., -inf]) -> token 4 cannot see doc 0
-```
-````
+**Why did adding a mask exhaust GPU memory?**
 
-```{attention} Q&A
-:class: dropdown
-*Why is the mask not a real matrix in production?*
-- $m^2$ entries: $m=128$K → ≈17B.
-- Tiled kernels such as [FlashAttention](#flashattention) derive causal & window masks from index arithmetic → fully-masked tiles are skipped, never computed.
-- A dense `attn_mask` passed to `F.scaled_dot_product_attention` disables the flash backend, which accepts only `is_causal` → PyTorch falls back to a slower backend.
-
-*Is bidirectional attention dead?*
-- For generation, yes.
-- Still used where the whole input is known & nothing is generated: embedding, reranking, classification encoders.
-```
+At $131{,}072=2^{17}$ tokens, one dense mask has $2^{34}$ entries. That's 16 GiB at one byte per entry or 32 GiB in FP16, even before any batch or head replication. A dense mask can also prevent the backend from selecting a fused kernel.
+:::
 
 &nbsp;
 
+(causal)=
 ### Causal
-- **What**: Query $i$ sees keys $j\leq i$ only.
-- **Why**: 1 forward pass over $m$ tokens → $m$ next-token training signals.
-    - ❌Mask → position $i$ sees token $i{+}1$ = its own label → copies it → loss ≈0, nothing learned.
-- **How**: Lower-triangular allow pattern: $M_{ij}=0$ if $j\leq i$, else $-\infty$.
 
-```{attention} Q&A
-:class: dropdown
-*Does causal masking waste compute?*
-- Naive kernel: yes. It computes all $m^2$ scores, then discards ≈half.
-- Tiled kernels skip fully-masked tiles → ≈2× less work.
+```{figure} ../images/nlp-attn/causal.svg
+:alt: Four query rows see one, two, three and four keys respectively. The row for cat sees The and cat, and its label is sleeps.
+:width: 100%
+
+The diagonal stays visible. The label sits one position to the right, with an end-of-sequence label after the period.
 ```
+
+{span .concept-label}`What:` A causal mask lets position $i$ read **through itself**, never beyond it: $\mathcal A_i=\{1,\ldots,i\}$.
+
+{span .concept-label}`Why:` During [causal language modeling](pre/obj.md#clm), the entire training sentence is in memory. Without a mask, *cat* could copy its label, *sleeps*, which is unavailable at generation time.
+
+{span .concept-label}`How:`
+
+1. Pair input $x_i$ with target $x_{i+1}$.
+2. Allow the lower triangle **including the diagonal** in every self-attention layer.
+3. Compute one loss per labeled position in a single parallel forward pass.
+
+For $m$ input tokens, $1+2+\cdots+m=m(m+1)/2$ of the $m^2$ pairs survive. Skipping whole tiles above the diagonal can nearly halve the pairwise work on long sequences.
+
+:::{note} Q&A
+:class: dropdown
+
+**Where is the diagonal when decoding with a cache?**
+
+- Use **absolute positions**. With $c$ cached tokens, new query row $r$ can see keys $j\le c+r$.
+- With *The cat* cached, row 1 of a chunk starting at *sleeps* can read all three positions, not just *The*.
+- Earlier rows cannot see newly appended tokens, so their [keys and values stay valid](infer/cache.md#kv-cache).
+
+**How would you test for leakage that a training loss curve might miss?**
+
+1. With dropout off, change only the suffix after position $i$. Logits through $i$ should agree within numerical tolerance.
+2. Compare a full pass with a cached pass on the same sequence. Include a chunk of at least two new tokens: the first new row must read the prefix but not the second new token.
+:::
 
 &nbsp;
 
+(prefix)=
 ### Prefix
-- **What**: Bidirectional inside a prefix of length $p$, causal after it.
-- **Why**: The prompt is fully known before generation → causal masking on it gains nothing at inference.
-    - Trade: ❌next-token signal on the prefix, ✅bidirectional encoding of it.
-- **How**: $M_{ij}=0$ if $(i<p\wedge j<p)$ or $j\leq i$, else $-\infty$.
+
+```{figure} ../images/nlp-attn/prefix.svg
+:alt: The first two rows, The and cat, can both read the first two columns. The remaining rows for sleeps and the period remain causal.
+:width: 100%
+
+Only one edge changes from the causal example: *The* can now read *cat*.
+```
+
+{span .concept-label}`What:` A prefix mask makes the known prompt **bidirectional** and the continuation **causal** in one stack. {cite:p}`dong2019unified`
+
+{span .concept-label}`Why:` Later prompt words can disambiguate earlier ones before generation starts. A strictly causal prompt cannot update earlier representations with that evidence.
+
+{span .concept-label}`How:` With a prefix of $p$ tokens and positions starting at 1, allow key $j$ for query $i$ when $j\le\max(p,i)$. Train a [prefix language model](pre/obj.md#prefix-lm) on **continuation targets**.
+
+For the two-token prefix *The cat*:
+
+1. Row 1 already sees *cat*. Exclude the loss for predicting *cat* there.
+2. Row 2 sees the same two words and can legitimately predict *sleeps*.
+3. Row 3 adds *sleeps* but cannot see the period it must predict.
+
+:::{note} Q&A
+:class: dropdown
+
+**Can two requests reuse the same cached system prompt?**
+
+- Yes, if the shared text is the entire bidirectional prefix and both requests append only causal tokens, with identical model and position settings.
+- Not in general if each request adds different words **inside** the bidirectional prefix. Earlier states can now depend on those new words, invalidating cached keys and values in deeper layers.
+:::
 
 &nbsp;
 
+(document)=
 ### Document
-- **What**: Block-diagonal ∩ causal: query & key must be in the same packed document.
-- **Why**: Packing without leakage.
-    - Pretraining packs many short docs into 1 length-$m$ sequence → ⬇️padding waste.
-    - ❌Mask → doc B attends into doc A → cross-document contamination.
-- **How**: $M_{ij}=0$ if $\mathrm{doc}(i)=\mathrm{doc}(j)$ and $j\leq i$, else $-\infty$. Reset position ids per document.
 
-```{attention} Q&A
-:class: dropdown
-*What breaks if position ids are not reset per packed document?*
-- **Absolute/learned PE**: the same document encodes differently, depending on where it lands in the pack.
-- **RoPE**: nothing, strictly. RoPE depends only on $i-j$ → distances inside a document are unchanged. Reset is for consistency, not correctness.
-- → The mask prevents contamination. Position ids alone never do.
+```{figure} ../images/nlp-attn/document.svg
+:alt: Packing The cat and Le chat creates two separate causal triangles. The third token Le cannot read The or cat.
+:width: 100%
+
+In the same four slots, position 3 now sees just one key. It starts a new document.
 ```
+
+{span .concept-label}`What:` A document mask gives each sequence in a [packed batch](pre/obj.md#document-packing) its **own attention region**.
+
+{span .concept-label}`Why:` Concatenating short documents saves padding. A causal mask alone still lets *Le* use *The cat* as context, even if a separator marks the boundary.
+
+{span .concept-label}`How:` Let $D(i)$ identify the document containing position $i$. For a causal model, keep a separate triangle per document:
+
+$$
+\mathcal A_i=\{j:D(j)=D(i),\ j\le i\}.
+$$
+
+- Exclude the training target that would predict *Le* from *cat* across the boundary.
+- Reset learned absolute positions so each document starts at its usual position.
+- With fixed-frequency [RoPE](pos.md#rope), a common offset cancels in the within-document difference $j-i$. Those scores need no reset.
+
+**Resetting positions does not isolate documents.** Only the visibility rule prevents cross-document reads.
+
+:::{note} Q&A
+:class: dropdown
+
+**Packed training gives a different loss from processing each document separately. How do you isolate the cause?**
+
+1. Disable dropout. Replace the first document with equal-length unrelated text. If logits for the second change appreciably, check the attention boundaries.
+2. Vary the length of the first document. If the second changes only now, check position IDs and any length-dependent position scaling.
+3. If logits agree, compare the valid target indices and the loss denominator. A mean over tokens differs from an unweighted mean of per-document losses when document lengths differ.
+:::
 
 &nbsp;
 
+(cross-attention)=
+## Cross Attention
+
+```{figure} ../images/nlp-attn/cross-attention.svg
+:alt: Two English decoder queries read all three encoder states for Le chat dort. The query after The cat places 70% on dort before predicting sleeps.
+:width: 100%
+
+The toy map has two target rows and three source columns. The last source word is visible even to the first target row shown.
+```
+
+{span .concept-label}`What:` Cross attention takes queries from one stream and **keys and values from another**. {cite:p}`vaswani2017attention`
+
+{span .concept-label}`Why:` The [Transformer decoder](transformer.md#decoder) can read the same encoded source, *Le chat dort*, differently as the English prefix grows.
+
+- After *The*, the example head gives 80% of its weight to *chat*.
+- After *The cat*, it gives 70% to *dort*. Neither the encoder nor the source projections need to run again.
+
+{span .concept-label}`How:` Let $X$ contain $n$ encoded source states and $Y$ contain $m$ target states.
+
+1. Project and cache $K=XW_K$ and $V=XW_V$ once per cross-attention layer. Keys have width $d_k$ and values width $d_v$.
+2. Keep [target self-attention causal](#causal). Project the resulting target states to queries $Q=YW_Q$ of width $d_k$.
+3. For a complete source, use mask $M$ to exclude source padding. **Do not apply a target triangle to the source.** Each query still scans all $n$ source positions.
+
+$$
+\begin{aligned}
+A&=\operatorname{softmax}_{\text{row}}\left(\frac{QK^\top}{\sqrt{d_k}}+M\right)
+\in\mathbb R^{m\times n},\\
+O&=AV\in\mathbb R^{m\times d_v}.
+\end{aligned}
+$$
+
+:::{note} Q&A
+:class: dropdown
+
+**Why not prepend the source to a decoder-only model?**
+
+- Prepending costs $\Theta((n+m)^2)$ pairwise work per full layer at fixed width. Every such layer caches the source.
+- A causal source token cannot see later source words unless a [prefix mask](#prefix) changes the rule.
+- With separate streams, target self-attention costs $\Theta(m^2)$ per layer. Only cross-attention layers read the projected source, at $\Theta(mn)$ each. A dense encoder adds $\Theta(n^2)$ per encoder layer.
+- Separate streams also let a frozen decoder read speech or visual features through new cross-attention layers without changing its pretrained self-attention weights.
+
+**Which cache can four beams share during translation?**
+
+- All four can reference the same source keys and values at each cross-attention layer. For one head, that needs $n(d_k+d_v)$ scalars rather than $4n(d_k+d_v)$ if stored once.
+- After the beams diverge, their target self-attention caches need separate suffixes. Their source reads also differ because their queries differ.
+:::
+
+&nbsp;
+
+(multi-head-attention)=
 ## Multi-Head Attention
-- **What**: $h$ parallel SDPA heads of width $d_k=d/h$, concatenated, mixed by $W_O$. {cite:p}`vaswani2017attention`
-- **Why**: Several relations per token pair.
-    - 1 softmax = 1 weighted average = 1 relation.
-    - A token needs several at once: its syntactic head, its coreferent, the last mention of the same entity.
-    - $h$ heads → $h$ relations at the same total FLOPs ← $d_k$ shrinks by $h$.
-- **How**:
-    1. Project $X$ → $h$ triples $(Q^{(r)},K^{(r)},V^{(r)})$ of width $d_k$.
-    2. SDPA per head, in parallel.
-    3. Concat → $\mathbb{R}^{m\times hd_v}$ → $W_O$ → back to $d$.
 
-```{note} Math
-:class: dropdown
-Notations:
-- Params:
-    - $W_Q^{(r)}\in\mathbb{R}^{d\times d_k}$: Query projection of head $r$.
-    - $W_K^{(r)}\in\mathbb{R}^{d\times d_k}$: Key projection of head $r$.
-    - $W_V^{(r)}\in\mathbb{R}^{d\times d_v}$: Value projection of head $r$.
-    - $W_O\in\mathbb{R}^{hd_v\times d}$: Output projection.
+```{figure} ../images/nlp-attn/multi-head.svg
+:alt: At sleeps, head 1 puts 60% on cat and head 2 puts 70% on sleeps. All eight heads return 64 channels each, totaling 512.
+:width: 100%
 
-Forward:
-
-$$
-\mathrm{MHA}(X)=\mathrm{Concat}\left(\mathrm{head}_1,\cdots,\mathrm{head}_h\right)W_O,\qquad \mathrm{head}_r=\mathrm{Attn}\left(XW_Q^{(r)},XW_K^{(r)},XW_V^{(r)}\right)
-$$
-
-- $\mathrm{Attn}$: SDPA with mask $M$.
-
-Equivalently, a sum of per-head writes into the residual stream:
-
-$$
-\mathrm{MHA}(X)=\sum_{r=1}^{h}\mathrm{head}_r\,W_O^{(r)}
-$$
-
-- $W_O^{(r)}\in\mathbb{R}^{d_v\times d}$: Rows $(r-1)d_v+1$ to $rd_v$ of $W_O$.
+Two of the eight heads disagree about the best match. Both reads reach the output projection.
 ```
 
-````{important} Code
+{span .concept-label}`What:` Multi-head attention (MHA) mixes the outputs of several parallel [attention heads](#scaled-dot-product-attention). {cite:p}`vaswani2017attention`
+
+{span .concept-label}`Why:` In one head, every value channel uses the same weights. Different projections let the heads at *sleeps* emphasize different positions:
+
+- Head 1 gives 60% of its weight to the subject, *cat*.
+- Head 2 gives 70% to the verb itself.
+
+{span .concept-label}`How:` Let $X$ contain $m$ states of width $d_{\text{model}}$.
+
+1. Project the **whole** input for each head $r=1,\ldots,h$, not a fixed slice. Queries and keys have width $d_k$; values have width $d_v$.
+2. Compute each $m\times d_v$ head output $H_r$ with the same visibility mask $M$.
+3. Concatenate the results, then apply the learned output projection $W_O$:
+
+$$
+\begin{aligned}
+H_r&=\operatorname{SDPA}(XW_Q^{(r)},XW_K^{(r)},XW_V^{(r)};M),\\
+Y&=[H_1\ \cdots\ H_h]W_O
+  =\sum_{r=1}^h H_r W_O^{(r)}.
+\end{aligned}
+$$
+
+- $W_O$ has shape $hd_v\times d_{\text{model}}$. Its $r$-th block of $d_v$ rows is $W_O^{(r)}$. Every head can write to every output channel, even canceling another head's contribution.
+- For $d_{\text{model}}=512$, $h=8$ and $d_k=d_v=64$, the concatenation is $8\times64=512$ channels wide.
+- With $d_k=d_v=d_{\text{model}}/h$, increasing $h$ adds more softmax rows but leaves the number of multiply–accumulates in the matrix products unchanged.
+- [Sharing keys and values](#head-sharing) preserves distinct queries without storing a separate history for each.
+
+:::{note} Q&A
 :class: dropdown
-```python
-import torch
-import torch.nn as nn
 
-## Reuses ScaledDotProductAttention & AttentionMask from this page
-class MultiHeadAttention(nn.Module):
-    def __init__(self, d, h):
-        super().__init__()
-        assert d % h == 0
-        self.h, self.d_k = h, d // h
-        ## One fused projection per role, split into heads afterwards
-        self.W_q, self.W_k, self.W_v = (nn.Linear(d, d, bias=False) for _ in range(3))
-        self.W_o = nn.Linear(d, d, bias=False)
-        self.attn = ScaledDotProductAttention()
+**Why not use 512 one-channel heads?**
 
-    def forward(self, x, causal=True):
-        B, T, _ = x.shape
-        ## (B, T, d) -> (B, h, T, d_k): heads become a batch dim, so all h run as one matmul
-        split = lambda t: t.view(B, T, self.h, self.d_k).transpose(1, 2)
-        q, k, v = split(self.W_q(x)), split(self.W_k(x)), split(self.W_v(x))
-        mask = AttentionMask("causal")(T) if causal else None  ## (T, T), broadcasts over B & h
-        o = self.attn(q, k, v, mask)
-        ## Concat heads back, then W_o mixes across them
-        return self.W_o(o.transpose(1, 2).reshape(B, T, -1))
+- Before masking and softmax, $QK^\top$ has rank at most $d_k$. With one channel and a fixed visible set, a positive query ranks keys in scalar order, a negative query reverses it and a zero query ties them.
+- Widths of 64 or 128 are common. Some [Gemma](models.md#gemma) configurations use 256.
 
-## Example
-attn = MultiHeadAttention(d=64, h=8)
-print(attn(torch.randn(2, 5, 64)).shape)  ## torch.Size([2, 5, 64])
-```
-````
+**Two heads have identical attention maps. Can one be pruned?**
 
-```{attention} Q&A
+Not on that evidence alone. Their value projections and output blocks can differ. Compare $H_rW_O^{(r)}$ across inputs and measure held-out loss with each head disabled. Even identical contributions would double in the original sum.
+:::
+
+:::{tip} Derivation · What stays constant as the head count rises?
 :class: dropdown
-*Why is total FLOPs independent of $h$?*
-- With $d_k=d_v=d/h$:
 
-    $$
-    \underbrace{4md^2}_{\text{projections}}+\underbrace{2m^2d}_{\text{scores \& weighted sums}}\quad\text{MACs}
-    $$
+Let $d=d_{\text{model}}$ and $d_k=d_v=d/h$. Count multiply–accumulates (MACs) for dense, unmasked self-attention.
 
-- $h$ only sets how $d$ is split, not how much work there is.
-
-*Then why not $h=d$ (one dim per head)?*
-- $d_k$ = rank of each head's query-key bilinear form.
-- $d_k$⬇️ → each head compares along fewer directions → scores collapse.
-- Practice: $d_k=64$–$128$, up to 256 (Gemma 3).
-
-*What does $W_O$ do?*
-- Concat alone → each head writes into a fixed, disjoint slice.
-- $W_O$ → every head can write into any direction of the residual stream, and heads can cancel each other.
-
-*Cons?*
-- Redundancy: many heads are prunable post-hoc with little loss.
-- Cache size $\propto h$ → the decode bandwidth wall → [Head Sharing](#head-sharing).
-```
+1. **Project.** Each of $Q,K,V$ concatenates $h$ projections of width $d/h$, costing $hmd(d/h)=md^2$. The output projection adds another $md^2$.
+2. **Read.** Computing $QK^\top$ and $AV$ costs $2m^2(d/h)$ per head, or $2m^2d$ total.
+3. **Combine.** The matrix products cost $4md^2+2m^2d$ MACs, independent of $h$. The $hm^2$ softmax entries, kernel overhead and memory behavior are not constant.
+:::
 
 &nbsp;
 
+(head-sharing)=
 ## Head Sharing
 
-```{image} ../images/nlp-attn/head-sharing.svg
-:align: center
+```{figure} ../images/nlp-attn/head-sharing.svg
+:alt: Eight 64-channel query heads use eight, two or one key-value pairs. That costs 1,024, 256 or 128 cached scalars per token per layer. DeepSeek-V2 instead stores a 512-channel latent and a 64-channel position key.
 :width: 100%
+
+The first three rows keep eight queries while shrinking the cache. The last uses a different model's dimensions to show what a latent cache holds.
 ```
 
-- **What**: Fewer KV heads $n_g$ than query heads $h$, or one shared low-rank KV latent.
-- **Why**: [Decode](infer/cache.md#decode) is bandwidth-bound. Bytes moved scale with $n_g$; FLOPs scale with $h$.
-    - MHA loads $2hd_k$ cached elements per cached token per layer for $\mathcal{O}(hd_k)$ FLOPs → ≈1 FLOP/byte in FP16 → GPU idles.
-    - Cut $h$ → lose query subspaces. Cut $n_g$ → lose only *what heads look at*, not *what they ask*.
-- **How**: One axis, 3 points.
-    - **MQA**: $n_g=1$. All query heads share 1 K/V head.
-    - **GQA**: $1<n_g<h$. 1 K/V head per group of $h/n_g$ query heads.
-    - **MLA**: cache 1 low-rank latent per token; up-project it to all $h$ heads. At inference, up-projections fold into $W_Q,W_O$ → per-head K/V never materialized.
+{span .concept-label}`What:` Query heads share key–value (KV) pairs or a **compressed representation** of them.
 
-```{dropdown} Table: Head-Sharing Variants
-| Variant | KV heads | Cache elements / token / layer | Ships in |
-|:--|:--|:--|:--|
-| MHA | $h$ | $2hd_k$ | GPT-2/3, Llama-2 7B/13B |
-| [MQA](infer/cache.md#mqa) | $1$ | $2d_k$ | PaLM, Falcon-7B |
-| [GQA](infer/cache.md#gqa) | $n_g$ | $2n_gd_k$ | Llama-3/4, Qwen, Mistral, Gemma, gpt-oss |
-| [MLA](infer/cache.md#mla) | — (latent) | $d_c+d_h^R$ | DeepSeek-V2/V3, Kimi K2 |
+{span .concept-label}`Why:` During [decode](infer/cache.md#decode), one new query can require reading the whole KV cache. With $h$ independent heads of width $d_k=d_v$, each past token costs:
 
-- $d_h$: Content head dim.
-- $d_c$: KV latent dim.
-- $d_h^R$: Decoupled RoPE key dim.
-- DeepSeek-V2: $d_c=4d_h$, $d_h^R=d_h/2$ → $4.5d_h$ ≡ GQA with $n_g=2.25$ groups of width $d_h$.
-- Full mechanism, math & code for each: [Architectural Compression](infer/cache.md#architectural-compression).
-```
+- About $4hd_k$ floating-point operations for the scores and weighted sums.
+- A read of $2hd_k$ FP16 elements, or $4hd_k$ bytes, if each is loaded once.
 
-```{attention} Q&A
+That leaves only **one FLOP per byte** to hide memory traffic.
+
+{span .concept-label}`How:` Split $h$ query heads evenly across $n_g$ KV groups. Each pair serves $h/n_g$ queries, each with its own scores. Storage per token per layer is $n_g(d_k+d_v)$ scalars.
+
+For eight query heads with 64 channels per key and per value:
+
+- Multi-head attention (MHA) stores eight KV pairs: $8(64+64)=1{,}024$ scalars.
+- Grouped-query attention (GQA) with $n_g=2$ shares one pair among four queries: $2(64+64)=256$ scalars.
+- Multi-query attention (MQA) shares one pair across all eight queries: $64+64=128$ scalars.
+
+**Multi-head latent attention (MLA) does not tie the heads' content keys.** Instead:
+
+1. Cache a latent $\mathbf c_j$ of width $d_c$ and a separate [rotary](pos.md#rope) key of width $d_R$ per token $j$.
+2. Move the head's content up-projection $U_K$ onto the content query $\mathbf q_i$ to avoid reconstructing every past key:
+
+   $$
+   \mathbf q_i^\top U_K\mathbf c_j
+   =(U_K^\top\mathbf q_i)^\top\mathbf c_j.
+   $$
+
+3. Apply the linear value up-projection once, after the weighted sum of latents.
+
+DeepSeek-V2 stores $512+64=576$ scalars, equivalent in size to $576/(2\cdot128)=2.25$ ordinary 128-channel KV pairs.
+
+:::{dropdown} Table · Cache contents per token per layer
+
+| Variant | Stored scalars | Example |
+|:--|:--|:--|
+| [MHA](#multi-head-attention) | $h(d_k+d_v)$ | GPT-2, Llama 2 7B |
+| [Grouped-query attention](infer/cache.md#gqa) (GQA) | $n_g(d_k+d_v)$ | Llama 3, Mistral 7B {cite:p}`ainslie2023gqa` |
+| [Multi-query attention](infer/cache.md#mqa) (MQA) | $d_k+d_v$ | PaLM, Falcon-7B {cite:p}`shazeer2019fast` |
+| [Multi-head latent attention](infer/cache.md#mla) (MLA) | $d_c+d_R$ | DeepSeek-V2/V3, Kimi K2 {cite:p}`deepseekai2024deepseek` |
+:::
+
+:::{note} Q&A
 :class: dropdown
-*Which one do you pick?*
-- **GQA, $n_g=8$**: default ← 8 KV heads shard cleanly across an 8-GPU tensor-parallel node → no KV head is replicated.
-- **MLA**: if you control pretraining. Smaller cache than GQA at equal or better quality; cost = more complex kernel.
-- **MQA**: if the cache must be as small as possible, at a quality & stability cost. Ran at frontier scale (PaLM-540B) before GQA superseded it.
 
-*Does head sharing reduce FLOPs?*
-- Barely. Only $W_K,W_V$ shrink; attention still runs $h$ query heads.
-- The win is memory traffic, which bounds decode.
+**Does a fourfold cache reduction make attention four times faster?**
 
-*Does it change prefill?*
-- Almost not. Prefill is compute-bound & amortizes 1 weight load over $m$ tokens → head sharing is a decode-side optimization.
+- GQA shrinks the key and value projections but still computes $h$ score rows and weighted sums per query position. [Prefill](infer/cache.md#prefill) can be limited by that arithmetic.
+- During decode, check actual memory traffic. Expanding each pair into four physical copies before attention can erase the bandwidth saving.
+- Even if the KV read becomes four times faster, a step that spent half its time there speeds up by only $1/(0.5+0.5/4)=1.6\times$ if other costs stay fixed.
 
-*Why does MHA survive at all?*
-- Small models & encoders: cache is not the bottleneck, and MHA is the quality ceiling on this axis.
-```
+**Why might the smallest per-token cache be the wrong deployment choice?**
+
+- In a larger model, eight KV heads divide evenly across eight tensor-parallel devices. A single MQA head may require replication or communication.
+- MQA restricts the model to a single shared key and value projection. Compare quality against GQA at the intended context length.
+- MLA needs specialized kernels to exploit its compressed form. For an encoder with no growing cache, ordinary MHA may suffice.
+:::
 
 &nbsp;
 
+(qk-norm)=
 ## QK-Norm
-- **What**: Normalize $\mathbf{q}$ & $\mathbf{k}$ before the dot product. {cite:p}`henry2020querykey`
-- **Why**: Unbounded logits grow during training.
-    - $|s_{ij}|\leq\|\mathbf{q}_i\|\|\mathbf{k}_j\|/\sqrt{d_k}$. Nothing stops $W_Q,W_K$ from growing.
-    - → Logits⬆️ → softmax saturates → $A$ one-hot → Jacobian ≈0 → dead head + loss spike.
-    - Worse w/ depth⬆️ & LR⬆️ → a standard failure mode of large pretraining runs.
-- **How**: RMSNorm w/ learned per-channel gain on $\mathbf{q}$ & $\mathbf{k}$, right after projection.
-    - Per-head form: $\|\hat{\mathbf{q}}\|\leq\sqrt{d_k}\|\boldsymbol{\gamma}_q\|_\infty$ for any $X$, $W_Q$ → logits cannot drift with the projections.
-    - Scope: per head over $d_k$ (Gemma 3, Qwen3) or over all heads jointly (OLMo 2).
-    - Applied before RoPE in practice. RoPE is a rotation → the bound holds either way.
 
-```{note} Math
-:class: dropdown
-Notations:
-- Params:
-    - $\boldsymbol{\gamma}_q\in\mathbb{R}^{d_k}$: Learned query gain, shared across heads.
-    - $\boldsymbol{\gamma}_k\in\mathbb{R}^{d_k}$: Learned key gain, shared across heads.
-    - $g$: Learned scalar scale (original form).
+```{figure} ../images/nlp-attn/qk-norm.svg
+:alt: With key (1, 0), queries (1, 1) and (4, 4) score about 0.71 and 2.83 after square-root scaling. RMS-normalizing both queries and the key gives score 1 in both cases.
+:width: 100%
 
-Forward, modern form (RMSNorm, per head):
-
-$$
-\hat{\mathbf{q}}_i=\frac{\mathbf{q}_i}{\sqrt{\frac{1}{d_k}\sum_{c=1}^{d_k}q_{ic}^2}}\odot\boldsymbol{\gamma}_q,\qquad s_{ij}=\frac{\hat{\mathbf{q}}_i\cdot\hat{\mathbf{k}}_j}{\sqrt{d_k}}
-$$
-
-- $\hat{\mathbf{k}}_j$: Same op on $\mathbf{k}_j$ with $\boldsymbol{\gamma}_k$.
-
-Forward, original form ($\ell_2$-norm; learned $g$ replaces $1/\sqrt{d_k}$):
-
-$$
-s_{ij}=g\cdot\frac{\mathbf{q}_i}{\|\mathbf{q}_i\|_2}\cdot\frac{\mathbf{k}_j}{\|\mathbf{k}_j\|_2}\in[-|g|,|g|]
-$$
+Multiplying the query by four changes its length, not its direction. With unit gains and no numerical stabilizer, both normalized scores are exactly 1.
 ```
 
-````{important} Code
+{span .concept-label}`What:` QK-Norm normalizes **projected queries and keys** before the dot product. {cite:p}`henry2020querykey`
+
+{span .concept-label}`Why:`
+
+- The usual $1/\sqrt{d_k}$ scale accounts for head width $d_k$, not for growing projection weights.
+- Even a normalized layer input can produce a long query. Large score gaps can saturate softmax, weakening gradients and destabilizing training.
+
+{span .concept-label}`How:` Two forms differ in what sets the score scale.
+
+- The original form uses the cosine of nonzero query $\mathbf q_i$ and key $\mathbf k_j$. A learned scalar $g$ replaces the usual scale:
+
+  $$
+  s_{ij}=g\frac{\mathbf q_i^\top\mathbf k_j}
+  {\|\mathbf q_i\|_2\|\mathbf k_j\|_2},
+  \qquad |s_{ij}|\le |g|.
+  $$
+
+- Per-head root mean square normalization (RMSNorm) retains the usual scale. It uses learned channel gains $\boldsymbol\gamma_q,\boldsymbol\gamma_k$, elementwise multiplication $\odot$ and a stabilizer $\epsilon>0$:
+
+  $$
+  \begin{aligned}
+  N(\mathbf x,\boldsymbol\gamma)
+  &=\frac{\mathbf x\odot\boldsymbol\gamma}
+  {\sqrt{\|\mathbf x\|_2^2/d_k+\epsilon}},\\
+  s_{ij}&=\frac{N(\mathbf q_i,\boldsymbol\gamma_q)^\top
+  N(\mathbf k_j,\boldsymbol\gamma_k)}{\sqrt{d_k}}.
+  \end{aligned}
+  $$
+
+Each normalized vector has norm at most $\sqrt{d_k}\|\boldsymbol\gamma\|_\infty$. By Cauchy–Schwarz,
+
+$$
+|s_{ij}|\le\sqrt{d_k}\|\boldsymbol\gamma_q\|_\infty
+\|\boldsymbol\gamma_k\|_\infty.
+$$
+
+- The bound depends on the gains, not the projection norms. A subsequent [RoPE](pos.md#rope) rotation preserves it.
+- A head loses most of its ability to signal confidence through the original query length. In the figure, multiplying the query by four no longer increases the score.
+
+The normalization axis varies by model. {cite:p}`gemmateam2025gemma,yang2025qwen3,teamolmo2024olmo`
+
+- Gemma 3 and Qwen3 normalize per head, as the bound above assumes.
+- [OLMo 2](models.md#olmo) [normalizes before splitting into heads](https://github.com/huggingface/transformers/blob/v4.55.4/src/transformers/models/olmo2/modeling_olmo2.py#L148-L164), separately across all query channels and all key channels.
+- Both choices add work linear in the projected size without enlarging the KV cache.
+
+:::{note} Q&A
 :class: dropdown
-```python
-import torch
-import torch.nn as nn
 
-class QKNorm(nn.Module):
-    def __init__(self, d_k, eps=1e-6):
-        super().__init__()
-        ## One gain vector per role, shared across heads (per-head dim d_k)
-        self.g_q = nn.Parameter(torch.ones(d_k))
-        self.g_k = nn.Parameter(torch.ones(d_k))
-        self.eps = eps
+**Can attention still saturate with unit RMSNorm gains?**
 
-    def _rms(self, x, g):
-        ## Normalize along the HEAD dim only -> bounds ||q||, ||k|| -> bounds the logits
-        return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps) * g
+Yes. With $d_k=64$ and negligible $\epsilon$, a query aligned with one key and opposite to another can give scores near $8$ and $-8$. Their odds ratio is $e^{16}$, almost nine million to one.
 
-    def forward(self, q, k):
-        ## q, k: (B, h, T, d_k), straight out of the projections and before RoPE
-        return self._rms(q, self.g_q), self._rms(k, self.g_k)
+**Loss spikes persist after adding QK-Norm. What would you log?**
 
-## Example: a head whose projections have blown up
-torch.manual_seed(0)
-q = torch.randn(1, 1, 3, 4) * 50
-k = torch.randn(1, 1, 3, 4) * 50
-raw = (q @ k.transpose(-2, -1) / 2).abs().max()
-qn, kn = QKNorm(4)(q, k)
-print(raw.item() > 100, (qn @ kn.transpose(-2, -1) / 2).abs().max().item() < 10)  ## True True
-```
-````
-
-```{attention} Q&A
-:class: dropdown
-*Doesn't $1/\sqrt{d_k}$ already handle this?*
-- No. $1/\sqrt{d_k}$ fixes logit variance at init, under the iid unit-variance assumption.
-- Training breaks that assumption by growing $W_Q,W_K$. QK-Norm re-imposes the bound at every step.
-
-*Why not rely on pre-norm on the residual stream?*
-- Pre-norm bounds the layer input $X$, not $W_Q,W_K$.
-- Blow-up is head-local: 1 saturating head is enough to spike the loss.
-
-*Cost?*
-- 2 RMSNorms per token per head → negligible vs. $\mathcal{O}(m^2d)$ matmuls. Cache size unchanged.
-
-*Any downside?*
-- Discards $\|\mathbf{q}\|$ as a content signal.
-- → A head cannot sharpen its distribution by growing its query norm. Only $\boldsymbol{\gamma}_q$ can, and it is content-independent.
-
-*Who ships it?*
-- Gemma 3, Qwen3, OLMo 2 → common in post-2024 pretraining recipes.
-```
+- Compare per-head score gaps and attention entropy at matched visible lengths. A large common shift in scores does not affect softmax.
+- Check the gain magnitudes and the norms **after** normalization. Joint normalization can hide a single large head in an otherwise ordinary layer average.
+- Compare these traces before and during the spike. A peaked row by itself does not establish the cause.
+:::
 
 &nbsp;
 
+(attention-sink)=
 ## Attention Sink
-- **What**: Large, content-independent attention mass on the first few tokens. {cite:p}`xiao2023efficient`
-- **Why**: Softmax weights sum to 1 → a head with nothing to retrieve must still put its mass somewhere.
-    - → Training picks a no-op target: token 0, the only key every causal query sees. The next few tokens take the role for almost all queries.
-- **How**: 2 forms.
-    - **Emergent**: first few tokens absorb the mass regardless of content. StreamingLLM: keeping 4 is enough.
-        - Evict them (naive sliding window) → mass moves onto real tokens → perplexity explodes. Fix: pin them → [StreamingLLM](infer/cache.md#streamingllm).
-    - **Learned**: trainable per-head logit $\sigma^{(r)}$ in the softmax denominator → explicit "attend to nothing" slot, 0 context cost.
-        - Ships in gpt-oss. {cite:p}`openai2025gptoss`
 
-```{note} Math
-:class: dropdown
-Notations:
-- Params:
-    - $\sigma^{(r)}$: Learned sink logit of head $r$.
+```{figure} ../images/nlp-attn/attention-sink.svg
+:alt: Adding a zero-value slot with 50% weight changes the three token weights from 20, 60 and 20 percent to 10, 30 and 10 percent. The read falls from 7 to 3.5.
+:width: 100%
 
-Forward:
-
-$$
-a_{ij}=\frac{\exp(s_{ij})}{\exp(\sigma^{(r)})+\sum_{j'\in\mathcal{A}_i}\exp(s_{ij'})}\qquad\Rightarrow\qquad\sum_{j\in\mathcal{A}_i}a_{ij}=1-\frac{\exp(\sigma^{(r)})}{\exp(\sigma^{(r)})+\sum_{j'\in\mathcal{A}_i}\exp(s_{ij'})}<1
-$$
-
-Equivalently, append 1 virtual key with logit $\sigma^{(r)}$ and value $\mathbf{0}$:
-
-$$
-\mathbf{o}_i=\mathrm{softmax}\left(\left[\mathbf{s}_i,\ \sigma^{(r)}\right]\right)\left[V;\ \mathbf{0}^\top\right]
-$$
-
-- $\mathbf{s}_i$: Row $i$ of $S+M$.
+The learned sink halves this read without changing the odds between any two real tokens.
 ```
 
-````{important} Code
+{span .concept-label}`What:` An attention sink absorbs probability even when there is little useful content to retrieve. {cite:p}`xiao2023efficient,openai2025gptoss`
+
+{span .concept-label}`Why:`
+
+- Ordinary softmax must assign one unit of mass somewhere.
+- The first key is visible to every query in full causal attention. A stripe down an early column can indicate a sink rather than semantic importance.
+
+{span .concept-label}`How:`
+
+- An **emergent sink** is a real position that attracts attention across changes in content. Evicting it moves mass onto other tokens and can sharply worsen perplexity.
+- [StreamingLLM](infer/cache.md#streamingllm) keeps a few such initial tokens alongside the rolling window. Four worked well in the reported experiments. Their values need not be zero.
+- A **learned sink** in gpt-oss gives each head a trainable logit $\sigma$ paired with a zero value. It needs no token position or cached KV pair.
+
+For visible scores $s_{ij}$, let $Z_i=\sum_{j\in\mathcal A_i}e^{s_{ij}}$. The learned sink changes both the real-token weights and the output:
+
+$$
+a_{ij}=\frac{e^{s_{ij}}}{Z_i+e^\sigma},\qquad
+\mathbf o_i^{\text{sink}}
+=\frac{Z_i}{Z_i+e^\sigma}\,\mathbf o_i^{\text{ordinary}}.
+$$
+
+For *sleeps*, $Z_i=1+3+1=5$. Setting $\sigma=\ln 5$ allocates half the mass to the sink, so $7$ becomes $3.5$.
+
+:::{note} Q&A
 :class: dropdown
-```python
-import torch
-import torch.nn as nn
 
-## Reuses AttentionMask from this page
-class SinkAttention(nn.Module):
-    def __init__(self, h):
-        super().__init__()
-        self.sink = nn.Parameter(torch.zeros(h))  ## one learned logit per head
+**Is subtracting the row maximum still safe with a learned sink?**
 
-    def forward(self, q, k, v, causal=True):
-        ## q, k, v: (B, h, T, d_k)
-        s = q @ k.transpose(-2, -1) / q.shape[-1] ** 0.5
-        if causal:
-            s = s + AttentionMask("causal")(q.shape[-2]).to(s)
-        ## Append the sink logit as an extra column -> it enters the denominator only
-        sink = self.sink.view(1, -1, 1, 1).expand(*s.shape[:-1], 1)
-        a = torch.softmax(torch.cat([s, sink], dim=-1), dim=-1)
-        ## Drop the sink column: its value is 0, so it contributes nothing to the output
-        return a[..., :-1] @ v
+Only if the same shift applies to **every** logit, including the sink.
 
-## Example
-q, k, v = (torch.randn(1, 2, 4, 8) for _ in range(3))
-print(SinkAttention(h=2)(q, k, v).shape)  ## torch.Size([1, 2, 4, 8])
-```
-````
+- In the example, subtracting $\ln 5$ from all logits makes the real-token exponential sum and sink weight both 1. The read stays $3.5$.
+- Shifting only the real tokens leaves the sink weight at 5. The read incorrectly falls to $7/6$.
 
-```{attention} Q&A
-:class: dropdown
-*Why does the sink land on the first tokens?*
-- Causal masking → token 0 is the only key visible to every query → the one dump every head can share.
-- Later positions are invisible to earlier queries → only partial sinks.
+**How can you distinguish a sink from a useful first token?**
 
-*How do you spot one?*
-- Vertical stripe at the leftmost columns, across nearly all heads & layers, at any sequence length.
-
-*Why is a learned sink better than pinning 4 real tokens?*
-- ✅0 context slots used, ✅composes with sliding windows for free, ✅head can express "no match" instead of faking one.
-- It is 1 extra term in the denominator → no extra key/value bytes in the cache.
-
-*What does this say about softmax as a design choice?*
-- Softmax hard-codes "attend to exactly 1.0 of something". That is an assumption, not a requirement.
-- Models spend real capacity to work around it.
-```
+Vary the first token's content while preserving positions. Compare attention mass, output changes and held-out loss. Persistent mass is evidence of a sink, but a real token can also carry information. Eviction alone confounds loss of that information with redistribution of its weight.
+:::
 
 &nbsp;
 
+(flashattention)=
 ## FlashAttention
-- **What**: Exact attention computed tile by tile in SRAM. {cite:p}`dao2022flashattention`
-    - The $m\times m$ score matrix is never written to HBM.
-- **Why**: Attention is memory-bound, not compute-bound.
-    - Naive kernel round-trips an $m\times m$ matrix through HBM several times (scores → mask → softmax → dropout → $AV$).
-    - Matmuls are cheap; moving $\mathcal{O}(m^2)$ elements is not.
-    - → Approximate attention (Linformer/Performer/Reformer) cut FLOPs but ignored IO → often ❌wall-clock win.
-- **How**:
-    1. Tile $Q$ into row blocks, $K,V$ into column blocks.
-    2. For each $Q$ block, stream $K,V$ blocks through SRAM.
-    3. **Online softmax**: keep a running row max, running sum & running output. Rescale all three by 1 scalar when a new block raises the max.
-    4. **Recompute** in backward: save only $O$ & per-row softmax stats → rebuild $S,A$ in SRAM instead of reading them from HBM.
 
-```{note} Math
-:class: dropdown
-Notations:
-- Misc:
-    - $T$: #Key blocks.
-    - $\mathbf{s}^{(t)}$: Logits of 1 query row vs. key block $t$.
-    - $\mathbf{v}^{(t)}_j$: Value $j$ of key block $t$.
+```{figure} ../images/nlp-attn/online-softmax.svg
+:alt: Processing one key per tile, the running maximum rises at cat. The weight for The falls from 1 to one third. The final unnormalized weights are one third, 1 and one third, and the read is 7.
+:width: 100%
 
-Process (1 query row; init $\mu^{(0)}=-\infty$, $\ell^{(0)}=0$, $\tilde{\mathbf{o}}^{(0)}=\mathbf{0}$):
-
-1. For $t=1,\dots,T$:
-
-    $$\begin{align*}
-    &\mu^{(t)}=\max\left(\mu^{(t-1)},\ \max_j s^{(t)}_j\right) \\
-    &\ell^{(t)}=e^{\mu^{(t-1)}-\mu^{(t)}}\ell^{(t-1)}+\sum_je^{s^{(t)}_j-\mu^{(t)}} \\
-    &\tilde{\mathbf{o}}^{(t)}=e^{\mu^{(t-1)}-\mu^{(t)}}\tilde{\mathbf{o}}^{(t-1)}+\sum_je^{s^{(t)}_j-\mu^{(t)}}\mathbf{v}^{(t)}_j
-    \end{align*}$$
-
-    - $\mu^{(t)}$: Running row max.
-    - $\ell^{(t)}$: Running softmax denominator.
-    - $\tilde{\mathbf{o}}^{(t)}$: Running unnormalized output.
-2. Output $\mathbf{o}=\tilde{\mathbf{o}}^{(T)}/\ell^{(T)}$.
+Each row shows the weights implied by the running maximum. The kernel only needs their sum and weighted value sum, not the old weights themselves.
 ```
 
-```{tip} Derivation
+{span .concept-label}`What:` FlashAttention computes **exact softmax attention in tiles**, without storing the full score or probability matrix. {cite:p}`dao2022flashattention`
+
+{span .concept-label}`Why:` For $m$ tokens, a conventional implementation moves two large matrices through GPU high-bandwidth memory (HBM):
+
+- It writes $m^2$ scores and reads them back to compute probabilities.
+- It then writes the probabilities and reads them back to mix values.
+
+The transfers can take longer than the matrix multiplications. FlashAttention reduces storage and traffic while still evaluating all allowed pairs.
+
+{span .concept-label}`How:` Keep a query tile on chip and stream key–value tiles through fast local memory. For each row:
+
+1. Initialize the maximum $\mu=-\infty$, denominator $\ell=0$ and unnormalized output $\mathbf u=\mathbf 0$.
+2. Skip tiles with no visible keys. For each nonempty tile $B$ of visible scores $s_j$ and values $\mathbf v_j$, compute the new state (primed):
+
+   $$
+   \begin{aligned}
+   \mu'&=\max(\mu,\max_{j\in B}s_j),\\
+   c&=e^{\mu-\mu'},\qquad b_j=e^{s_j-\mu'},\\
+   \ell'&=c\ell+\sum_{j\in B}b_j,\\
+   \mathbf u'&=c\mathbf u+\sum_{j\in B}b_j\mathbf v_j.
+   \end{aligned}
+   $$
+
+3. Divide once at the end: $\mathbf o=\mathbf u/\ell$. Save the output and a row statistic such as $\mu+\ln\ell$.
+4. During backward, recompute score tiles from queries and keys to recover the probabilities for the [gradients](#scaled-dot-product-attention).
+
+With one key per tile, scores $(0,\ln 3,0)$ and values $(0,10,5)$:
+
+1. *The* sets the maximum to 0. The first weight is 1 and the first value is 0.
+2. *cat* raises the maximum to $\ln 3$. Multiply both old accumulators by $1/3$, then add weight 1 and weighted value 10.
+3. *sleeps* leaves the maximum unchanged. The final read is $(10+5/3)/(1/3+1+1/3)=7$.
+
+:::{note} Q&A
 :class: dropdown
-*Why is the running rescale exact, not an approximation?*
 
-1. Softmax is shift-invariant: $\mathrm{softmax}(\mathbf{s})=\mathrm{softmax}(\mathbf{s}-c)$ for any scalar $c$.
-2. → Accumulate everything relative to the max seen so far, $\mu^{(t)}$, only for fp stability.
-3. When block $t$ raises the max, re-base every stored term:
+**How much memory traffic does tiling save?**
 
-    $$
-    e^{s_j-\mu^{(t)}}=e^{s_j-\mu^{(t-1)}}\cdot e^{\mu^{(t-1)}-\mu^{(t)}}
-    $$
+In the original paper's memory model, let $d$ be the common head width and $\mathcal M$ the on-chip capacity in scalar elements, with $d\le\mathcal M\le md$.
 
-4. → The whole re-basing is 1 scalar multiply on $\ell$ and $\tilde{\mathbf{o}}$. No term is dropped.
-5. At $t=T$: $\ \tilde{\mathbf{o}}^{(T)}/\ell^{(T)}=\sum_j\frac{e^{s_j-\mu}}{\sum_{j'}e^{s_{j'}-\mu}}\mathbf{v}_j$ = exact softmax attention.
-6. Backward: $A$ is rebuilt from $Q,K$ & the saved per-row stats → extra FLOPs, but no $\mathcal{O}(m^2)$ HBM read. On a memory-bound op, that trade wins.
-```
+- Standard attention transfers $\Theta(md+m^2)$ elements to or from HBM.
+- The tiled algorithm transfers $\Theta(m^2d^2/\mathcal M)$. The advantage grows when $\mathcal M$ is large relative to $d^2$.
+- At fixed width, saved activations grow linearly with $m$. Traffic can still grow quadratically because different query tiles reread keys and values. Backward recomputation adds arithmetic.
 
-````{important} Code
+**Peak memory is still quadratic. What would you inspect first?**
+
+1. Check whether the caller requests the full attention map, constructs a dense mask or materializes a pairwise bias.
+2. Inspect the actual kernel in a profiler. The chosen mask, precision or head width may trigger a backend fallback.
+3. Hold batch, head count and width fixed. Double the sequence length and compare peak **allocated** memory during the attention operation, not the allocator's reserved pool.
+:::
+
+:::{tip} Derivation · Why one rescaling factor suffices
 :class: dropdown
-```python
-import torch
-import torch.nn as nn
 
-class FlashAttention(nn.Module):
-    def __init__(self, block=2):
-        super().__init__()
-        self.block = block  ## #keys per K/V tile (SRAM-sized in a real kernel)
+1. **State the invariant.** For the set $P$ of processed keys,
 
-    def forward(self, q, k, v):
-        ## q: (m_q, d_k) | k: (m_kv, d_k) | v: (m_kv, d_v). One head -> the algorithm, not the kernel.
-        m_q, d_k = q.shape
-        o = q.new_zeros(m_q, v.shape[-1])         ## running unnormalized output
-        mu = q.new_full((m_q, 1), float("-inf"))  ## running row max
-        l = q.new_zeros(m_q, 1)                   ## running row sum of exp
-        for j in range(0, k.shape[0], self.block):
-            ## Only one K/V tile is live at a time -> the m x m score matrix never exists
-            kb, vb = k[j:j + self.block], v[j:j + self.block]
-            s = q @ kb.T / d_k ** 0.5
-            mu_new = torch.maximum(mu, s.max(dim=-1, keepdim=True).values)
-            rescale = (mu - mu_new).exp()   ## one scalar per row re-bases both accumulators
-            p = (s - mu_new).exp()
-            l = rescale * l + p.sum(dim=-1, keepdim=True)
-            o = rescale * o + p @ vb
-            mu = mu_new
-        return o / l                        ## normalize once at the end (the FA-2 ordering)
+   $$
+   \ell=\sum_{j\in P}e^{s_j-\mu},\qquad
+   \mathbf u=\sum_{j\in P}e^{s_j-\mu}\mathbf v_j.
+   $$
 
-## Example: exact, not approximate
-q, k, v = (torch.randn(4, 8, dtype=torch.float64) for _ in range(3))
-ref = torch.softmax(q @ k.T / 8 ** 0.5, dim=-1) @ v
-print(torch.allclose(FlashAttention()(q, k, v), ref))  ## True
-```
-````
+2. **Change the reference.** When the maximum increases, every old term needs the same adjustment:
 
-```{attention} Q&A
-:class: dropdown
-*Is it an approximation?*
-- ❌ Same math. Only the accumulation order differs → fp rounding differs, results do not.
+   $$
+   e^{s_j-\mu'}=e^{s_j-\mu}e^{\mu-\mu'}.
+   $$
 
-*Does it reduce FLOPs?*
-- ❌ It slightly increases them (backward recompute). It reduces HBM traffic, which sets the wall clock.
+   Factor the second term out of each sum. This yields $c\ell$ and $c\mathbf u$ without revisiting $P$. Adding the new tile at reference $\mu'$ restores the invariant for $P\cup B$.
 
-*How much IO does it save?*
-- HBM accesses: $\Theta(md_k+m^2)$ standard vs. $\Theta(m^2d_k^2/\mathcal{M})$ FlashAttention.
-    - $\mathcal{M}$: SRAM size.
-- Typical $d_k=64$–$128$ & SRAM ≈100KB → $d_k^2$ is many times smaller than $\mathcal{M}$ → many-fold fewer accesses.
+3. **Cancel the final shift.** Dividing the accumulators cancels $e^{-\mu}$:
 
-*What does it unlock?*
-- $\mathcal{O}(m)$ instead of $\mathcal{O}(m^2)$ activation memory ← only per-row stats survive, not $A$.
-- → Long-context training becomes possible at all, independent of the speedup.
+   $$
+   \frac{\mathbf u}{\ell}
+   =\frac{\sum_j e^{s_j}\mathbf v_j}{\sum_j e^{s_j}}.
+   $$
 
-*When does it NOT fire?*
-- Arbitrary dense additive masks, unsupported head dims, fp32, or anything that needs the materialized $A$ (attention-map analysis, some interpretability probes).
-- PyTorch then falls back to a slower backend without an error.
-
-*Why did approximate attention lose to an exact method?*
-- It optimized FLOPs. IO was the binding constraint.
-```
+   The result is algebraically identical to dense attention. Floating-point rounding can differ with the order of accumulation.
+:::
 
 &nbsp;
 
+(flashattention-2)=
 ### FlashAttention-2
-- **What**: FlashAttention re-partitioned across GPU thread blocks & warps. {cite:p}`dao2023flashattention2`
-- **Why**: FA-1 reaches only 25–40% of peak FLOPs/s ← non-matmul work + poor work partitioning, not IO.
-- **How**:
-    1. ⬇️Non-matmul FLOPs: rescale $\tilde{\mathbf{o}}$ once at the end, not every block.
-    2. Parallelize over the sequence dim too, not only batch × head → occupancy holds at small batch / long context.
-    3. $Q$ outer loop, $K,V$ inner loop; split $Q$ across warps → ❌inter-warp shared-memory traffic.
 
-```{attention} Q&A
-:class: dropdown
-*Speedup?*
-- ≈2× over FA-1.
-- 50–73% of theoretical max FLOPs/s on A100.
-- End-to-end GPT training: up to 225 TFLOPs/s per A100 (72% MFU).
+```{figure} ../images/nlp-attn/flashattention-2.svg
+:alt: On a four by four score tile, two warps splitting key columns each compute only half of each row. Splitting query rows gives each warp two complete rows instead.
+:width: 100%
+
+The same 16 scores are computed either way. Only the column split requires the two warps to merge partial reads for each row.
 ```
+
+{span .concept-label}`What:` FlashAttention-2 partitions forward work across GPU thread blocks by **query tile**, then across warps by **query row**. {cite:p}`dao2023flashattention2`
+
+{span .concept-label}`Why:`
+
+- One block per batch item and head can leave processors idle at small batch sizes.
+- Within a block, warps that split the keys must merge partial reads through shared memory.
+
+{span .concept-label}`How:`
+
+1. Give separate thread blocks different query tiles from the same head. Long sequences now expose more parallel work.
+2. Within each block, have warps share the key and value tiles but own different query rows. Each warp completes its own reads.
+3. Rescale the [running numerator](#flashattention) when the maximum changes, but divide by the denominator only at the end. This saves work outside fast matrix multiplications.
+
+The paper reports two different A100 measurements:
+
+- The kernel reached 50–73% of peak throughput, up from 25–40%, for roughly $2\times$ the original speed.
+- End-to-end GPT-style training reached up to 225 TFLOP/s per GPU, or 72% model FLOP utilization.
+
+:::{note} Q&A
+:class: dropdown
+
+**Why might a long prompt see a large speedup but single-token decode see little?**
+
+- With one sequence, eight heads and 4,096 query rows, a tile height of 128 offers $8(4{,}096/128)=256$ forward blocks.
+- With one new query row per head, the same partition offers only eight blocks, however long the KV history.
+- Splitting the history can expose more work, but then partial reads need a reduction with a shared softmax normalization.
+:::
 
 &nbsp;
 
+(flashattention-3)=
 ### FlashAttention-3
-- **What**: FA-2 restructured for Hopper async hardware + FP8. {cite:p}`shah2024flashattention3`
-- **Why**: FA-2 reaches only 35% utilization on H100 ← it ignores TMA & async warp-group matmuls.
-- **How**:
-    1. **Warp specialization**: producer warps issue TMA loads; consumer warps run matmuls → overlap data movement & compute.
-    2. **Interleave** block-wise GEMM & softmax → hide the slow exponentials under tensor-core matmuls.
-    3. **FP8** w/ block quantization + incoherent processing (random orthogonal rotation) → outliers do not destroy accuracy.
 
-```{attention} Q&A
-:class: dropdown
-*Speedup?*
-- 1.5–2.0× over FA-2 on H100.
-- FP16: up to 740 TFLOPs/s (75% utilization).
-- FP8: close to 1.2 PFLOPs/s.
-- FP8 numerical error: 2.6× lower than baseline FP8 attention.
+```{figure} ../images/nlp-attn/flashattention-3.svg
+:alt: A schematic schedule overlaps loading tile 3, multiplying queries and keys for tile 2, and computing softmax for tile 1.
+:width: 100%
+
+At the highlighted instant, three different tiles use three different resources. The columns illustrate overlap, not measured durations.
 ```
+
+{span .concept-label}`What:` FlashAttention-3 overlaps data transfers, matrix multiplies and softmax on NVIDIA Hopper GPUs. {cite:p}`shah2024flashattention3`
+
+{span .concept-label}`Why:` Faster matrix hardware makes time spent waiting for data and exponentials more conspicuous. The authors measured only about 35% utilization for FlashAttention-2 on H100.
+
+{span .concept-label}`How:` Different tiles occupy different parts of the pipeline.
+
+- Producer warps issue asynchronous loads through the Tensor Memory Accelerator.
+- Consumer warps issue asynchronous matrix operations on ready tiles.
+- While tensor cores multiply the next score tile, other execution units compute softmax for a previous one.
+
+The optional FP8 path limits the effect of outliers:
+
+1. Spread large components across channels with a common random orthogonal transform $R$. Before quantization, it preserves each query–key dot product: $(R\mathbf q)^\top R\mathbf k=\mathbf q^\top\mathbf k$.
+2. Quantize by block so one large number need not set the scale of the entire tensor. Quantization itself still introduces error.
+
+On H100, the paper reports:
+
+- $1.5$–$2.0\times$ speedups over FlashAttention-2.
+- Up to 740 TFLOP/s in FP16 (75% utilization) and nearly 1.2 PFLOP/s in FP8.
+- FP8 numerical error lower by a factor of 2.6 than the tested FP8 baseline.
+
+:::{note} Q&A
+:class: dropdown
+
+**An FP8 kernel disagrees with the reference. How do you separate scheduling bugs from quantization error?**
+
+1. Disable dropout and compare against a high-precision reference with the same mask, score scale and input layout.
+2. Apply the same rotations, block scales and rounding to the reference inputs, then accumulate in high precision. Compare this result with the original reference to estimate input quantization error.
+3. Compare the kernel with the rounded-input reference. Check differences near tile boundaries and on partial tiles. Account for intermediate rounding before attributing a discrepancy to scheduling.
+:::
 
 &nbsp;
 
+(sparse-attention)=
 ## Sparse Attention
-- **What**: Attention over a subset of keys per query.
-- **Why**: FlashAttention is IO-optimal but still $\mathcal{O}(m^2)$.
-    - Attention is $\mathcal{O}(m^2)$; the rest of the layer is $\mathcal{O}(m)$ → attention dominates prefill at long context.
-    - Attention maps are near-sparse in practice → most of the quadratic work barely moves the output.
 
-```{attention} Q&A
-:class: dropdown
-*Static vs. dynamic sparsity?*
-- **Static** (sliding window): free to compute, bounds the cache at $W$ per layer, provably loses distant tokens within that layer.
-- **Dynamic** ([NSA](#nsa), [DSA](#dsa)): must keep the full cache (any token can be selected) → saves compute, not memory.
-- → Complementary, not competing. NSA runs a window branch for exactly this reason.
+```{figure} ../images/nlp-attn/sparse-attention.svg
+:alt: Query 8 sees all eight keys in dense attention. A width-three window keeps 6, 7 and 8. A toy content selector keeps 2, 5 and 8.
+:width: 100%
+
+The window and the content selector both read three keys. Only one can retrieve position 2 directly.
 ```
+
+{span .concept-label}`What:` Sparse attention restricts each query to a **subset** of otherwise visible keys.
+
+{span .concept-label}`Why:`
+
+- [FlashAttention](#flashattention) reduces memory traffic but still evaluates all allowed pairs. Full attention has quadratically many.
+- Many pairs may carry little weight. Finding them by computing every full score would spend much of the work sparsity should save.
+
+{span .concept-label}`How:`
+
+1. For query $i$, choose a nonempty subset $B_i$ of the allowed positions $\mathcal A_i$.
+2. Compute scores $s_{ij}$ and normalize **within** $B_i$ to mix the retained values $\mathbf v_j$:
+
+$$
+\mathbf o_i=\frac{\sum_{j\in B_i}e^{s_{ij}}\mathbf v_j}
+{\sum_{j\in B_i}e^{s_{ij}}}.
+$$
+
+With at most $k$ keys for each of $m$ queries, the main read uses at most $mk$ pairs. Count the cost of finding $B_i$ separately.
+
+- A static [window](#sliding-window) needs only index arithmetic. Expired keys can be evicted because no future window will request them.
+- [NSA](#nsa) selects blocks and [DSA](#dsa) selects tokens using the input. A key skipped now may matter later. Reading fewer keys does not by itself shrink the stored history.
+
+:::{note} Q&A
+:class: dropdown
+
+**If the selected keys retain 99% of the dense attention mass, is the output error below 1%?**
+
+No. Suppose all retained values are zero and the omitted 1% sits on a value of 100. The dense read is 1, the sparse read is 0 and the relative error is 100%.
+
+For unchanged scores, let $\delta$ be the omitted mass and let $\mathbf u,\mathbf w$ be the normalized averages of the retained and omitted values.
+
+- The dense read is $(1-\delta)\mathbf u+\delta\mathbf w$. The sparse read is $\mathbf u$.
+- If every value has norm at most $R$, the absolute error is $\delta\|\mathbf w-\mathbf u\|\le2R\delta$. No comparable relative bound follows when the dense read is close to zero.
+:::
 
 &nbsp;
 
+(sliding-window)=
 ### Sliding Window
-- **What**: Query $i$ attends to the last $W$ keys only.
-    - Depth recovers global reach: $l$ layers → receptive span $l(W-1)+1$.
-- **Why**: Static + contiguous + cache-bounding, all at once.
-    - Static → ❌selection cost.
-    - Contiguous → coalesced reads.
-    - Cache-bounding → $W$ entries instead of $m$, per sliding-window layer.
-- **How**: Interleave with full-attention layers → direct access to any past token survives in those layers. Ratios, span math & cache accounting: [Sliding Window Attention](infer/cache.md#sliding-window-attention) & [Hybrid Attention](infer/cache.md#hybrid-attention).
+
+```{figure} ../images/nlp-attn/sliding-window.svg
+:alt: Tracing position 8 back through windows of width three reaches positions 6 through 8 after one layer, 4 through 8 after two, and 2 through 8 after three.
+:width: 100%
+
+The path $8\to6\to4\to2$ takes three layers. Position 1 is still out of reach.
+```
+
+{span .concept-label}`What:` A causal sliding window of width $W$ lets a query read itself and at most $W-1$ immediately preceding keys. {cite:p}`jiang2023mistral`
+
+{span .concept-label}`Why:`
+
+- The visible keys form a contiguous range of positions, with no content-dependent search.
+- A [rolling cache](infer/cache.md#sliding-window-attention) needs at most $W$ entries per local layer. Once a key expires, the next token can reuse its slot.
+
+{span .concept-label}`How:` At position $i$, allow $i-W<j\le i$ with $j\ge1$. Each layer reaches at most $W-1$ positions farther back. Through $L$ consecutive local layers the span is
+
+$$
+\min\{i,\ 1+L(W-1)\}.
+$$
+
+- For $i=8$, $W=3$ and $L=3$, the span is 7.
+- **Reachability is not direct retrieval.** The first two layers must preserve whatever position 8 needs from position 2.
+- Interleaving full-attention layers restores a one-hop path in those layers, at the cost of a growing cache there.
+
+:::{note} Q&A
+:class: dropdown
+
+**Why might a rolling cache pass single-token tests but fail during chunked prefill?**
+
+With $W=3$, suppose the cache holds positions 4, 5 and 6. The next chunk contains 7 and 8.
+
+- Query 7 needs keys 5, 6 and 7. Query 8 needs keys 6, 7 and 8.
+- Writing both new entries first overwrites 4 **and 5**, so the final cache is correct but query 7 reads the wrong history.
+- Keep the old keys needed by the earliest query until the chunk finishes. Compare against a nonrolling implementation at the wrap boundary.
+:::
 
 &nbsp;
 
+(nsa)=
 ### NSA
-- **Name**: Native Sparse Attention {cite:p}`yuan2025native`
-- **What**: 3 parallel branches per query (compressed blocks, selected blocks, local window), mixed by a learned gate, trained end-to-end.
-- **Why**:
-    - *Why do we need it?*
-        - Post-hoc sparsity ([H2O](infer/cache.md#h2o), [SnapKV](infer/cache.md#snapkv)) prunes a model trained dense → the model never learned to work without those tokens.
-        - Most sparse patterns speed up 1 phase only → the other stays dense → small end-to-end win.
-        - Per-head token selection breaks GQA: a group must load the union of its heads' picks → traffic barely drops.
-    - *Why does it work?*
-        - **Blockwise** selection, not per-token → contiguous reads, balanced arithmetic intensity.
-        - Selection shared within a GQA group (importance scores summed over the group's heads) → traffic drops.
-        - End-to-end trainable despite discrete top-$n$ routing → the model learns what to drop.
-- **How**:
-    1. **Compress**: each block of tokens → 1 K/V pair via a learned MLP → coarse global view.
-    2. **Select**: rank blocks by the compressed branch's attention scores → keep top-$n$ → attend at full granularity.
-    3. **Window**: last $W$ tokens verbatim → local detail the other 2 branches blur.
-    4. **Gate**: sigmoid gates from the layer input blend the 3 branch outputs.
 
-```{note} Math
-:class: dropdown
-Notations:
-- Misc:
-    - $c\in\{\mathrm{cmp},\mathrm{slc},\mathrm{win}\}$: Branch.
-    - $\tilde{K}^c_i$: Keys kept by branch $c$ for query $i$.
-    - $\tilde{V}^c_i$: Values kept by branch $c$ for query $i$.
-    - $g^c_i\in[0,1]$: Gate of branch $c$ for query $i$.
+```{figure} ../images/nlp-attn/nsa.svg
+:alt: In a toy Native Sparse Attention read, eight tokens become four compressed pairs. One branch selects tokens 5 and 6 at full resolution. Another reads tokens 7 and 8 locally.
+:width: 100%
 
-Forward:
-
-$$
-\mathbf{o}_i=\sum_{c}g^c_i\cdot\mathrm{Attn}\left(\mathbf{q}_i,\tilde{K}^c_i,\tilde{V}^c_i\right),\qquad g^c_i=\mathrm{sigmoid}\left(\mathrm{MLP}\left(\mathbf{x}_i\right)\right)
-$$
-
-- $\mathbf{x}_i$: Row $i$ of $X$.
+Query 8 gets a summary of every pair, the original values from pair 5–6 and the two most recent tokens.
 ```
 
-```{attention} Q&A
-:class: dropdown
-*Results?*
-- 27B-param MoE (3B active), pretrained with NSA → matches or beats full attention.
-    - Token count: the paper states both 260B and 270B.
-- Faster than full attention in decode, forward & backward. Speedup grows with $m$.
+{span .concept-label}`What:` Native Sparse Attention (NSA) trains three reads together: **summaries, selected blocks and a local window**. {cite:p}`yuan2025native`
 
-*Why not prune a dense model at inference (H2O/SnapKV)?*
-- Top 20% of attention covers only ≈70% of total attention mass (Chen et al., as cited in NSA).
-- → Pruning removes tokens the dense model relies on, e.g., retrieval heads.
-- Native training → the model learns to route around the missing tokens.
-```
+{span .concept-label}`Why:`
+
+- Eviction methods such as [H2O](infer/cache.md#h2o) and [SnapKV](infer/cache.md#snapkv) can remove tokens a dense model learned to use.
+- In a comparison cited by NSA, the largest 20% of weights covered only about 70% of the mass.
+- Training with sparse reads lets the model adapt to the information that will remain available.
+
+{span .concept-label}`How:`
+
+- Learned networks compress blocks of past keys and values into summary pairs. Attention over the summaries supplies coarse context and scores for selection.
+- The selector aggregates summary scores onto candidate blocks, summing importance across heads in a [GQA group](#head-sharing). The group reads the chosen blocks at full resolution.
+- A separate window preserves recent detail even when the selector favors a distant block.
+
+Let $\mathbf o_i^c$ be the output of branch $c$ at position $i$. A network $f$ of the input state $\mathbf x_i$ supplies one sigmoid gate per branch. The gates need not sum to one:
+
+$$
+\mathbf g_i=\operatorname{sigmoid}(f(\mathbf x_i)),\qquad
+\mathbf o_i=\sum_{c=1}^3g_i^c\mathbf o_i^c.
+$$
+
+The paper used a mixture of experts with 27 billion parameters, 3 billion active:
+
+- Compression used 32-token blocks with stride 16.
+- Selection kept 16 blocks of 64 tokens, including fixed initial and local blocks.
+- The local window covered 512 tokens.
+- The introduction reports 260 billion pretraining tokens; Section 4.1 reports 270 billion.
+
+The authors report comparable or better evaluation results than their full-attention baseline. The performance evidence differs by phase:
+
+- They measured faster forward and backward kernels at long contexts.
+- For **decoding**, Table 4 estimates speedup from memory traffic. At 65,536 tokens, the equivalent of 5,632 token reads gives $65{,}536/5{,}632\approx11.6$. This is **not measured decode latency**.
+
+:::{note} Q&A
+:class: dropdown
+
+**How can the selector learn if choosing block indices is discrete?**
+
+The hard indices do not provide ordinary gradients through the ranking. The compression branch also contributes directly to the gated output, so its parameters receive gradients through the summary read. Updating those parameters can change later rankings.
+
+**Why share the same selected blocks across a group?**
+
+- If four heads independently select two disjoint blocks each, their shared KV group must fetch eight distinct blocks.
+- If all four select the same two blocks, the kernel can load two contiguous ranges and reuse them across the heads.
+- Sharing trades some freedom to specialize for less memory traffic. The heads still compute different attention weights within the same blocks.
+:::
 
 &nbsp;
 
+(dsa)=
 ### DSA
-- **Name**: DeepSeek Sparse Attention {cite:p}`deepseekai2025v32`
-- **What**: Cheap indexer scores all past tokens → main attention over the top-$k$ only.
-- **Why**: Main attention $\mathcal{O}(m^2)$ dominates long-context cost.
-    - Goal: add sparsity to an existing dense [MLA](infer/cache.md#mla) model by continued pretraining, not from scratch.
-- **How**:
-    1. **Lightning indexer**: few small FP8 heads score each query against 1 shared index key per token → cost ≪ main attention.
-    2. **Top-$k$** ($k=2048$) tokens per query.
-    3. MLA attends over those $k$ tokens only → $\mathcal{O}(mk)$ instead of $\mathcal{O}(m^2)$.
 
-```{note} Math
-:class: dropdown
-Notations:
-- Hyperparams:
-    - $H^I$: #Indexer heads.
-    - $k$: #Selected tokens (overrides global $k$ = class idx).
-- Misc:
-    - $\mathbf{q}^I_{ir}$: Indexer query of head $r$ at position $i$.
-    - $\mathbf{k}^I_j$: Indexer key of token $j$ (1 head, shared by all indexer heads).
-    - $w^I_{ir}$: Weight of indexer head $r$ at position $i$.
-    - $I_{ij}$: Index score of key $j$ for query $i$.
+```{figure} ../images/nlp-attn/dsa.svg
+:alt: Index scores for eight tokens are 1, 7, 3, 2, 8, 4, 1 and 6. Only keys 2, 5 and 8 enter the main attention read.
+:width: 100%
 
-Forward:
-
-$$
-I_{ij}=\sum_{r=1}^{H^I}w^I_{ir}\cdot\mathrm{ReLU}\left(\mathbf{q}^I_{ir}\cdot\mathbf{k}^I_j\right),\qquad \mathcal{A}_i=\mathrm{Top}\text{-}k_{\,j\leq i}\left(I_{ij}\right)
-$$
-
-- Paper indices: query $t$, key $s$, indexer head $j$.
-- Main attention = MLA restricted to $\mathcal{A}_i$.
+The highest index score belongs to key 5. That gets it selected, not necessarily the largest final attention weight.
 ```
 
-````{important} Code
+{span .concept-label}`What:` DeepSeek Sparse Attention (DSA) uses a lightweight **indexer** to select individual tokens for [multi-head latent attention](infer/cache.md#mla). {cite:p}`deepseekai2025v32`
+
+{span .concept-label}`Why:`
+
+- A cheap scan preserves access to remote tokens without a full-width read of each one.
+- DeepSeek-V3.2-Exp added sparsity by continued training of a dense model. Unlike [NSA](#nsa), it did not need three parallel attention branches.
+
+{span .concept-label}`How:` At position $i$, indexer head $r$ has a query $\mathbf q^I_{ir}$ and a scalar mixing weight $w^I_{ir}$. All $H_I$ heads share one index key $\mathbf k^I_j$ per position $j$.
+
+1. Score all causal candidates with the lightning indexer:
+
+   $$
+   I_{ij}=\sum_{r=1}^{H_I}w^I_{ir}
+   \max(0,(\mathbf q^I_{ir})^\top\mathbf k^I_j).
+   $$
+
+   The rectifier is inexpensive. Ranking the final scores does not require a softmax.
+
+2. Select the $\min(k,i)$ highest-scoring indices among $j\le i$. The toy budget $k=3$ selects keys 5, 2 and 8 in rank order. The published model uses $k=2{,}048$.
+3. Read the selected latent vectors using the main attention projections and their own softmax, not the index scores.
+
+- Across $m$ queries, the main read uses $O(mk)$ pairs. **The indexer remains quadratic.**
+- The authors report similar overall evaluation results under aligned training settings: V3.2-Exp and V3.1-Terminus both scored 85.0 on MMLU-Pro in reasoning mode without tools.
+
+:::{note} Q&A
 :class: dropdown
-```python
-import torch
-import torch.nn as nn
 
-## Reuses AttentionMask from this page
-class LightningIndexer(nn.Module):
-    def __init__(self, d, n_heads=4, d_i=16, top_k=2):
-        super().__init__()
-        self.n, self.d_i, self.top_k = n_heads, d_i, top_k
-        self.W_q = nn.Linear(d, n_heads * d_i, bias=False)  ## per-head indexer queries
-        self.W_k = nn.Linear(d, d_i, bias=False)            ## ONE shared indexer key per token
-        self.W_w = nn.Linear(d, n_heads, bias=False)        ## per-token head weights
+**How much work remains when the context doubles from 4,096 to 8,192 tokens?**
 
-    def forward(self, x):
-        ## x: (m, d) -> additive mask (m, m) that keeps the top-k past keys per query
-        m = x.shape[0]
-        ## Real DSA also applies RoPE to part of the indexer q/k; omitted here
-        q = self.W_q(x).view(m, self.n, self.d_i)            ## (m, H, d_i)
-        k = self.W_k(x)                                      ## (m, d_i)
-        w = self.W_w(x)                                      ## (m, H)
-        ## ReLU, no softmax: only the ranking matters
-        scores = torch.einsum("ihd,jd->ihj", q, k).relu()    ## (m, H, m)
-        I = (w.unsqueeze(-1) * scores).sum(1)                ## (m, m)
-        I = I + AttentionMask("causal")(m)                   ## future keys score -inf
-        idx = I.topk(min(self.top_k, m), dim=-1).indices
-        ## Early queries have < k past keys -> topk also returns -inf slots; drop them
-        keep = torch.zeros_like(I, dtype=torch.bool).scatter(-1, idx, True) & I.isfinite()
-        return torch.where(keep, 0.0, float("-inf"))
+- For one decode query, the indexer scans twice as many keys. The main read still takes at most 2,048 keys.
+- Across the causal prompt, the indexer scores $m(m+1)/2$ pairs, nearly four times as many. Fewer heads, a shared key and FP8 arithmetic reduce the constant, not the order.
+- For $m\ge k$, the main read covers $\sum_{i=1}^m\min(i,k)=mk-k(k-1)/2$ pairs. The first $k$ rows are still dense.
 
-## Example: 6 tokens, each query keeps <= 2 past keys
-mask = LightningIndexer(d=32)(torch.randn(6, 32))
-print((mask == 0).sum(-1))  ## tensor([1, 2, 2, 2, 2, 2])
-```
-````
+**How would you diagnose a drop in long-range retrieval?**
 
-```{attention} Q&A
-:class: dropdown
-*Why ReLU instead of softmax in the indexer?*
-- Only the ranking matters, not a distribution → normalization is wasted work.
-- ReLU is chosen for throughput.
-
-*Doesn't the indexer itself cost $\mathcal{O}(m^2)$?*
-- Yes. Few heads, small head dim, 1 shared key head & FP8 → small constant → the $\mathcal{O}(mk)$ main attention dominates.
-- Sparse attention buys asymptotics in the expensive term only.
-
-*DSA vs. NSA?*
-- NSA: block-level selection, 3 branches, trained natively from scratch.
-- DSA: token-level selection, 1 branch, retrofitted onto a dense model by continued pretraining.
-
-*Results?*
-- V3.2-Exp vs. V3.1-Terminus under matched training: benchmark parity (MMLU-Pro 85.0 vs. 85.0) at much lower long-context cost.
-```
+1. On a small evaluation batch, compute the same model's main attention over all visible keys for comparison.
+2. Measure the dense probability mass retained by the indexer's choices and compare read vectors. Rank agreement alone ignores the values.
+3. Increase $k$ or force the relevant source span into the selection. Recovery implicates routing; otherwise check whether the dense read itself uses the evidence.
+:::
 
 &nbsp;
 
+(linear-attention)=
 ## Linear Attention
-- **What**: Attention with a factorizable kernel $\phi(\mathbf{q})^\top\phi(\mathbf{k})$ in place of $\exp(\mathbf{q}\cdot\mathbf{k})$. {cite:p}`katharopoulos2020transformers`
-- **Why**: Softmax forces $\mathcal{O}(m^2)$: it normalizes over all pairs.
-    - Drop it → associativity applies: $\left(\phi(Q)\phi(K)^\top\right)V=\phi(Q)\left(\phi(K)^\top V\right)$.
-    - → $\mathcal{O}(md_kd_v)$ training, $\mathcal{O}(1)$ per decode step, constant-size state instead of a growing KV cache.
-- **How**: Attention becomes an RNN with a matrix state.
-    1. Feature map $\phi$, e.g., $\mathrm{elu}(x)+1$ → non-negative scores.
-    2. Carry a state (sum of all past value-key outer products) & a normalizer.
-    3. Read the state with $\phi(\mathbf{q}_t)$ instead of scanning history.
-    4. Train with a chunkwise form: quadratic inside a chunk, recurrent across chunks → tensor cores stay busy.
 
-```{note} Math
-:class: dropdown
-Notations:
-- Misc:
-    - $t$: Curr position.
-    - $\phi$: Feature map.
-    - $S_t\in\mathbb{R}^{d_v\times d_k}$: Matrix state (overrides page $S$ = logits).
-    - $\mathbf{z}_t\in\mathbb{R}^{d_k}$: Normalizer state.
+```{figure} ../images/nlp-attn/linear-attention.svg
+:alt: The three key feature vectors are (1, 0), (1, 2) and (0, 1). With values 0, 10 and 5, the final weighted sum is (10, 25) and the key sum is (2, 3). Reading with (1, 1) gives 35 over 5.
+:width: 100%
 
-Forward:
-
-$$
-\mathbf{o}_t=\frac{\sum_{j\leq t}\left(\phi(\mathbf{k}_j)\cdot\phi(\mathbf{q}_t)\right)\mathbf{v}_j}{\sum_{j\leq t}\phi(\mathbf{k}_j)\cdot\phi(\mathbf{q}_t)}=\frac{S_t\,\phi(\mathbf{q}_t)}{\mathbf{z}_t\cdot\phi(\mathbf{q}_t)}
-$$
-
-$$
-S_t=S_{t-1}+\mathbf{v}_t\phi(\mathbf{k}_t)^\top,\qquad \mathbf{z}_t=\mathbf{z}_{t-1}+\phi(\mathbf{k}_t)
-$$
+Two running sums reproduce the read of 7 for this example. The individual past keys and values are no longer stored.
 ```
 
-````{important} Code
+{span .concept-label}`What:` Kernel linear attention replaces the exponential dot product with a similarity that **factors into query and key features**. {cite:p}`katharopoulos2020transformers`
+
+{span .concept-label}`Why:`
+
+- Even a sparse selector can scan every old key.
+- A factored kernel combines keys and values **before** the next query arrives. One fixed-size recurrent state replaces the growing KV cache.
+- The state mixes associations together. It cannot keep an independent record of every past token indefinitely.
+
+{span .concept-label}`How:` Let $\phi$ map queries and keys to $f$ nonnegative features, for example elementwise [ELU](../dl/basics/activation.md#elu) plus one. Start both running sums at zero.
+
+1. Add the outer product of the width-$d_v$ value $\mathbf v_t$ and key features $\phi(\mathbf k_t)$ to the matrix $B_t\in\mathbb R^{d_v\times f}$.
+2. Add the same key features to the vector $\mathbf z_t\in\mathbb R^f$.
+3. Read both sums with $\phi(\mathbf q_t)$ and divide. The denominator must be positive.
+
+$$
+\begin{aligned}
+B_t&=B_{t-1}+\mathbf v_t\phi(\mathbf k_t)^\top,\\
+\mathbf z_t&=\mathbf z_{t-1}+\phi(\mathbf k_t),\\
+\mathbf o_t&=\frac{B_t\phi(\mathbf q_t)}
+{\mathbf z_t^\top\phi(\mathbf q_t)}.
+\end{aligned}
+$$
+
+For the toy row at *sleeps*:
+
+- The query features $(1,1)$ have dot products $1,3,1$ with the three key features.
+- Values $(0,10,5)$ give the final read $(10+25)/(2+3)=7$.
+- The features were chosen to match [softmax](#scaled-dot-product-attention) on this row. **Changing the kernel generally changes the answer.**
+
+At fixed width the work grows linearly with sequence length:
+
+- Training can compute pairs within fixed-size chunks in parallel and pass the state between chunks.
+- Recurrent evaluation costs $O(mfd_v)$ over $m$ tokens, with $f(d_v+1)$ state elements per head.
+
+:::{note} Q&A
 :class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
 
-class LinearAttention(nn.Module):
-    def phi(self, x):
-        return F.elu(x) + 1  ## non-negative features -> weights stay non-negative
+**When does a constant-size read cost less arithmetic?**
 
-    def forward(self, q, k, v):
-        ## q, k: (m, d_k) | v: (m, d_v)
-        q, k = self.phi(q), self.phi(k)
-        S = q.new_zeros(v.shape[-1], q.shape[-1])  ## (d_v, d_k) state
-        z = q.new_zeros(q.shape[-1])               ## (d_k,) normalizer
-        out = []
-        for t in range(q.shape[0]):
-            ## Write then read -> causal. Each step costs O(d_k * d_v), NOT O(t): no history scan.
-            S = S + torch.outer(v[t], k[t])
-            z = z + k[t]
-            out.append(S @ q[t] / (z @ q[t]))
-        return torch.stack(out)
+Ignore projections, feature maps and normalization. With feature width $f=d_k$:
 
-## Example: identical to the quadratic form, in O(m) with O(d_k*d_v) memory
-attn = LinearAttention()
-q, k, v = (torch.randn(6, 4, dtype=torch.float64) for _ in range(3))
-A = (attn.phi(q) @ attn.phi(k).T).tril()
-ref = (A / A.sum(-1, keepdim=True)) @ v
-print(torch.allclose(attn(q, k, v), ref))  ## True
-```
-````
+- Writing and reading the matrix costs roughly $2d_kd_v$ multiply–accumulates per token.
+- Dense attention over $t$ cached tokens costs roughly $t(d_k+d_v)$ for dot products and value mixing.
 
-```{attention} Q&A
+The counts match at
+
+$$
+t=\frac{2d_kd_v}{d_k+d_v}.
+$$
+
+Equal widths of 64 give a crossover at 64 tokens; widths of 128 give 128. The latency crossover also depends on kernel efficiency, batching and bytes moved per update.
+
+**Does the smaller arithmetic count guarantee a smaller cache?**
+
+No. For eight heads with $f=d_k=d_v=64$:
+
+- The recurrent states hold $8\cdot64\cdot65=33{,}280$ scalars.
+- GQA with two KV heads stores $2(64+64)=256$ scalars per token. It reaches the same size at 130 tokens at equal precision.
+- If the recurrent state uses FP32 and the cache uses FP16, the storage crossover moves to 260 tokens. Neither number is the 64-token arithmetic crossover.
+:::
+
+:::{tip} Derivation · Moving the query outside the history sum
 :class: dropdown
-*Where does the quality go?*
-- $S_t$ is a fixed-capacity $d_v\times d_k$ compression of unbounded history → exact recall of an arbitrary distant token is impossible.
-- Softmax attention keeps every token verbatim.
 
-*Why did it come back after losing favor in 2020?*
-- For the cache, not the FLOPs. Decode is bandwidth-bound; a constant-size state is the strongest answer to that.
-- Smarter state updates (gating + delta rule) fixed the "never forgets, never corrects" failure → [Gated DeltaNet](#gated-deltanet).
+1. **Factor the score.** Set $u_{tj}=\phi(\mathbf k_j)^\top\phi(\mathbf q_t)$. The normalized read is $\sum_{j\le t}u_{tj}\mathbf v_j/\sum_{j\le t}u_{tj}$.
+2. **Collect outer products.** The current query is independent of the summation index:
 
-*Is it really $\mathcal{O}(1)$ per step?*
-- Per step, yes. State = $d_kd_v$ per head per layer, independent of $m$.
-- Constant ≈$2d_kd_v$ MACs (1 state write + 1 state read).
-- Softmax decode over $t$ cached tokens costs $t(d_k+d_v)$ → arithmetic crossover at $t=\frac{2d_kd_v}{d_k+d_v}=128$ for $d_k=d_v=128$.
-- → Arithmetic win grows linearly past that point. Latency crossover depends on hardware, kernels & batching.
-```
+   $$
+   \begin{aligned}
+   \sum_{j\le t}\mathbf v_j u_{tj}
+   &=\left(\sum_{j\le t}\mathbf v_j\phi(\mathbf k_j)^\top\right)\phi(\mathbf q_t)\\
+   &=B_t\phi(\mathbf q_t).
+   \end{aligned}
+   $$
+
+3. **Collect the normalizer** in the same way:
+
+   $$
+   \begin{aligned}
+   \sum_{j\le t}u_{tj}
+   &=\left(\sum_{j\le t}\phi(\mathbf k_j)\right)^\top\phi(\mathbf q_t)\\
+   &=\mathbf z_t^\top\phi(\mathbf q_t).
+   \end{aligned}
+   $$
+
+   Both sums extend by one term each step. Normalization is still possible; the key change is that the kernel admits a finite feature factorization.
+:::
 
 &nbsp;
 
+(gated-deltanet)=
 ### Gated DeltaNet
-- **What**: Linear attention with a decay gate & a delta-rule state update. {cite:p}`yang2024gated`
-- **Why**: A purely additive state never forgets & never corrects.
-    - → Fixed capacity fills with stale associations → retrieval collapse.
-    - **Gate** $\alpha_t$: fast global wipe (document boundary, topic switch).
-    - **Delta rule** $\beta_t$: correct the value stored along $\mathbf{k}_t$; directions orthogonal to $\mathbf{k}_t$ stay untouched ("X is now 7, not 3").
-    - The two are complementary → combine.
-- **How**:
-    1. Decay the whole state by $\alpha_t$.
-    2. Erase the old value read along $\mathbf{k}_t$. Unit keys → $\mathbf{k}_t\mathbf{k}_t^\top$ is the projector onto the $\mathbf{k}_t$ direction.
-    3. Write $\mathbf{v}_t$ at $\mathbf{k}_t$ with strength $\beta_t$.
-    4. Read with $\mathbf{q}_t$.
 
-```{note} Math
-:class: dropdown
-Notations:
-- Misc:
-    - $t$: Curr position.
-    - $\alpha_t\in(0,1)$: Decay gate.
-    - $\beta_t\in(0,1)$: Write strength.
-    - $S_t\in\mathbb{R}^{d_v\times d_k}$: Matrix state (overrides page $S$ = logits).
+```{figure} ../images/nlp-attn/gated-deltanet.svg
+:alt: Decaying the state (10, 25) by 0.8 gives (8, 20). Correcting the first coordinate halfway toward 4 gives (6, 20).
+:width: 100%
 
-Forward:
+Decay affects both coordinates. A write along the first basis vector leaves the second coordinate at its decayed value.
+```
+
+{span .concept-label}`What:` Gated DeltaNet combines **global decay** with a **key-specific correction** to a recurrent matrix state. {cite:p}`yang2024gated`
+
+{span .concept-label}`Why:` Adding a new value to an old one does not replace it.
+
+- Decay weakens stale associations across the whole state.
+- The delta update corrects the value read along one key without changing perpendicular directions.
+
+{span .concept-label}`How:` Let $B_{t-1}\in\mathbb R^{d_v\times d_k}$ be the old state. The decay and write gates $\alpha_t,\beta_t\in(0,1)$ are learned functions of the input.
+
+1. Decay the state to obtain $C_t$.
+2. Read $C_t$ with the unit key $\mathbf k_t$ of width $d_k$. Subtract the read from the target value $\mathbf v_t$ of width $d_v$.
+3. Write a fraction $\beta_t$ of this error along the key.
+4. Read the updated state with the unit query $\mathbf q_t$ of width $d_k$. There is no separate normalizer as in kernel linear attention.
 
 $$
-S_t=S_{t-1}\left(\alpha_t\left(I-\beta_t\mathbf{k}_t\mathbf{k}_t^\top\right)\right)+\beta_t\mathbf{v}_t\mathbf{k}_t^\top,\qquad \mathbf{o}_t=S_t\mathbf{q}_t
+\begin{aligned}
+C_t&=\alpha_t B_{t-1},\\
+\boldsymbol\delta_t&=\mathbf v_t-C_t\mathbf k_t,\\
+B_t&=C_t+\beta_t\boldsymbol\delta_t\mathbf k_t^\top,\\
+\mathbf o_t&=B_t\mathbf q_t.
+\end{aligned}
 $$
 
-- $I\in\mathbb{R}^{d_k\times d_k}$: Identity.
-- Constraint: $\|\mathbf{q}_t\|_2=\|\mathbf{k}_t\|_2=1$.
-```
+For the row $(10,25)$:
 
-````{important} Code
+1. Decay by $\alpha_t=0.8$ to get $(8,20)$.
+2. The key $(1,0)^\top$ reads 8. A target of 4 gives an error of $4-8=-4$.
+3. With $\beta_t=0.5$, add $0.5(-4)=-2$ to just the first entry. The new row is $(6,20)$.
+
+Removing one mechanism at a time gives two related updates:
+
+- Setting $\alpha_t=1$ recovers DeltaNet without decay.
+- Dropping the subtraction in $\boldsymbol\delta_t$ and absorbing $\beta_t$ into the value gives the gated additive recurrence underlying [Mamba-2](ssm.md#mamba-2).
+
+:::{note} Q&A
 :class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
 
-class GatedDeltaNet(nn.Module):
-    def forward(self, q, k, v, alpha, beta):
-        ## q, k: (m, d_k) | v: (m, d_v) | alpha, beta: (m,), in (0, 1]
-        q, k = F.normalize(q, dim=-1), F.normalize(k, dim=-1)  ## unit keys -> k k^T is a projector
-        S = q.new_zeros(v.shape[-1], q.shape[-1])               ## (d_v, d_k) state
-        out = []
-        for t in range(q.shape[0]):
-            ## Decay & erase the old value at k_t: S (I - beta k k^T) = S - beta (S k) k^T
-            S = alpha[t] * (S - beta[t] * torch.outer(S @ k[t], k[t]))
-            ## Write the new value at k_t
-            S = S + beta[t] * torch.outer(v[t], k[t])
-            out.append(S @ q[t])
-        return torch.stack(out)
+**Can updating one key corrupt another even if both are normalized?**
 
-## Example: write the same key twice (3, then 7); alpha = beta = 1 -> read 7, not 3 + 7
-k = torch.tensor([[1.0, 0.0], [1.0, 0.0]])
-v = torch.tensor([[3.0], [7.0]])
-ones = torch.ones(2)
-print(GatedDeltaNet()(k, k, v, alpha=ones, beta=ones)[-1])  ## tensor([7.])
-```
-````
+Yes. For another unit key $\mathbf u$, the change relative to the decayed state is
 
-```{attention} Q&A
+$$
+(B_t-C_t)\mathbf u
+=\beta_t\boldsymbol\delta_t(\mathbf k_t^\top\mathbf u).
+$$
+
+- Orthogonal keys have no interference from this write.
+- If their dot product is $0.5$, the other key receives half the correction. In the example, its read decreases by 1.
+- Nearly parallel keys receive nearly the same correction. Normalization controls length, not separation.
+:::
+
+:::{tip} Derivation · What does a unit key protect?
 :class: dropdown
-*How does it relate to DeltaNet & Mamba2?*
-- $\alpha_t=1$ → DeltaNet (erase-then-write, no decay).
-- Drop the $\mathbf{k}_t\mathbf{k}_t^\top$ term, absorb $\beta_t$ into $\mathbf{v}_t$ → Mamba2's gated additive state.
 
-*Why normalize the keys?*
-- Along $\mathbf{k}_t$, the transition $I-\beta_t\mathbf{k}_t\mathbf{k}_t^\top$ scales by $1-\beta_t\|\mathbf{k}_t\|^2$.
-- Unit keys & $\beta_t\in(0,1)$ → factor in $(0,1)$; orthogonal directions keep factor 1 → transition is non-expansive → no step amplifies the state.
-- Unnormalized keys → factor can leave $[-1,1]$ → repeated steps can amplify the state.
-```
+1. **Separate old state and new information.** Suppress time indices and let $I$ be the $d_k$-dimensional identity:
+
+   $$
+   B=C(I-\beta\mathbf k\mathbf k^\top)
+   +\beta\mathbf v\mathbf k^\top.
+   $$
+
+2. **Read along the key.** If $\|\mathbf k\|_2=1$, then
+
+   $$
+   B\mathbf k=(1-\beta)C\mathbf k+\beta\mathbf v.
+   $$
+
+   This interpolates between the old read after decay and the new value. For any $\mathbf u$ perpendicular to $\mathbf k$, both correction terms vanish and $B\mathbf u=C\mathbf u$.
+
+3. **Check stability.** Without normalization the old-state factor along the key is $1-\beta\|\mathbf k\|_2^2$ before decay. Its magnitude can exceed one.
+4. A unit key keeps that factor in $(0,1)$ and the perpendicular factors at one. This bounds the transition of the old state, not the size of new writes.
+:::
 
 &nbsp;
 
+(hybrid-stack)=
 ### Hybrid Stack
-- **What**: Mostly linear-attention layers + a few full-attention layers, interleaved.
-- **Why**: The two failure modes are complementary.
-    - Linear: constant state, ❌exact long-range recall.
-    - Full: exact recall, $\mathcal{O}(m)$ cache.
-    - → A few full layers restore retrieval; the cache shrinks by the layer ratio.
-- **How**: Interleave at a fixed ratio, linear : full ≈ 3:1 to 7:1.
 
-```{dropdown} Table: Production Hybrids
-| Model | Linear layer | Full layer | Ratio |
+```{figure} ../images/nlp-attn/hybrid-stack.svg
+:alt: Qwen3-Next repeats three fixed-state Gated DeltaNet layers followed by one full attention layer twelve times. Of 48 layers, 36 hold fixed states and 12 hold growing KV caches.
+:width: 100%
+
+Only every fourth layer in this stack adds another history that grows with the sequence length.
+```
+
+{span .concept-label}`What:` A hybrid stack interleaves **fixed-state recurrent layers** with **full-attention layers**.
+
+{span .concept-label}`Why:`
+
+- Enlarging a recurrent matrix costs more to read and write at every step.
+- A full layer can retrieve a distant detail and write it into the shared residual stream.
+- Later recurrent layers can use that detail without keeping their own copies of the entire history.
+
+{span .concept-label}`How:` Repeat a block of $a$ recurrent layers and one full layer $b$ times. At sequence length $m$:
+
+- Each recurrent layer holds $s$ state scalars, for $bas$ fixed scalars.
+- Each full layer holds $c$ KV scalars per token, for $bmc$ scalars that grow with context.
+
+$$
+\text{Total state in scalars}=b(as+mc).
+$$
+
+Compared with $b(a+1)$ identical full layers, the growing term shrinks to $1/(a+1)$ of its former size. The [cache saving](infer/cache.md#hybrid-attention) does not make the whole stack linear: even a few quadratic layers can dominate [prefill](infer/cache.md#prefill) for long prompts.
+
+Two models use three recurrent layers per full-attention layer:
+
+- Qwen3-Next has 12 blocks of four layers: 36 fixed states and 12 growing caches. Its full-attention gate scales the head output before the output projection, unlike the gates that update a recurrent state.
+- Kimi Linear uses Kimi Delta Attention, with finer-grained decay than Gated DeltaNet.
+- The Kimi Linear authors report up to 75% less KV cache and up to $6\times$ decoding throughput at a million-token context compared with their full-MLA baseline.
+
+:::{dropdown} Table · Recurrent layers per full-attention layer
+
+| Model | Recurrent layer | Full layer | Ratio |
 |:--|:--|:--|:--|
-| MiniMax-01 {cite:p}`minimax2025minimax01` | Lightning attention | Softmax attention | 7:1 |
-| Qwen3-Next {cite:p}`qwenteam2025qwen3next` | Gated DeltaNet | Gated attention | 3:1 |
-| Kimi Linear {cite:p}`team2025kimi` | KDA | MLA | 3:1 |
+| MiniMax-Text-01 {cite:p}`minimax2025minimax01` | Lightning Attention | Softmax attention | 7:1 |
+| Qwen3-Next {cite:p}`qwenteam2025qwen3next` | [Gated DeltaNet](#gated-deltanet) | Gated softmax attention | 3:1 |
+| Kimi Linear {cite:p}`team2025kimi` | Kimi Delta Attention | [MLA](infer/cache.md#mla) | 3:1 |
+:::
 
-- Gated attention: SDPA output × input-dependent sigmoid gate, before $W_O$.
-- KDA: Kimi Delta Attention.
-- Qwen3-Next: 48 layers = 12 blocks × (3 Gated DeltaNet + 1 gated attention).
-- Kimi Linear: KV cache ⬇️ up to 75%, decode throughput up to 6× at 1M context.
-```
-
-```{attention} Q&A
+:::{note} Q&A
 :class: dropdown
-*Is attention being replaced?*
-- No. Frontier-scale linear models ship as hybrids (MiniMax-01, Qwen3-Next, Kimi Linear). The full-attention layers are load-bearing, not legacy.
 
-*Where does the cost land?*
-- **Prefill**: the few full layers are $\mathcal{O}(m^2)$ & dominate at long $m$. Linear layers are noise.
-- **Decode**: only full layers hold a growing cache → the layer ratio sets the cache reduction.
+**Does a 3:1 hybrid save 75% of total state memory at every length?**
 
-*Why not enlarge the state instead of adding full layers?*
-- The state is read & written every step → compute & bandwidth scale with $d_kd_v$.
-- Sized for exact recall → you rebuild a KV cache with extra steps.
+No. At equal precision, compare one block with four full layers of the same KV width:
 
-*Why does 1 full layer per 3–7 linear layers suffice?*
-- The residual stream is shared. A full layer retrieves a distant token once & writes it into the stream.
-- Linear layers then process it locally → exact recall is needed at a few points, not everywhere.
-```
+- The full stack stores $4mc$ scalars per block. The hybrid stores $3s+mc$.
+- The hybrid saves memory only when $m>s/c$. At $m=2s/c$ it saves $1-(3s+2s)/(8s)=37.5\%$.
+- The saving approaches 75% as $m$ grows. Neither the fixed state nor unrelated allocations, such as model weights, shrink by that percentage.
 
-&nbsp;
+**How would you choose the spacing of full layers?**
 
-## Cross Attention
-- **What**: SDPA with $Q$ from the target stream and $K,V$ from a separate source.
-- **Why**: Fuse a source that is fully known upfront, has its own length & modality, and must not be re-encoded per decode step.
-- **How**: Same SDPA, ❌causal mask (source fully visible). Compute source $K,V$ once; reuse them for the whole generation.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses ScaledDotProductAttention from this page
-class CrossAttention(nn.Module):
-    def __init__(self, d, d_src, d_k):
-        super().__init__()
-        self.W_q = nn.Linear(d, d_k, bias=False)      ## queries from the target stream
-        self.W_k = nn.Linear(d_src, d_k, bias=False)  ## keys & values from the source
-        self.W_v = nn.Linear(d_src, d_k, bias=False)
-        self.W_o = nn.Linear(d_k, d, bias=False)
-        self.attn = ScaledDotProductAttention()
-
-    def forward(self, x, src, src_mask=None):
-        ## x: (B, m, d) target | src: (B, m_src, d_src). No causal mask: the whole source is visible.
-        ## src_mask (optional, additive, broadcastable to (B, m, m_src)) only blocks source padding
-        return self.W_o(self.attn(self.W_q(x), self.W_k(src), self.W_v(src), src_mask))
-
-## Example: 3 target tokens attend over 7 source positions of another width
-ca = CrossAttention(d=16, d_src=24, d_k=8)
-print(ca(torch.randn(2, 3, 16), torch.randn(2, 7, 24)).shape)  ## torch.Size([2, 3, 16])
-```
-````
-
-```{attention} Q&A
-:class: dropdown
-*Why did decoder-only LLMs drop it?*
-- Concatenate source + target into 1 sequence under causal self-attention → equivalent conditioning with 1 stack, 1 set of weights, 1 scaling law.
-- Not identical representations: a causal source prefix lacks the bidirectional source encoding of an encoder.
-
-*Where is it still the right answer?*
-- **Encoder-decoder ASR/translation** (e.g., Whisper): source is a fixed-length audio encoding, never generated.
-- **VLMs that inject vision via cross-attention layers**: image K/V stay outside the causal cache.
-- **Frozen-backbone adaptation**: add new cross-attention layers without touching the pretrained self-attention path.
-
-*Prefixing source tokens vs. cross-attention?*
-- $m_\text{src}$: #Source tokens.
-- Prefixing: source tokens join the causal sequence → prefill is $\mathcal{O}((m_\text{src}+m)^2)$, and every self-attention layer caches them for the whole generation.
-- Cross-attention: source K/V are built once & live only in cross-attention layers → self-attention prefill stays $\mathcal{O}(m^2)$; the causal cache never holds the source.
-- ❌Free: each decode step still attends over all $m_\text{src}$ source positions → total cross-attention work $\Theta(m_\text{src}m)$. The saving is in the quadratic term & the cache, not the source scan.
-```
+Compare variants at matched training budgets. Measure retrieval accuracy as a function of evidence distance, not just average perplexity. Report prefill latency, decode throughput and state bytes separately across the intended context lengths and batch sizes.
+:::

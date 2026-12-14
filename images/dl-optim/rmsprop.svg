@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 265">
+  <title>Moving mean of squares after gradients 8, minus 2, minus 2 and minus 2</title>
+  <rect width="600" height="265" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Moving mean of squares</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Coordinate A</text>
+    <text x="26" y="70" fill="#913d13" font-size="18" font-weight="600" text-anchor="start">From 8</text>
+    <text x="26" y="95" fill="#11695f" font-size="18" font-weight="600" text-anchor="start">From −2s</text>
+    <path d="M144 180 L565 180" stroke="#becbc8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="163" y="80.8" width="64" height="99.2" rx="0" fill="#913d13"/>
+    <text x="195" y="70.8" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">32</text>
+    <text x="195" y="205" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">step 1</text>
+    <rect x="269" y="130.4" width="64" height="49.6" rx="0" fill="#913d13"/>
+    <rect x="269" y="124.2" width="64" height="6.2" rx="0" fill="#11695f"/>
+    <text x="301" y="114.2" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">18</text>
+    <text x="301" y="205" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">step 2</text>
+    <rect x="375" y="155.2" width="64" height="24.8" rx="0" fill="#913d13"/>
+    <rect x="375" y="145.9" width="64" height="9.3" rx="0" fill="#11695f"/>
+    <text x="407" y="135.9" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">11</text>
+    <text x="407" y="205" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">step 3</text>
+    <rect x="481" y="167.6" width="64" height="12.4" rx="0" fill="#913d13"/>
+    <rect x="481" y="156.75" width="64" height="10.85" rx="0" fill="#11695f"/>
+    <text x="513" y="146.75" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">7.5</text>
+    <text x="513" y="205" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">step 4</text>
+    <text x="26" y="156" fill="#913d13" font-size="18" font-weight="600" text-anchor="start">32 → 4</text>
+    <text x="300" y="245" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">The spike loses half its weight each step.</text>
+  </g>
+</svg>

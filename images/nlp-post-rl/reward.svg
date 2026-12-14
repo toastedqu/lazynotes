@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 253">
+  <title>The rubric determines which correct response is preferred</title>
+  <rect width="600" height="253" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <rect x="299.5" y="21" width="99" height="40" rx="7" fill="#12383e"/>
+    <text x="349" y="47.8" fill="#ffffff" font-size="20" font-weight="620" text-anchor="middle">A   12</text>
+    <rect x="414" y="21" width="158" height="40" rx="7" fill="#12383e"/>
+    <text x="493" y="47.46" fill="#ffffff" font-size="19" font-weight="620" text-anchor="middle">C   6 + 6 = 12</text>
+    <text x="26" y="101" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Final answer is 12</text>
+    <rect x="290.5" y="74" width="117" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="349" y="100.46" fill="#11695f" font-size="19" font-weight="620" text-anchor="middle">1 point</text>
+    <rect x="434.5" y="74" width="117" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="493" y="100.46" fill="#11695f" font-size="19" font-weight="620" text-anchor="middle">1 point</text>
+    <text x="421" y="101" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">=</text>
+    <text x="26" y="156" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Show a calculation</text>
+    <rect x="290.5" y="129" width="117" height="40" rx="7" fill="#dee6e4"/>
+    <text x="349" y="155.46" fill="#4c6669" font-size="19" font-weight="620" text-anchor="middle">—</text>
+    <rect x="434.5" y="129" width="117" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="493" y="155.46" fill="#11695f" font-size="19" font-weight="620" text-anchor="middle">preferred</text>
+    <text x="26" y="211" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Just the answer</text>
+    <rect x="290.5" y="184" width="117" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="349" y="210.46" fill="#11695f" font-size="19" font-weight="620" text-anchor="middle">preferred</text>
+    <rect x="434.5" y="184" width="117" height="40" rx="7" fill="#dee6e4"/>
+    <text x="493" y="210.46" fill="#4c6669" font-size="19" font-weight="620" text-anchor="middle">—</text>
+  </g>
+</svg>

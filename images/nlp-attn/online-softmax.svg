@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 291">
+  <title>The first weight must be rebased when cat raises the running maximum</title>
+  <rect width="600" height="291" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">Tile</text>
+    <text x="230" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">Weights relative to row max</text>
+    <text x="470" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">Sum</text>
+    <text x="548" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">Read</text>
+    <text x="24" y="102" fill="#12383e" font-size="19" font-weight="630" text-anchor="start">The</text>
+    <rect x="134" y="76" width="79" height="39" rx="7" fill="#b4e6d7"/>
+    <text x="173.5" y="102.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1</text>
+    <rect x="223" y="76" width="79" height="39" rx="7" fill="#dee6e4"/>
+    <text x="262.5" y="102.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">—</text>
+    <rect x="312" y="76" width="79" height="39" rx="7" fill="#dee6e4"/>
+    <text x="351.5" y="102.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">—</text>
+    <text x="468" y="102" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1</text>
+    <rect x="517" y="76" width="58" height="39" rx="7" fill="#ffffff"/>
+    <text x="546" y="102.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">0</text>
+    <text x="24" y="178" fill="#12383e" font-size="19" font-weight="630" text-anchor="start">+ cat</text>
+    <rect x="134" y="152" width="79" height="39" rx="7" fill="#ffdcad"/>
+    <text x="173.5" y="178.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">⅓</text>
+    <rect x="223" y="152" width="79" height="39" rx="7" fill="#b4e6d7"/>
+    <text x="262.5" y="178.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1</text>
+    <rect x="312" y="152" width="79" height="39" rx="7" fill="#dee6e4"/>
+    <text x="351.5" y="178.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">—</text>
+    <text x="468" y="178" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">4/3</text>
+    <rect x="517" y="152" width="58" height="39" rx="7" fill="#ffffff"/>
+    <text x="546" y="178.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">7.5</text>
+    <text x="24" y="254" fill="#12383e" font-size="19" font-weight="630" text-anchor="start">+ sleeps</text>
+    <rect x="134" y="228" width="79" height="39" rx="7" fill="#ffdcad"/>
+    <text x="173.5" y="254.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">⅓</text>
+    <rect x="223" y="228" width="79" height="39" rx="7" fill="#b4e6d7"/>
+    <text x="262.5" y="254.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">1</text>
+    <rect x="312" y="228" width="79" height="39" rx="7" fill="#b4e6d7"/>
+    <text x="351.5" y="254.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">⅓</text>
+    <text x="468" y="254" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">5/3</text>
+    <rect x="517" y="228" width="58" height="39" rx="7" fill="#11695f"/>
+    <text x="546" y="254.3" fill="#ffffff" font-size="20" font-weight="630" text-anchor="middle">7</text>
+    <text x="173" y="64" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">The</text>
+    <text x="262" y="64" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">cat</text>
+    <text x="351" y="64" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">sleeps</text>
+    <path d="M173 119V146m-6 -7l6 7 6-7" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="196" y="140" fill="#913d13" font-size="18" font-weight="600" text-anchor="start">rescale by ⅓</text>
+    <path d="M173 195V221m-6 -7l6 7 6-7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="196" y="215" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">max unchanged</text>
+  </g>
+</svg>

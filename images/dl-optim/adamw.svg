@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 253">
+  <title>Coupled L2 and AdamW shrink unequal weights differently on the first step</title>
+  <rect width="600" height="253" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">First step  ·  no data gradient</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Weight removed</text>
+    <text x="270" y="77" fill="#4c6669" font-size="19" font-weight="600" text-anchor="middle">Weight 1</text>
+    <text x="25" y="132" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Adam + L2</text>
+    <rect x="179" y="111" width="115" height="30" rx="4" fill="#913d13"/>
+    <text x="303" y="132" fill="#913d13" font-size="19" font-weight="600" text-anchor="start">0.10</text>
+    <text x="25" y="203" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">AdamW</text>
+    <rect x="179" y="182" width="11.5" height="30" rx="4" fill="#11695f"/>
+    <text x="199.5" y="203" fill="#11695f" font-size="19" font-weight="600" text-anchor="start">0.01</text>
+    <path d="M179 98 L179 222" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="484" y="77" fill="#4c6669" font-size="19" font-weight="600" text-anchor="middle">Weight 4</text>
+    <rect x="393" y="111" width="115" height="30" rx="4" fill="#913d13"/>
+    <text x="517" y="132" fill="#913d13" font-size="19" font-weight="600" text-anchor="start">0.10</text>
+    <rect x="393" y="182" width="46" height="30" rx="4" fill="#11695f"/>
+    <text x="448" y="203" fill="#11695f" font-size="19" font-weight="600" text-anchor="start">0.04</text>
+    <path d="M393 98 L393 222" stroke="#4c6669" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

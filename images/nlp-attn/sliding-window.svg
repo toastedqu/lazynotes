@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 350">
+  <title>Each backward hop through a three-token window adds two earlier positions</title>
+  <rect width="600" height="350" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">From position 8  ·  window width 3</text>
+    <text x="24" y="82" fill="#12383e" font-size="19" font-weight="630" text-anchor="start">Start</text>
+    <rect x="147" y="54" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="170.5" y="81.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="201" y="54" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="224.5" y="81.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="255" y="54" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="278.5" y="81.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="309" y="54" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="332.5" y="81.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="363" y="54" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="386.5" y="81.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="417" y="54" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="440.5" y="81.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="471" y="54" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="494.5" y="81.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="525" y="54" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="548.5" y="81.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">8</text>
+    <text x="24" y="145" fill="#12383e" font-size="19" font-weight="630" text-anchor="start">1 hop</text>
+    <rect x="147" y="117" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="170.5" y="144.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="201" y="117" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="224.5" y="144.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="255" y="117" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="278.5" y="144.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="309" y="117" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="332.5" y="144.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="363" y="117" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="386.5" y="144.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="417" y="117" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="440.5" y="144.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">6</text>
+    <rect x="471" y="117" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="494.5" y="144.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">7</text>
+    <rect x="525" y="117" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="548.5" y="144.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">8</text>
+    <path d="M548 95l-108 22" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="24" y="208" fill="#12383e" font-size="19" font-weight="630" text-anchor="start">2 hops</text>
+    <rect x="147" y="180" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="170.5" y="207.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="201" y="180" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="224.5" y="207.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="255" y="180" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="278.5" y="207.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="309" y="180" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="332.5" y="207.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">4</text>
+    <rect x="363" y="180" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="386.5" y="207.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">5</text>
+    <rect x="417" y="180" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="440.5" y="207.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">6</text>
+    <rect x="471" y="180" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="494.5" y="207.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">7</text>
+    <rect x="525" y="180" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="548.5" y="207.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">8</text>
+    <path d="M440 158l-108 22" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="24" y="271" fill="#12383e" font-size="19" font-weight="630" text-anchor="start">3 hops</text>
+    <rect x="147" y="243" width="47" height="41" rx="7" fill="#dee6e4"/>
+    <text x="170.5" y="270.3" fill="#4c6669" font-size="20" font-weight="630" text-anchor="middle">–</text>
+    <rect x="201" y="243" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="224.5" y="270.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">2</text>
+    <rect x="255" y="243" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="278.5" y="270.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">3</text>
+    <rect x="309" y="243" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="332.5" y="270.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">4</text>
+    <rect x="363" y="243" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="386.5" y="270.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">5</text>
+    <rect x="417" y="243" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="440.5" y="270.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">6</text>
+    <rect x="471" y="243" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="494.5" y="270.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">7</text>
+    <rect x="525" y="243" width="47" height="41" rx="7" fill="#b4e6d7"/>
+    <text x="548.5" y="270.3" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">8</text>
+    <path d="M332 221l-108 22" fill="none" stroke="#913d13" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="300" y="325" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">8 → 6 → 4 → 2     ·     7 positions within reach</text>
+  </g>
+</svg>

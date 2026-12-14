@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 293">
+  <title>Two independent documents give two separate triangles</title>
+  <rect width="600" height="293" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="25" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">Query ↓</text>
+    <text x="571" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Key →</text>
+    <text x="167" y="36" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">The</text>
+    <text x="102" y="81" fill="#12383e" font-size="20" font-weight="630" text-anchor="end">The</text>
+    <rect x="128" y="55" width="78" height="39" rx="5" fill="#b4e6d7"/>
+    <path d="M158 74l7 7 13-14" fill="none" stroke="#11695f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="214" y="55" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M247 75h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="300" y="55" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M333 75h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="386" y="55" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M419 75h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="253" y="36" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">cat</text>
+    <text x="102" y="126" fill="#12383e" font-size="20" font-weight="630" text-anchor="end">cat</text>
+    <rect x="128" y="100" width="78" height="39" rx="5" fill="#b4e6d7"/>
+    <path d="M158 119l7 7 13-14" fill="none" stroke="#11695f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="214" y="100" width="78" height="39" rx="5" fill="#b4e6d7"/>
+    <path d="M244 119l7 7 13-14" fill="none" stroke="#11695f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="300" y="100" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M333 120h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="386" y="100" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M419 120h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="339" y="36" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">Le</text>
+    <text x="102" y="171" fill="#12383e" font-size="20" font-weight="630" text-anchor="end">Le</text>
+    <rect x="128" y="145" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M161 165h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="214" y="145" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M247 165h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="300" y="145" width="78" height="39" rx="5" fill="#ffdcad"/>
+    <path d="M330 164l7 7 13-14" fill="none" stroke="#913d13" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="386" y="145" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M419 165h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="425" y="36" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">chat</text>
+    <text x="102" y="216" fill="#12383e" font-size="20" font-weight="630" text-anchor="end">chat</text>
+    <rect x="128" y="190" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M161 210h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="214" y="190" width="78" height="39" rx="5" fill="#dee6e4"/>
+    <path d="M247 210h12" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="300" y="190" width="78" height="39" rx="5" fill="#ffdcad"/>
+    <path d="M330 209l7 7 13-14" fill="none" stroke="#913d13" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="386" y="190" width="78" height="39" rx="5" fill="#ffdcad"/>
+    <path d="M416 209l7 7 13-14" fill="none" stroke="#913d13" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M117 142H478M297 49V234" fill="none" stroke="#913d13" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+    <text x="530" y="103" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">doc A</text>
+    <text x="530" y="193" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">doc B</text>
+    <text x="300" y="268" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">Le starts a fresh history at position 3.</text>
+  </g>
+</svg>

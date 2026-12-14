@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 282">
+  <title>Loading tile 3 overlaps a score multiply for tile 2 and softmax for tile 1</title>
+  <rect width="600" height="282" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="34" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">Hopper pipeline  ·  schematic</text>
+    <path d="M367 28H568m-7 -6l7 6-7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="24" y="86" fill="#12383e" font-size="20" font-weight="630" text-anchor="start">Load</text>
+    <rect x="147" y="58" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="233" y="58" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="319" y="58" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="405" y="58" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="491" y="58" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="147" y="58" width="80" height="42" rx="7" fill="#b4e6d7"/>
+    <text x="187" y="85.12" fill="#12383e" font-size="18" font-weight="630" text-anchor="middle">Tile 1</text>
+    <rect x="233" y="58" width="80" height="42" rx="7" fill="#b4e6d7"/>
+    <text x="273" y="85.12" fill="#12383e" font-size="18" font-weight="630" text-anchor="middle">Tile 2</text>
+    <rect x="319" y="58" width="80" height="42" rx="7" fill="#b4e6d7"/>
+    <text x="359" y="85.12" fill="#12383e" font-size="18" font-weight="630" text-anchor="middle">Tile 3</text>
+    <text x="24" y="144" fill="#12383e" font-size="20" font-weight="630" text-anchor="start">Multiply</text>
+    <rect x="147" y="116" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="233" y="116" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="319" y="116" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="405" y="116" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="491" y="116" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="233" y="116" width="80" height="42" rx="7" fill="#ffdcad"/>
+    <text x="273" y="143.12" fill="#913d13" font-size="18" font-weight="630" text-anchor="middle">Tile 1</text>
+    <rect x="319" y="116" width="80" height="42" rx="7" fill="#ffdcad"/>
+    <text x="359" y="143.12" fill="#913d13" font-size="18" font-weight="630" text-anchor="middle">Tile 2</text>
+    <rect x="405" y="116" width="80" height="42" rx="7" fill="#ffdcad"/>
+    <text x="445" y="143.12" fill="#913d13" font-size="18" font-weight="630" text-anchor="middle">Tile 3</text>
+    <text x="24" y="202" fill="#12383e" font-size="20" font-weight="630" text-anchor="start">Softmax</text>
+    <rect x="147" y="174" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="233" y="174" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="319" y="174" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="405" y="174" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="491" y="174" width="80" height="42" rx="4" fill="#dee6e4"/>
+    <rect x="319" y="174" width="80" height="42" rx="7" fill="#11695f"/>
+    <text x="359" y="201.12" fill="#ffffff" font-size="18" font-weight="630" text-anchor="middle">Tile 1</text>
+    <rect x="405" y="174" width="80" height="42" rx="7" fill="#11695f"/>
+    <text x="445" y="201.12" fill="#ffffff" font-size="18" font-weight="630" text-anchor="middle">Tile 2</text>
+    <rect x="491" y="174" width="80" height="42" rx="7" fill="#11695f"/>
+    <text x="531" y="201.12" fill="#ffffff" font-size="18" font-weight="630" text-anchor="middle">Tile 3</text>
+    <path d="M313 50V225M405 50V225" fill="none" stroke="#12383e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+    <text x="300" y="258" fill="#12383e" font-size="20" font-weight="630" text-anchor="middle">Three tiles in flight at once</text>
+  </g>
+</svg>

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 345">
+  <title>One parameter matrix supports lookups and scores</title>
+  <rect width="600" height="345" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="33.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Two inputs</text>
+    <text x="258" y="33.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">One shared table  E</text>
+    <rect x="24" y="51" width="168" height="40" rx="8" fill="#ffffff"/>
+    <text x="108" y="77.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="middle">Source: chat</text>
+    <path d="M200 71H244m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="255" y="51" width="72" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="291" y="77.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0.5</text>
+    <rect x="337" y="51" width="72" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="373" y="77.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <rect x="419" y="51" width="72" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="455" y="77.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">−0.5</text>
+    <rect x="501" y="51" width="72" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="537" y="77.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0.5</text>
+    <rect x="24" y="103" width="168" height="40" rx="8" fill="#ffffff"/>
+    <text x="108" y="129.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="middle">Target: cat</text>
+    <path d="M200 123H244m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="255" y="103" width="72" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="291" y="129.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <rect x="337" y="103" width="72" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="373" y="129.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <rect x="419" y="103" width="72" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="455" y="129.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <rect x="501" y="103" width="72" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="537" y="129.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0.5</text>
+    <text x="189" y="181.8" font-size="20" font-weight="640" fill="#913d13" text-anchor="end">sleeps</text>
+    <path d="M206 175H240" fill="none" stroke="#913d13" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 5"/>
+    <rect x="255" y="155" width="72" height="40" rx="8" fill="#ffdcad"/>
+    <text x="291" y="181.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">0.5</text>
+    <rect x="337" y="155" width="72" height="40" rx="8" fill="#ffdcad"/>
+    <text x="373" y="181.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">0</text>
+    <rect x="419" y="155" width="72" height="40" rx="8" fill="#ffdcad"/>
+    <text x="455" y="181.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">1</text>
+    <rect x="501" y="155" width="72" height="40" rx="8" fill="#ffdcad"/>
+    <text x="537" y="181.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">0</text>
+    <path d="M291 200v15" fill="none" stroke="#913d13" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M373 200v15" fill="none" stroke="#913d13" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M455 200v15" fill="none" stroke="#913d13" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M537 200v15" fill="none" stroke="#913d13" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="255" y="222" width="72" height="40" rx="8" fill="#ffffff"/>
+    <text x="291" y="248.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">2</text>
+    <rect x="337" y="222" width="72" height="40" rx="8" fill="#ffffff"/>
+    <text x="373" y="248.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <rect x="419" y="222" width="72" height="40" rx="8" fill="#ffffff"/>
+    <text x="455" y="248.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">1</text>
+    <rect x="501" y="222" width="72" height="40" rx="8" fill="#ffffff"/>
+    <text x="537" y="248.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">0</text>
+    <text x="24" y="248.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="start">Decoder row</text>
+    <rect x="24" y="279" width="552" height="44" rx="8" fill="#12383e"/>
+    <text x="300" y="307.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">Score for sleeps    ·    2 × 0.5 + 1 × 1 = 2</text>
+  </g>
+</svg>

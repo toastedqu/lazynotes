@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 286">
+  <title>A half step down the quadratic reduces loss from eight to two</title>
+  <rect width="600" height="286" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Loss</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">One weight  ·  learning rate 0.5</text>
+    <path d="M39 232 L560 232" stroke="#becbc8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M171 56 L171 237" stroke="#becbc8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+    <path d="M79.7 220.5 L83.85 221.53 L88 222.5 L92.15 223.43 L96.3 224.31 L100.45 225.14 L104.6 225.92 L108.75 226.66 L112.9 227.34 L117.05 227.99 L121.2 228.58 L125.35 229.13 L129.5 229.62 L133.65 230.08 L137.8 230.48 L141.95 230.84 L146.1 231.15 L150.25 231.41 L154.4 231.62 L158.55 231.79 L162.7 231.91 L166.85 231.98 L171 232 L175.15 231.98 L179.3 231.91 L183.45 231.79 L187.6 231.62 L191.75 231.41 L195.9 231.15 L200.05 230.84 L204.2 230.48 L208.35 230.08 L212.5 229.62 L216.65 229.13 L220.8 228.58 L224.95 227.99 L229.1 227.34 L233.25 226.66 L237.4 225.92 L241.55 225.14 L245.7 224.31 L249.85 223.43 L254 222.5 L258.15 221.53 L262.3 220.5 L266.45 219.44 L270.6 218.32 L274.75 217.16 L278.9 215.94 L283.05 214.69 L287.2 213.38 L291.35 212.03 L295.5 210.62 L299.65 209.18 L303.8 207.68 L307.95 206.14 L312.1 204.55 L316.25 202.91 L320.4 201.22 L324.55 199.49 L328.7 197.7 L332.85 195.88 L337 194 L341.15 192.08 L345.3 190.1 L349.45 188.09 L353.6 186.02 L357.75 183.91 L361.9 181.75 L366.05 179.54 L370.2 177.28 L374.35 174.98 L378.5 172.62 L382.65 170.23 L386.8 167.78 L390.95 165.29 L395.1 162.75 L399.25 160.16 L403.4 157.52 L407.55 154.84 L411.7 152.11 L415.85 149.33 L420 146.5 L424.15 143.63 L428.3 140.7 L432.45 137.74 L436.6 134.72 L440.75 131.66 L444.9 128.55 L449.05 125.39 L453.2 122.18 L457.35 118.93 L461.5 115.62 L465.65 112.28 L469.8 108.88 L473.95 105.44 L478.1 101.94 L482.25 98.41 L486.4 94.82 L490.55 91.19 L494.7 87.5 L498.85 83.78 L503 80 L507.15 76.18 L511.3 72.31 L515.45 68.39 L519.6 64.42" stroke="#12383e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="171" y="259" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">0</text>
+    <text x="28" y="259" fill="#4c6669" font-size="18" font-weight="600" text-anchor="start">weight</text>
+    <path d="M337 194 L337 232" stroke="#4c6669" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+    <circle cx="337" cy="194" r="7" fill="#11695f" stroke="none" stroke-width="2"/>
+    <text x="337" y="259" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">2</text>
+    <path d="M503 80 L503 232" stroke="#4c6669" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+    <circle cx="503" cy="80" r="7" fill="#913d13" stroke="none" stroke-width="2"/>
+    <text x="503" y="259" fill="#12383e" font-size="20" font-weight="600" text-anchor="middle">4</text>
+    <text x="478" y="80" fill="#913d13" font-size="20" font-weight="600" text-anchor="end">start  ·  8</text>
+    <text x="311" y="186" fill="#11695f" font-size="20" font-weight="600" text-anchor="end">next  ·  2</text>
+    <path d="M503 138 L337 138" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M346 144 L337 138 L346 132" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="360" y="116" fill="#11695f" font-size="20" font-weight="600" text-anchor="middle">step −2</text>
+  </g>
+</svg>

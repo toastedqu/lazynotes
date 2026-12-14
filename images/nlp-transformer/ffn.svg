@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 296">
+  <title>The same feed-forward network acts on each row</title>
+  <rect width="600" height="296" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="129" y="39.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">512</text>
+    <text x="320" y="39.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">2,048</text>
+    <text x="511" y="39.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">512</text>
+    <text x="23" y="91.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="start">Le</text>
+    <rect x="105" y="65" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="117" y="65" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="129" y="65" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="141" y="65" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="224" y="65" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="236" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="248" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="260" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="272" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="284" y="65" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="296" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="308" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="320" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="332" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="344" y="65" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="356" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="368" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="380" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="392" y="65" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="404" y="65" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="487" y="65" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="499" y="65" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="511" y="65" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="523" y="65" width="9" height="40" rx="2" fill="#11695f"/>
+    <path d="M161 85H213m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M424 85H477m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="23" y="155.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="start">chat</text>
+    <rect x="105" y="129" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="117" y="129" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="129" y="129" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="141" y="129" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="224" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="236" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="248" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="260" y="129" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="272" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="284" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="296" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="308" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="320" y="129" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="332" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="344" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="356" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="368" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="380" y="129" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="392" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="404" y="129" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="487" y="129" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="499" y="129" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="511" y="129" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="523" y="129" width="9" height="40" rx="2" fill="#11695f"/>
+    <path d="M161 149H213m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M424 149H477m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="23" y="219.46" font-size="19" font-weight="620" fill="#12383e" text-anchor="start">dort</text>
+    <rect x="105" y="193" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="117" y="193" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="129" y="193" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="141" y="193" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="224" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="236" y="193" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="248" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="260" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="272" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="284" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="296" y="193" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="308" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="320" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="332" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="344" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="356" y="193" width="9" height="40" rx="2" fill="#dee6e4"/>
+    <rect x="368" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="380" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="392" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="404" y="193" width="9" height="40" rx="2" fill="#b4e6d7"/>
+    <rect x="487" y="193" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="499" y="193" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="511" y="193" width="9" height="40" rx="2" fill="#11695f"/>
+    <rect x="523" y="193" width="9" height="40" rx="2" fill="#11695f"/>
+    <path d="M161 213H213m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M424 213H477m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="320" y="273.46" font-size="19" font-weight="620" fill="#4c6669" text-anchor="middle">Expand  →  ReLU  →  project back</text>
+  </g>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 309">
+  <title>Token multipliers on the same successful two-token response before averaging</title>
+  <rect width="600" height="309" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="34" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">Gradient multipliers   ·   advantage +1</text>
+    <text x="237" y="75" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">12   ·   ratio 1.5</text>
+    <text x="466" y="75" fill="#4c6669" font-size="18" font-weight="620" text-anchor="middle">EOS   ·   ratio 2/3</text>
+    <text x="26" y="118" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">GRPO</text>
+    <rect x="140" y="96" width="140" height="30" rx="2" fill="#dee6e4"/>
+    <path d="M147 104l14 14m0 -14l-14 14" fill="none" stroke="#913d13" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="312" y="118" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">0</text>
+    <rect x="368" y="96" width="140" height="30" rx="2" fill="#dee6e4"/>
+    <rect x="368" y="96" width="77.78" height="30" rx="2" fill="#11695f"/>
+    <text x="540" y="118" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">2/3</text>
+    <text x="26" y="169" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">DAPO</text>
+    <rect x="140" y="147" width="140" height="30" rx="2" fill="#dee6e4"/>
+    <path d="M147 155l14 14m0 -14l-14 14" fill="none" stroke="#913d13" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="312" y="169" fill="#913d13" font-size="20" font-weight="620" text-anchor="middle">0</text>
+    <rect x="368" y="147" width="140" height="30" rx="2" fill="#dee6e4"/>
+    <rect x="368" y="147" width="77.78" height="30" rx="2" fill="#11695f"/>
+    <text x="540" y="169" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">2/3</text>
+    <text x="26" y="220" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">GSPO</text>
+    <rect x="140" y="198" width="140" height="30" rx="2" fill="#dee6e4"/>
+    <rect x="140" y="198" width="116.67" height="30" rx="2" fill="#11695f"/>
+    <text x="312" y="220" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">1</text>
+    <rect x="368" y="198" width="140" height="30" rx="2" fill="#dee6e4"/>
+    <rect x="368" y="198" width="116.67" height="30" rx="2" fill="#11695f"/>
+    <text x="540" y="220" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">1</text>
+    <text x="26" y="271" fill="#12383e" font-size="20" font-weight="620" text-anchor="start">CISPO</text>
+    <rect x="140" y="249" width="140" height="30" rx="2" fill="#dee6e4"/>
+    <rect x="140" y="249" width="140" height="30" rx="2" fill="#11695f"/>
+    <text x="312" y="271" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">1.2</text>
+    <rect x="368" y="249" width="140" height="30" rx="2" fill="#dee6e4"/>
+    <rect x="368" y="249" width="77.78" height="30" rx="2" fill="#11695f"/>
+    <text x="540" y="271" fill="#11695f" font-size="20" font-weight="620" text-anchor="middle">2/3</text>
+  </g>
+</svg>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 344">
+  <title>Equal position steps, different angular rates</title>
+  <rect width="600" height="344" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="152" y="37.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="middle">Fast pair</text>
+    <circle cx="152" cy="151" r="82" fill="#ffffff"/>
+    <path d="M58 151h188M152 59v184" fill="none" stroke="#b4c9c4" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="152" cy="151" r="82" fill="none" stroke="#b4c9c4" stroke-width="2"/>
+    <path d="M152 151L234.00 151.00" fill="none" stroke="#4c6669" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="234" cy="151" r="4" fill="#4c6669"/>
+    <text x="256" y="157.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="middle">0</text>
+    <path d="M152 151L117.88 76.44" fill="none" stroke="#913d13" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="117.876" cy="76.4376" r="4" fill="#913d13"/>
+    <text x="108.721" y="62.5531" font-size="18" font-weight="620" fill="#913d13" text-anchor="middle">2</text>
+    <path d="M152 151L196.30 82.00" fill="none" stroke="#11695f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="196.305" cy="81.9994" r="4" fill="#11695f"/>
+    <text x="208.191" y="69.607" font-size="18" font-weight="620" fill="#11695f" text-anchor="middle">1</text>
+    <text x="152" y="269.46" font-size="19" font-weight="620" fill="#11695f" text-anchor="middle">1 rad / step</text>
+    <text x="448" y="37.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="middle">Slow pair</text>
+    <circle cx="448" cy="151" r="82" fill="#ffffff"/>
+    <path d="M354 151h188M448 59v184" fill="none" stroke="#b4c9c4" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="448" cy="151" r="82" fill="none" stroke="#b4c9c4" stroke-width="2"/>
+    <path d="M448 151L530.00 151.00" fill="none" stroke="#4c6669" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="530" cy="151" r="4" fill="#4c6669"/>
+    <path d="M448 151L529.98 149.36" fill="none" stroke="#913d13" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="529.984" cy="149.36" r="4" fill="#913d13"/>
+    <path d="M448 151L530.00 150.18" fill="none" stroke="#11695f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="529.996" cy="150.18" r="4" fill="#11695f"/>
+    <text x="448" y="269.46" font-size="19" font-weight="620" fill="#11695f" text-anchor="middle">0.01 rad / step</text>
+    <text x="552" y="100.78" font-size="17" font-weight="620" fill="#4c6669" text-anchor="middle">0, 1, 2</text>
+    <path d="M551 109L536 140" fill="none" stroke="#4c6669" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M24 288H576" fill="none" stroke="#b4c9c4" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="300" y="322.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="middle">Positions 0, 1, 2   ·   horizontal cos, vertical sin</text>
+  </g>
+</svg>

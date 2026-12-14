@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 362">
+  <title>One target row can read the prefix and the whole source</title>
+  <rect width="600" height="362" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="23" y="37.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Target inputs</text>
+    <text x="348" y="37.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Predicting token 3</text>
+    <rect x="24" y="58" width="124" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="86" y="84.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">start</text>
+    <rect x="167" y="58" width="124" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="229" y="84.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">The</text>
+    <rect x="310" y="58" width="124" height="40" rx="8" fill="#b4e6d7"/>
+    <text x="372" y="84.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">cat</text>
+    <rect x="453" y="58" width="124" height="40" rx="8" fill="#dee6e4"/>
+    <text x="515" y="84.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">sleeps</text>
+    <path d="M458 98L573 57" fill="none" stroke="#913d13" stroke-width="3.3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M86 104L372 155" fill="none" stroke="#11695f" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M229 104L372 155" fill="none" stroke="#11695f" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M372 104L372 155" fill="none" stroke="#11695f" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="511" y="132.12" font-size="18" font-weight="620" fill="#913d13" text-anchor="middle">blocked</text>
+    <rect x="288" y="159" width="168" height="44" rx="8" fill="#12383e"/>
+    <text x="372" y="187.8" font-size="20" font-weight="620" fill="#ffffff" text-anchor="middle">predict sleeps</text>
+    <text x="24" y="187.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="start">Query from cat</text>
+    <path d="M111 258L372 210" fill="none" stroke="#913d13" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M300 258L372 210" fill="none" stroke="#913d13" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M489 258L372 210" fill="none" stroke="#913d13" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="36" y="265" width="150" height="40" rx="8" fill="#ffdcad"/>
+    <text x="111" y="291.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">Le</text>
+    <rect x="225" y="265" width="150" height="40" rx="8" fill="#ffdcad"/>
+    <text x="300" y="291.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">chat</text>
+    <rect x="414" y="265" width="150" height="40" rx="8" fill="#ffdcad"/>
+    <text x="489" y="291.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">dort</text>
+    <text x="300" y="340.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="middle">Source memory  ·  no causal restriction</text>
+  </g>
+</svg>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 295">
+  <title>Two heads read the same three source positions differently</title>
+  <rect width="600" height="295" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="36.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Query: after “The cat”</text>
+    <text x="328" y="36.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Source weights  ·  toy</text>
+    <text x="216" y="82.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="middle">Le</text>
+    <text x="25" y="130.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="start">Head 1</text>
+    <rect x="157" y="102" width="118" height="44" rx="7" fill="#ffffff"/>
+    <rect x="157" y="102" width="11.8" height="44" rx="5" fill="#b4e6d7"/>
+    <text x="216" y="130.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">10%</text>
+    <text x="25" y="191.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="start">Head 2</text>
+    <rect x="157" y="163" width="118" height="44" rx="7" fill="#ffffff"/>
+    <rect x="157" y="163" width="11.8" height="44" rx="5" fill="#ffdcad"/>
+    <text x="216" y="191.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">10%</text>
+    <text x="353" y="82.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="middle">chat</text>
+    <rect x="294" y="102" width="118" height="44" rx="7" fill="#ffffff"/>
+    <rect x="294" y="102" width="23.6" height="44" rx="5" fill="#b4e6d7"/>
+    <text x="353" y="130.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">20%</text>
+    <rect x="294" y="163" width="118" height="44" rx="7" fill="#ffffff"/>
+    <rect x="294" y="163" width="94.4" height="44" rx="5" fill="#ffdcad"/>
+    <text x="353" y="191.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">80%</text>
+    <text x="490" y="82.14" font-size="21" font-weight="620" fill="#12383e" text-anchor="middle">dort</text>
+    <rect x="431" y="102" width="118" height="44" rx="7" fill="#ffffff"/>
+    <rect x="431" y="102" width="82.6" height="44" rx="5" fill="#b4e6d7"/>
+    <text x="490" y="130.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">70%</text>
+    <rect x="431" y="163" width="118" height="44" rx="7" fill="#ffffff"/>
+    <rect x="431" y="163" width="11.8" height="44" rx="5" fill="#ffdcad"/>
+    <text x="490" y="191.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">10%</text>
+    <path d="M24 230H576" fill="none" stroke="#b4c9c4" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="300" y="269.8" font-size="20" font-weight="620" fill="#11695f" text-anchor="middle">8 heads × 64 features  →  512 features</text>
+  </g>
+</svg>

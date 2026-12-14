@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 304">
+  <title>Nadam changes sign one step before Adam on the first reversal</title>
+  <rect width="600" height="304" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Step 2  ·  gradient −2</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Numerator</text>
+    <path d="M26 164 L574 164" stroke="#becbc8" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="26" y="96" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Adam</text>
+    <text x="26" y="124" fill="#12383e" font-size="22" font-weight="600" text-anchor="start">+1.333</text>
+    <path d="M266 87 L266 126" stroke="#becbc8" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="246" y="98" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">0</text>
+    <path d="M266 92 L540.67 92" stroke="#913d13" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M531.67 86 L540.67 92 L531.67 98" stroke="#913d13" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M540.67 116 L403.33 116" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M412.33 122 L403.33 116 L412.33 110" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="403.33" y="76" fill="#913d13" font-size="18" font-weight="600" text-anchor="middle">+2.667</text>
+    <text x="472" y="145" fill="#11695f" font-size="18" font-weight="600" text-anchor="middle">−1.333</text>
+    <circle cx="403.33" cy="116" r="5" fill="#12383e" stroke="none" stroke-width="2"/>
+    <text x="26" y="219" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Nadam</text>
+    <text x="26" y="247" fill="#12383e" font-size="22" font-weight="600" text-anchor="start">−0.762</text>
+    <path d="M266 210 L266 249" stroke="#becbc8" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <text x="246" y="221" fill="#4c6669" font-size="17" font-weight="600" text-anchor="middle">0</text>
+    <path d="M266 215 L324.86 215" stroke="#913d13" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M315.86 209 L324.86 215 L315.86 221" stroke="#913d13" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M324.86 239 L187.52 239" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M196.52 245 L187.52 239 L196.52 233" stroke="#11695f" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="295.43" y="199" fill="#913d13" font-size="18" font-weight="600" text-anchor="middle">+0.571</text>
+    <text x="256.19" y="268" fill="#11695f" font-size="18" font-weight="600" text-anchor="middle">−1.333</text>
+    <circle cx="187.52" cy="239" r="5" fill="#12383e" stroke="none" stroke-width="2"/>
+  </g>
+</svg>

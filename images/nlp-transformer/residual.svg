@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 328">
+  <title>Post-LN normalizes the sum of two branches</title>
+  <rect width="600" height="328" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="24" y="38.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Input row</text>
+    <text x="330" y="38.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">After dropout</text>
+    <rect x="24" y="57" width="236" height="46" rx="8" fill="#ffffff"/>
+    <text x="142" y="87.48" font-size="22" font-weight="620" fill="#12383e" text-anchor="middle">[ 1,  2,  1,  0 ]</text>
+    <rect x="340" y="57" width="236" height="46" rx="8" fill="#ffdcad"/>
+    <text x="458" y="87.48" font-size="22" font-weight="620" fill="#913d13" text-anchor="middle">[ 2,  1,  0,  1 ]</text>
+    <path d="M142 108V135H278M458 108V135H322" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="300" cy="135" r="19" fill="#11695f"/>
+    <text x="300" y="142.16" font-size="24" font-weight="620" fill="#ffffff" text-anchor="middle">+</text>
+    <path d="M300 159V176m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="182" y="182" width="236" height="44" rx="8" fill="#b4e6d7"/>
+    <text x="300" y="211.48" font-size="22" font-weight="620" fill="#12383e" text-anchor="middle">[ 3,  3,  1,  1 ]</text>
+    <text x="26" y="210.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="start">Sum</text>
+    <path d="M300 231V254m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="320" y="248.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">mean 2  ·  std 1</text>
+    <rect x="182" y="260" width="236" height="44" rx="8" fill="#11695f"/>
+    <text x="300" y="289.48" font-size="22" font-weight="620" fill="#ffffff" text-anchor="middle">[ 1,  1,  −1,  −1 ]</text>
+    <text x="26" y="288.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="start">LayerNorm</text>
+  </g>
+</svg>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 241">
+  <title>A decayed peak of 8 falls to 4, then ties the new magnitude of 2</title>
+  <rect width="600" height="241" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36" fill="#12383e" font-size="20" font-weight="600" text-anchor="start">Gradient magnitude</text>
+    <text x="574" y="36" fill="#4c6669" font-size="18" font-weight="600" text-anchor="end">Retain half the peak</text>
+    <rect x="66" y="83" width="68" height="104" rx="3" fill="#b4e6d7"/>
+    <text x="100" y="180" fill="#11695f" font-size="18" font-weight="600" text-anchor="middle">8</text>
+    <path d="M62 83 L138 83" stroke="#913d13" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="100" y="71" fill="#913d13" font-size="20" font-weight="600" text-anchor="middle">8</text>
+    <path d="M142 83 L192 135" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <path d="M190.09 124.35 L192 135 L181.44 132.67" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="100" y="216" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">step 1</text>
+    <rect x="200" y="161" width="68" height="26" rx="3" fill="#b4e6d7"/>
+    <text x="234" y="180" fill="#11695f" font-size="18" font-weight="600" text-anchor="middle">2</text>
+    <path d="M196 135 L272 135" stroke="#913d13" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="234" y="123" fill="#913d13" font-size="20" font-weight="600" text-anchor="middle">4</text>
+    <path d="M276 135 L326 161" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <path d="M320.78 151.52 L326 161 L315.25 162.17" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="234" y="216" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">step 2</text>
+    <rect x="334" y="161" width="68" height="26" rx="3" fill="#b4e6d7"/>
+    <text x="368" y="180" fill="#11695f" font-size="18" font-weight="600" text-anchor="middle">2</text>
+    <path d="M330 161 L406 161" stroke="#913d13" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="368" y="149" fill="#913d13" font-size="20" font-weight="600" text-anchor="middle">2</text>
+    <path d="M410 161 L460 161" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+    <path d="M451 155 L460 161 L451 167" stroke="#4c6669" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="368" y="216" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">step 3</text>
+    <rect x="468" y="161" width="68" height="26" rx="3" fill="#b4e6d7"/>
+    <text x="502" y="180" fill="#11695f" font-size="18" font-weight="600" text-anchor="middle">2</text>
+    <path d="M464 161 L540 161" stroke="#913d13" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="502" y="149" fill="#913d13" font-size="20" font-weight="600" text-anchor="middle">2</text>
+    <text x="502" y="216" fill="#4c6669" font-size="18" font-weight="600" text-anchor="middle">step 4</text>
+  </g>
+</svg>

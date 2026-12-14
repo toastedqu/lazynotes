@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 261">
+  <title>The six token decisions in C yield one terminal grade</title>
+  <rect width="600" height="261" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="25" y="35" fill="#12383e" font-size="21" font-weight="620" text-anchor="start">C   ·   3 × 4 ?</text>
+    <text x="572" y="35" fill="#4c6669" font-size="18" font-weight="620" text-anchor="end">One token per action</text>
+    <path d="M165 84L183 84" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M183 84L175 89" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M183 84L175 79" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="106" y="64" width="56" height="40" rx="7" fill="#ffffff"/>
+    <text x="134" y="91.14" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">6</text>
+    <text x="134" y="145" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">0</text>
+    <path d="M246 84L264 84" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M264 84L256 89" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M264 84L256 79" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="187" y="64" width="56" height="40" rx="7" fill="#ffffff"/>
+    <text x="215" y="91.14" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">+</text>
+    <text x="215" y="145" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">0</text>
+    <path d="M327 84L345 84" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M345 84L337 89" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M345 84L337 79" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="268" y="64" width="56" height="40" rx="7" fill="#ffffff"/>
+    <text x="296" y="91.14" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">6</text>
+    <text x="296" y="145" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">0</text>
+    <path d="M408 84L426 84" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M426 84L418 89" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M426 84L418 79" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="349" y="64" width="56" height="40" rx="7" fill="#ffffff"/>
+    <text x="377" y="91.14" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">=</text>
+    <text x="377" y="145" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">0</text>
+    <path d="M489 84L507 84" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M507 84L499 89" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M507 84L499 79" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="430" y="64" width="56" height="40" rx="7" fill="#b4e6d7"/>
+    <text x="458" y="91.14" fill="#12383e" font-size="21" font-weight="620" text-anchor="middle">12</text>
+    <text x="458" y="145" fill="#4c6669" font-size="21" font-weight="620" text-anchor="middle">0</text>
+    <rect x="511" y="64" width="56" height="40" rx="7" fill="#dee6e4"/>
+    <text x="539" y="90.12" fill="#12383e" font-size="18" font-weight="620" text-anchor="middle">EOS</text>
+    <text x="539" y="145" fill="#11695f" font-size="21" font-weight="620" text-anchor="middle">+1</text>
+    <text x="24" y="90" fill="#4c6669" font-size="18" font-weight="620" text-anchor="start">Action</text>
+    <text x="24" y="145" fill="#4c6669" font-size="18" font-weight="620" text-anchor="start">Reward</text>
+    <path d="M106 164v7h217l8 8 8 -8h228v-7" fill="none" stroke="#4c6669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="24" y="221" fill="#4c6669" font-size="18" font-weight="620" text-anchor="start">Bandit</text>
+    <rect x="106" y="192" width="368" height="44" rx="7" fill="#12383e"/>
+    <text x="290" y="221.14" fill="#ffffff" font-size="21" font-weight="620" text-anchor="middle">6 + 6 = 12   EOS</text>
+    <path d="M482 214L502 214" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M502 214L494 219" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M502 214L494 209" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="512" y="192" width="56" height="44" rx="7" fill="#11695f"/>
+    <text x="540" y="221.14" fill="#ffffff" font-size="21" font-weight="620" text-anchor="middle">+1</text>
+  </g>
+</svg>

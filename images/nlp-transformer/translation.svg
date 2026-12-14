@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 338">
+  <title>The source disambiguates the next English word</title>
+  <rect width="600" height="338" rx="18" fill="#f3f6f4"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="26" y="36.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Source  ·  French</text>
+    <text x="334" y="36.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Prefix  ·  English</text>
+    <rect x="23.5" y="53" width="77" height="40" rx="8" fill="#ffffff"/>
+    <text x="62" y="79.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">Le</text>
+    <rect x="109.5" y="53" width="77" height="40" rx="8" fill="#ffffff"/>
+    <text x="148" y="79.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">chat</text>
+    <rect x="195.5" y="53" width="77" height="40" rx="8" fill="#ffdcad"/>
+    <text x="234" y="79.8" font-size="20" font-weight="620" fill="#913d13" text-anchor="middle">dort</text>
+    <rect x="333.5" y="53" width="103" height="40" rx="8" fill="#ffffff"/>
+    <text x="385" y="79.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">The</text>
+    <rect x="449.5" y="53" width="103" height="40" rx="8" fill="#ffffff"/>
+    <text x="501" y="79.8" font-size="20" font-weight="620" fill="#12383e" text-anchor="middle">cat</text>
+    <path d="M62 99V117m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M148 99V117m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M234 99V117m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M385 99V117m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M501 99V117m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="23" y="122" width="250" height="46" rx="8" fill="#b4e6d7"/>
+    <text x="148" y="152.48" font-size="22" font-weight="620" fill="#12383e" text-anchor="middle">Encoder</text>
+    <rect x="331" y="122" width="244" height="46" rx="8" fill="#12383e"/>
+    <text x="453" y="152.48" font-size="22" font-weight="620" fill="#ffffff" text-anchor="middle">Decoder</text>
+    <path d="M280 145H323m-7 -6 7 6 -7 6" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M453 174V198m-6 -7 6 7 6 -7" fill="none" stroke="#11695f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="26" y="225.12" font-size="18" font-weight="620" fill="#4c6669" text-anchor="start">Next token</text>
+    <text x="235" y="228.8" font-size="20" font-weight="650" fill="#11695f" text-anchor="end">sleeps</text>
+    <rect x="254" y="208" width="240" height="28" rx="5" fill="#dee6e4"/>
+    <rect x="254" y="208" width="159.6" height="28" rx="5" fill="#11695f"/>
+    <text x="571" y="228.46" font-size="19" font-weight="650" fill="#12383e" text-anchor="end">66.5%</text>
+    <text x="235" y="270.8" font-size="20" font-weight="650" fill="#4c6669" text-anchor="end">runs</text>
+    <rect x="254" y="250" width="240" height="28" rx="5" fill="#dee6e4"/>
+    <rect x="254" y="250" width="58.8" height="28" rx="5" fill="#729992"/>
+    <text x="571" y="270.46" font-size="19" font-weight="650" fill="#12383e" text-anchor="end">24.5%</text>
+    <text x="235" y="312.8" font-size="20" font-weight="650" fill="#4c6669" text-anchor="end">purrs</text>
+    <rect x="254" y="292" width="240" height="28" rx="5" fill="#dee6e4"/>
+    <rect x="254" y="292" width="21.6" height="28" rx="5" fill="#729992"/>
+    <text x="571" y="312.46" font-size="19" font-weight="650" fill="#12383e" text-anchor="end">9.0%</text>
+  </g>
+</svg>
