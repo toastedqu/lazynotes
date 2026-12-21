@@ -96,27 +96,6 @@ Properties:
 - General process → [Poisson Process](../math/prob/process.md#poisson-process).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PoissonSpikes:
-    def __init__(self, dt=1e-3):
-        self.dt = dt   ## bin width (s); valid while r * dt << 1
-
-    def __call__(self, rate, n_steps, n_trials=1):
-        ## rate (Hz): scalar or (n_steps,) → each bin spikes independently w.p. r * dt
-        p = (torch.as_tensor(rate, dtype=torch.float32) * self.dt).expand(n_trials, n_steps)
-        return torch.bernoulli(p)
-
-## Example: 20 Hz for 1 s, 1000 trials
-spikes = PoissonSpikes()(20.0, n_steps=1000, n_trials=1000)
-counts = spikes.sum(dim=1)
-print(counts.mean(), counts.var() / counts.mean())  ## ≈ 20, ≈ 0.98 (Bernoulli bins: Fano = 1 - r*dt)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Is cortex Poisson?*
@@ -287,32 +266,6 @@ Properties:
 4. → $\text{STA}=\sigma^2\frac{\mathbb{E}[\phi'(\mathbf{k}^T\mathbf{s})]}{\mathbb{E}[\phi(\mathbf{k}^T\mathbf{s})]}\mathbf{k}\propto\mathbf{k}$.
 5. $\phi=\exp$ → $\phi'=\phi$ → $\text{STA}=\sigma^2\mathbf{k}$ exactly (in expectation).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class STA:
-    def __init__(self, n_lags):
-        self.n_lags = n_lags
-
-    def __call__(self, stim, spikes):
-        ## stim, spikes: (T,); spike at t uses stim[t - n_lags + 1 : t + 1]
-        windows = stim.unfold(0, self.n_lags, 1)   ## (T - n_lags + 1, n_lags), oldest → newest
-        w = spikes[self.n_lags - 1:]                ## spike count at the last sample of each window
-        assert w.sum() > 0, "no spikes → STA undefined"
-        return (w[:, None] * windows).sum(0) / w.sum()
-
-## Example: LNP neuron w/ a known filter, exp nonlinearity
-torch.manual_seed(0)
-k = torch.tensor([0.0, 0.2, 0.5, 1.0])                                ## weights on the last 4 samples
-stim = torch.randn(200_000)                                           ## Gaussian white noise, sigma = 1
-rate = 0.1 * torch.exp(stim.unfold(0, 4, 1) @ k)                      ## L → N
-spikes = torch.cat([torch.zeros(3), torch.poisson(rate)])             ## → P; pad to align w/ stim
-print(STA(4)(stim, spikes))  ## ≈ tensor([0.0, 0.2, 0.5, 1.0]) ← exp → STA = sigma^2 k
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -528,28 +481,6 @@ Properties:
 4. → $\mathbf{v}_\text{pop}=\frac{gN}{2}\mathbf{u}$ ∥ $\mathbf{u}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PopulationVector:
-    def __init__(self, pref_angles, r0):
-        self.C = torch.stack([pref_angles.cos(), pref_angles.sin()], dim=1)  ## (N, 2) preferred directions
-        self.r0 = r0
-
-    def __call__(self, rates):
-        v = ((rates - self.r0)[:, None] * self.C).sum(0)  ## each neuron votes for its preferred direction
-        return torch.atan2(v[1], v[0])                    ## decoded angle
-
-## Example: 8 cosine-tuned neurons, true direction 60°, no noise
-pref = torch.arange(8) * (2 * torch.pi / 8)
-theta = torch.tensor(torch.pi / 3)
-rates = 30 + 20 * torch.cos(theta - pref)                ## r0 = 30 Hz, gain = 20 Hz
-print(PopulationVector(pref, r0=30)(rates).rad2deg())    ## tensor(60.) up to float error
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Is it optimal?*
@@ -614,40 +545,6 @@ $$
 
 - = residual × activity → Hebbian-like.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class SparseCoding:
-    def __init__(self, n_pix, n_basis, lam=0.1, lr_dict=0.01):
-        self.Phi = F.normalize(torch.randn(n_pix, n_basis), dim=0)   ## unit-norm basis functions
-        self.lam, self.lr_dict = lam, lr_dict
-
-    def infer(self, x, n_steps=100):
-        ## ISTA: gradient step on reconstruction error, then soft-threshold → exact zeros
-        eta = 1.0 / torch.linalg.matrix_norm(self.Phi, ord=2) ** 2
-        a = torch.zeros(x.shape[0], self.Phi.shape[1])
-        for _ in range(n_steps):
-            a = a + eta * (x - a @ self.Phi.T) @ self.Phi
-            a = torch.sign(a) * (a.abs() - eta * self.lam).clamp(min=0)
-        return a
-
-    def learn(self, x):
-        a = self.infer(x)
-        ## residual x activity (Hebbian-like), then renormalize so sparsity can't be cheated by scaling
-        self.Phi += self.lr_dict * (x - a @ self.Phi.T).T @ a / x.shape[0]
-        self.Phi = F.normalize(self.Phi, dim=0)
-        return a
-
-## Example: 16 patches of 64 pixels, 128 basis functions (2x overcomplete)
-sc = SparseCoding(64, 128)
-a = sc.learn(torch.randn(16, 64))
-print(a.shape, (a != 0).float().mean())  ## torch.Size([16, 128]), fraction active < 1
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -743,30 +640,6 @@ $$
 3. $\frac{\partial}{\partial s}\sum_an_a\log f_a(s)=-\sum_an_a\frac{s-s_a}{\sigma_a^2}=0$.
 4. → $\hat s=\frac{\sum_an_as_a/\sigma_a^2}{\sum_an_a/\sigma_a^2}$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PoissonMLDecoder:
-    def __init__(self, tuning, s_grid, T):
-        self.F = tuning(s_grid)      ## (G, N): mean rate of each neuron at each candidate s
-        self.s_grid, self.T = s_grid, T
-
-    def __call__(self, n):
-        ## independent-Poisson log-likelihood of counts n (N,) for every candidate s
-        ll = torch.xlogy(n, self.F).sum(1) - self.T * self.F.sum(1)   ## xlogy: 0 * log 0 = 0
-        return self.s_grid[ll.argmax()]
-
-## Example: 20 Gaussian-tuned neurons tiling [-10, 10]
-prefs = torch.linspace(-10, 10, 20)
-tuning = lambda s: 50 * torch.exp(-(s[:, None] - prefs) ** 2 / (2 * 2.0 ** 2)) + 1e-3
-torch.manual_seed(0)
-n = torch.poisson(tuning(torch.tensor([3.0]))[0] * 0.2)                 ## counts in T = 0.2 s
-print(PoissonMLDecoder(tuning, torch.linspace(-10, 10, 2001), T=0.2)(n))  ## ≈ 3
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -971,27 +844,6 @@ $$
 
 - = Naka–Rushton (hyperbolic ratio) function. $c=\sigma$ → half max.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class DivisiveNormalization:
-    def __init__(self, W, sigma=1.0, q=2.0, gamma=1.0):
-        self.W, self.sigma, self.q, self.gamma = W, sigma, q, gamma   ## W: (N, N) pool weights
-
-    def __call__(self, drive):
-        d = drive.clamp(min=0) ** self.q                                 ## rectify & exponentiate
-        return self.gamma * d / (self.sigma ** self.q + d @ self.W.T)    ## divide by pooled drive
-
-## Example: same pattern at 2 contrasts → ratios kept, magnitude saturates
-dn = DivisiveNormalization(torch.ones(3, 3))
-x = torch.tensor([1.0, 2.0, 4.0])
-print(dn(x))       ## ≈ [0.045, 0.18, 0.73] = [1, 4, 16] / 22
-print(dn(10 * x))  ## ≈ [0.048, 0.19, 0.76] = [100, 400, 1600] / 2101 → same 1:4:16, sum < gamma
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

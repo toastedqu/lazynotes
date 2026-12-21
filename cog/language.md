@@ -716,37 +716,6 @@ Results (Gibson et al. 2013, Exp. 1):
     4. Low-activation nodes drop out. Strong nodes go to long-term memory.
     5. Carry the strongest propositions into the next sentence's cycle (working-memory limit).
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class ConstructionIntegration:
-    def __init__(self, W, tol=1e-3, max_iter=100):
-        self.W = np.asarray(W, float)  ## [N, N] symmetric links: + support, - conflict
-        self.tol, self.max_iter = tol, max_iter
-
-    def __call__(self, a0):
-        a = np.asarray(a0, float)
-        for _ in range(self.max_iter):
-            new = np.clip(self.W @ a, 0, None)  ## spread activation; negative -> 0
-            new = new / new.sum()  ## renormalize: activations sum to 1
-            if np.abs(new - a).mean() < self.tol:  ## stable: mean change < .001
-                return new
-            a = new
-        return a
-
-## Example: "The fisherman sat on the bank."
-## nodes: SIT[FISHERMAN,BANK], BANK=river, BANK=money, FISH (associate of fisherman)
-W = [[1,  1,  1, 1],
-     [1,  1, -1, 1],  ## river sense conflicts w/ money sense, fits FISH
-     [1, -1,  1, 0],
-     [1,  1,  0, 1]]
-ci = ConstructionIntegration(W)
-print(np.round(ci(np.ones(4)), 2))  ## [0.33 0.33 0.   0.33] -> money sense pruned
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why construct irrelevant meanings at all?*
@@ -1024,47 +993,6 @@ Objects: blue square, blue circle, green square. Words: "blue", "green", "square
 - $L_1(\cdot\mid\text{"blue"})\propto$ (½, ⅓, 0) → (0.6, 0.4, 0).
 - → "blue" implicates the blue *square*: a speaker who meant the circle would have said "circle".
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class RSA:
-    def __init__(self, lexicon, prior, alpha=1.0, cost=None):
-        self.lex = np.asarray(lexicon, float)  ## [U, S] literal truth table
-        self.prior = np.asarray(prior, float)  ## [S]
-        self.alpha = alpha
-        self.cost = np.zeros(len(self.lex)) if cost is None else np.asarray(cost, float)
-
-    @staticmethod
-    def _norm(m, axis):
-        return m / m.sum(axis=axis, keepdims=True)
-
-    def L0(self):
-        ## literal listener: truth x prior, normalized over states
-        return self._norm(self.lex * self.prior, axis=1)  ## [U, S]
-
-    def S1(self):
-        ## speaker: soft-max of (informativity - cost), normalized over utterances
-        with np.errstate(divide="ignore"):
-            util = np.log(self.L0()) - self.cost[:, None]  ## false utterance -> -inf -> prob 0
-        return self._norm(np.exp(self.alpha * util), axis=0)  ## [U, S]
-
-    def L1(self):
-        ## pragmatic listener: Bayes over the speaker model
-        return self._norm(self.S1() * self.prior, axis=1)  ## [U, S]
-
-## Example: states = [blue square, blue circle, green square]
-## utterances = ["blue", "green", "square", "circle"]
-lex = [[1, 1, 0],
-       [0, 0, 1],
-       [1, 0, 1],
-       [0, 1, 0]]
-rsa = RSA(lex, prior=np.ones(3) / 3)
-print(np.round(rsa.L1()[0], 2))  ## [0.6 0.4 0. ] -> "blue" favors the blue square
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

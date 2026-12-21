@@ -68,27 +68,6 @@ $$
 - Optimality backup: $V(s)\leftarrow\max_aQ_V(s,a)$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class TabularModel:
-    def __init__(self, transition, reward, gamma):
-        self.p = np.asarray(transition, dtype=float)  ## [S, A, S]
-        self.r = np.asarray(reward, dtype=float)     ## [S, A]
-        self.gamma = gamma
-
-    def __call__(self, value):
-        ## p omits terminal mass -> terminal continuation = 0; r keeps terminal reward
-        return self.r + self.gamma * np.einsum("sat,t->sa", self.p, value)
-
-## Example
-model = TabularModel([[[0.0], [0.0]]], [[1.0, 2.0]], gamma=0.9)
-print(model(np.zeros(1)))  ## [[1. 2.]]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Is DP model-free RL?*
@@ -134,29 +113,6 @@ $$
 - Iterative form: $\mathbf{v}\leftarrow\mathcal{T}^\pi\mathbf{v}$. Each sweep shrinks the max error by a factor of at least $\gamma$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-## Reuses TabularModel from rl/value.md.
-class PolicyEvaluation:
-    def __init__(self, model):
-        self.model = model
-
-    def __call__(self, policy):
-        ## Average dynamics & rewards over the policy -> one Markov chain
-        p = np.einsum("sa,sat->st", policy, self.model.p)
-        r = (policy * self.model.r).sum(axis=1)
-        ## Exact solve of (I - gamma P) v = r
-        return np.linalg.solve(np.eye(len(r)) - self.model.gamma * p, r)
-
-## Example
-model = TabularModel([[[1.0], [0.0]]], [[1.0, 3.0]], gamma=0.5)
-print(PolicyEvaluation(model)(np.array([[1.0, 0.0]])))  ## [2.]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Iterative vs. exact evaluation?*
@@ -201,35 +157,6 @@ $$
 5. Policy stops changing → $\mathcal{T}^*V^\pi=\mathcal{T}^{\pi'}V^\pi=V^\pi$ → $V^\pi=V^*$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-## Reuses TabularModel and PolicyEvaluation from rl/value.md.
-class PolicyIteration:
-    def __init__(self, model):
-        self.model = model
-        self.evaluate = PolicyEvaluation(model)
-
-    def __call__(self):
-        states, actions = self.model.r.shape
-        choice = np.zeros(states, dtype=int)
-        while True:
-            ## One-hot rows -> deterministic policy matrix
-            value = self.evaluate(np.eye(actions)[choice])
-            ## Fixed tie-breaking prevents cycling among equal policies.
-            improved = self.model(value).argmax(axis=1)
-            if np.array_equal(improved, choice):
-                return value, choice
-            choice = improved
-
-## Example
-model = TabularModel([[[1.0], [0.0]]], [[1.0, 3.0]], gamma=0.5)
-print(PolicyIteration(model)())  ## (array([3.]), array([1]))
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *When does exact policy iteration terminate?*
@@ -271,32 +198,6 @@ $$
 - Left bound: residual → certified value error for exact finite discounted backups.
 - Right bound: small value error → near-optimal greedy policy. The bound grows as $\gamma\to1$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-## Reuses TabularModel from rl/value.md.
-class ValueIteration:
-    def __init__(self, model, tolerance):
-        self.model, self.tolerance = model, tolerance
-
-    def __call__(self):
-        value = np.zeros(len(self.model.r))
-        while True:
-            ## One optimality backup for every state
-            updated = self.model(value).max(axis=1)
-            if np.max(np.abs(updated - value)) <= self.tolerance:
-                ## Greedy policy from the final values
-                return updated, self.model(updated).argmax(axis=1)
-            value = updated
-
-## Example
-model = TabularModel([[[1.0], [0.0]]], [[1.0, 3.0]], gamma=0.5)
-print(ValueIteration(model, tolerance=1e-8)())  ## (array([3.]), array([1]))
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -340,35 +241,6 @@ $$
 - Constant $\alpha$ instead of $1/N(s)$ → recency-weighted average, not the sample mean.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-## Reuses DiscountedReturn from rl/intro.md.
-class MonteCarlo:
-    def __init__(self, gamma):
-        self.returns = DiscountedReturn(gamma)
-        self.value, self.count = {}, {}
-
-    def step(self, keys, rewards):
-        returns = self.returns(rewards)
-        seen = set()
-        for key, ret in zip(keys, returns):
-            ## First visit only: skip later visits in the same episode
-            if key in seen:
-                continue
-            seen.add(key)
-            ## Incremental sample mean
-            self.count[key] = self.count.get(key, 0) + 1
-            old = self.value.get(key, 0.0)
-            self.value[key] = old + (ret - old) / self.count[key]
-
-## Example
-mc = MonteCarlo(gamma=1.0)
-mc.step(["s", "s"], [1, 2])
-print(mc.value["s"])  ## 3.0: first visit, not last visit
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why high variance?*
@@ -411,28 +283,6 @@ $$
 - **Exploring starts**: Start episodes from every $(s,a)$ pair. Needs a resettable environment.
 - **Epsilon-soft policy**: Every action keeps probability $\geq\epsilon/|\mathcal{A}|$ → no exploring starts necessary.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-## Reuses MonteCarlo here and EpsilonGreedy from rl/intro.md.
-class MonteCarloControl(MonteCarlo):
-    def __init__(self, actions, gamma, epsilon):
-        super().__init__(gamma)
-        self.actions = actions
-        self.select = EpsilonGreedy(epsilon)
-
-    def __call__(self, state):
-        ## Keys are (state, action) pairs -> MC averages give Q
-        q = [self.value.get((state, a), 0.0) for a in range(self.actions)]
-        return self.select(q)
-
-## Example
-agent = MonteCarloControl(actions=2, gamma=1.0, epsilon=0.0)
-agent.step([("s", 0)], [2.0])
-print(agent("s"))  ## 0
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -486,28 +336,6 @@ $$
 - $p_\pi(\tau)$: Probability of $\tau$ under $\pi$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class ImportanceSampling:
-    def __init__(self, weighted):
-        self.weighted = weighted
-
-    def __call__(self, returns, weights):
-        returns, weights = np.asarray(returns), np.asarray(weights)
-        ## Weighted IS normalizes by total weight; ordinary IS by sample count
-        denominator = weights.sum() if self.weighted else len(weights)
-        if denominator <= 0:
-            raise ValueError("No usable target-policy mass in this batch")
-        return float(np.dot(weights, returns) / denominator)
-
-## Example
-print(ImportanceSampling(True)([2.0, 6.0], [1.0, 3.0]))  ## 5.0
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What can IS not correct?*
@@ -554,31 +382,6 @@ $$
 - Terminal transition → target $1$ → updated value $1.9$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class TDLearning:
-    def __init__(self, states, alpha, gamma):
-        self.value = np.zeros(states)
-        self.alpha, self.gamma = alpha, gamma
-
-    def step(self, s, reward, next_s, terminated):
-        ## True termination -> no bootstrap; a time-limit cutoff still bootstraps
-        continuation = 0.0 if terminated else self.value[next_s]
-        delta = reward + self.gamma * continuation - self.value[s]
-        self.value[s] += self.alpha * delta
-        return delta
-
-## Example
-td = TDLearning(states=2, alpha=0.1, gamma=0.5)
-td.value[:] = [2.0, 4.0]
-td.step(0, 1.0, 1, False)
-print(td.value[0])  ## 2.1
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is the TD target biased?*
@@ -619,26 +422,6 @@ $$
 - Episode ends before $t+h$ → sum rewards through $r_T$ & omit the bootstrap.
 - Time-limit cutoff before $T$ → bootstrap from the last observed state.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-## Reuses DiscountedReturn from rl/intro.md.
-class NStepReturn:
-    def __init__(self, gamma):
-        self.returns = DiscountedReturn(gamma)
-
-    def __call__(self, rewards, next_value, terminated):
-        if len(rewards) == 0:
-            raise ValueError("A backup needs at least one transition")
-        ## Discounted rewards + gamma^h * bootstrap, unless truly terminated
-        bootstrap = 0.0 if terminated else next_value
-        return self.returns(rewards, bootstrap)[0]
-
-## Example
-print(NStepReturn(0.5)([1, 2], next_value=4, terminated=False))  ## 3.0
-```
-````
 
 ```{dropdown} Table: Backup Families
 | Method | Environment model | Sampled reward depth | Bootstrap |
@@ -705,38 +488,6 @@ $$
 - **Accumulating trace**: Adds $1$ per visit. **Replacing trace**: Sets the visited state's trace to $1$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-## Reuses TDLearning from rl/value.md.
-class TDLambda(TDLearning):
-    def __init__(self, states, alpha, gamma, lam):
-        super().__init__(states, alpha, gamma)
-        self.lam = lam
-        self.trace = np.zeros(states)
-
-    def step(self, s, reward, next_s, terminated, episode_end):
-        continuation = 0.0 if terminated else self.value[next_s]
-        delta = reward + self.gamma * continuation - self.value[s]
-        ## Decay old credit, then mark the curr state (accumulating trace)
-        self.trace *= self.gamma * self.lam
-        self.trace[s] += 1
-        ## One TD error updates every state in proportion to its trace
-        self.value += self.alpha * delta * self.trace
-        if terminated or episode_end:
-            self.trace.fill(0)
-        return delta
-
-## Example
-td = TDLambda(2, alpha=1.0, gamma=1.0, lam=0.5)
-td.step(0, 0, 1, False, False)
-td.step(1, 2, None, True, True)
-print(td.value)  ## [1. 2.]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Are the forward & backward views identical?*
@@ -775,31 +526,6 @@ $$
 - Execute that same $a_{t+1}$ next. Do not resample it after the update.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class SARSA:
-    def __init__(self, states, actions, alpha, gamma):
-        self.q = np.zeros((states, actions))
-        self.alpha, self.gamma = alpha, gamma
-
-    def step(self, s, a, reward, next_s, next_a, terminated):
-        ## Bootstrap from the action the policy will actually take
-        continuation = 0.0 if terminated else self.q[next_s, next_a]
-        delta = reward + self.gamma * continuation - self.q[s, a]
-        self.q[s, a] += self.alpha * delta
-        return delta
-
-## Example
-agent = SARSA(2, 2, alpha=1.0, gamma=0.5)
-agent.q[1] = [2, 8]
-agent.step(0, 0, 1, 1, 0, False)
-print(agent.q[0, 0])  ## 2.0, using the chosen action's value 2
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does SARSA take the safer cliff-walking route?*
@@ -834,28 +560,6 @@ $$
 - $\pi=\mu$ → on-policy. $\pi\neq\mu$ → off-policy, w/o importance ratios for one step.
 - Greedy $\pi$ → one-step Q-learning.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-## Reuses SARSA from rl/value.md.
-class ExpectedSARSA(SARSA):
-    def step(self, s, a, reward, next_s, next_policy, terminated):
-        ## Policy-weighted next value replaces the sampled next action
-        continuation = (
-            0.0 if terminated else self.q[next_s] @ next_policy
-        )
-        delta = reward + self.gamma * continuation - self.q[s, a]
-        self.q[s, a] += self.alpha * delta
-        return delta
-
-## Example
-agent = ExpectedSARSA(2, 2, alpha=1.0, gamma=0.5)
-agent.q[1] = [2, 8]
-agent.step(0, 0, 1, 1, [0.75, 0.25], False)
-print(agent.q[0, 0])  ## 2.75
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -893,26 +597,6 @@ $$
 
 - Per-pair step-size conditions + every pair visited infinitely often + bounded rewards + finite discounted MDP → tabular convergence to $Q^*$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-## Reuses SARSA's table initialization from rl/value.md.
-class QLearning(SARSA):
-    def step(self, s, a, reward, next_s, terminated):
-        ## Greedy target, independent of the next behavior action
-        continuation = 0.0 if terminated else self.q[next_s].max()
-        delta = reward + self.gamma * continuation - self.q[s, a]
-        self.q[s, a] += self.alpha * delta
-        return delta
-
-## Example
-agent = QLearning(2, 2, alpha=1.0, gamma=0.5)
-agent.q[1] = [2, 8]
-agent.step(0, 0, 1, 1, False)
-print(agent.q[0, 0])  ## 5.0, regardless of the behavior's next action
-```
-````
 
 ```{dropdown} Table: One-Step Control Targets
 | Method | Continuation | Target policy | Next-action sampling noise |
@@ -964,38 +648,6 @@ $$
 - Swap roles to update $Q_2$. Behavior: e.g., epsilon-greedy w.r.t. $Q_1+Q_2$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class DoubleQLearning:
-    def __init__(self, states, actions, alpha, gamma, seed=0):
-        self.q = np.zeros((2, states, actions))
-        self.alpha, self.gamma = alpha, gamma
-        self.rng = np.random.default_rng(seed)
-
-    def step(self, s, a, reward, next_s, terminated):
-        ## Pick which table to update; the other one evaluates
-        update = int(self.rng.integers(2))
-        own, other = self.q[update], self.q[1 - update]
-        continuation = 0.0
-        if not terminated:
-            ## Select w/ own table (random ties), evaluate w/ the other table
-            ties = np.flatnonzero(own[next_s] == own[next_s].max())
-            best = self.rng.choice(ties)
-            continuation = other[next_s, best]
-        delta = reward + self.gamma * continuation - own[s, a]
-        own[s, a] += self.alpha * delta
-        return delta
-
-## Example
-agent = DoubleQLearning(1, 2, alpha=1.0, gamma=0.9)
-agent.step(0, 1, 3, None, True)
-print(agent.q[:, 0, 1].sum())  ## 3.0
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Does double estimation give unbiased values?*
@@ -1042,36 +694,6 @@ $$
 - $\operatorname{stopgrad}$: Keep the value; block its gradient.
 - The update is not the gradient of any fixed objective → "semi-gradient".
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class SemiGradientTD(nn.Module):
-    def __init__(self, features, gamma):
-        super().__init__()
-        self.weight = nn.Parameter(torch.zeros(features))
-        self.gamma = gamma
-
-    def forward(self, x):
-        return x @ self.weight
-
-    def loss(self, x, reward, next_x, terminated):
-        ## no_grad = stopgrad: the target is a constant label
-        with torch.no_grad():
-            target = reward + self.gamma * (~terminated).float() * self(next_x)
-        return 0.5 * (self(x) - target).square().mean()
-
-## Example
-value = SemiGradientTD(features=2, gamma=0.9)
-loss = value.loss(torch.eye(2), torch.ones(2),
-                  torch.zeros(2, 2), torch.tensor([True, True]))
-loss.backward()
-print(value.weight.grad)  ## tensor([-0.5000, -0.5000])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1159,66 +781,6 @@ $$
 - One forward pass outputs all action values. Only the taken action gets a loss.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-from copy import deepcopy
-import random
-from collections import deque
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class DQN:
-    def __init__(self, q, gamma, lr, capacity, sync_every):
-        ## Target network: frozen copy that supplies labels
-        self.q, self.target = q, deepcopy(q).requires_grad_(False).eval()
-        self.gamma, self.sync_every = gamma, sync_every
-        self.optimizer = torch.optim.Adam(q.parameters(), lr=lr)
-        self.replay = deque(maxlen=capacity)
-        self.updates = 0
-
-    @torch.no_grad()
-    def bootstrap(self, next_s):
-        return self.target(next_s).max(dim=1).values
-
-    def step(self, batch_size):
-        if len(self.replay) < batch_size:
-            raise ValueError("Collect a full replay batch before updating")
-        ## Uniform replay sample breaks temporal correlation
-        s, a, r, next_s, terminal = zip(*random.sample(self.replay, batch_size))
-        s, next_s = torch.stack(s), torch.stack(next_s)
-        device = s.device
-        a = torch.tensor(a, dtype=torch.long, device=device)
-        r = torch.tensor(r, dtype=s.dtype, device=device)
-        terminal = torch.tensor(terminal, dtype=torch.bool, device=device)
-        with torch.no_grad():
-            target = r.clone()
-            active = ~terminal
-            ## Never evaluate a terminal placeholder as a next state.
-            if active.any():
-                target[active] += self.gamma * self.bootstrap(next_s[active])
-        ## Regress only the taken action's Q
-        prediction = self.q(s).gather(1, a[:, None]).squeeze(1)
-        loss = F.smooth_l1_loss(prediction, target)
-        self.optimizer.zero_grad()
-        loss.backward()
-        self.optimizer.step()
-        self.updates += 1
-        ## Periodic hard copy -> labels stay fixed between syncs
-        if self.updates % self.sync_every == 0:
-            self.target.load_state_dict(self.q.state_dict())
-        return loss.item()
-
-## Example
-q = nn.Sequential(nn.Linear(2, 8), nn.ReLU(), nn.Linear(8, 2))
-agent = DQN(q, gamma=0.9, lr=1e-3, capacity=8, sync_every=2)
-agent.replay.append((torch.zeros(2), 0, 1.0, torch.ones(2), False))
-agent.replay.append((torch.ones(2), 1, 2.0, torch.zeros(2), True))
-print(isinstance(agent.step(batch_size=2), float))  ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why 2 networks?*
@@ -1267,27 +829,6 @@ $$
 - Online & target networks are correlated → bias ⬇️, not removed.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses DQN from rl/value.md.
-class DoubleDQN(DQN):
-    @torch.no_grad()
-    def bootstrap(self, next_s):
-        ## Online net selects, target net evaluates
-        action = self.q(next_s).argmax(dim=1, keepdim=True)
-        return self.target(next_s).gather(1, action).squeeze(1)
-
-## Example
-agent = DoubleDQN(nn.Linear(2, 2), gamma=0.9, lr=1e-3,
-                  capacity=8, sync_every=2)
-print(agent.bootstrap(torch.zeros(3, 2)).shape)  ## torch.Size([3])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why not train a second independent network as in Double Q-learning?*
@@ -1324,30 +865,6 @@ $$
 - $v_\phi(s)$ = mean of $Q_\phi(s,\cdot)$ over actions; it is $V^\pi$ only for a uniform policy.
 - Paper also tests max-centering: then $v_\phi(s)=\max_aQ_\phi(s,a)$. Mean-centering was more stable.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class DuelingQ(nn.Module):
-    def __init__(self, features, hidden, actions):
-        super().__init__()
-        self.body = nn.Sequential(nn.Linear(features, hidden), nn.ReLU())
-        self.value = nn.Linear(hidden, 1)
-        self.advantage = nn.Linear(hidden, actions)
-
-    def forward(self, x):
-        h = self.body(x)
-        advantage = self.advantage(h)
-        ## Mean-center scores -> v & u are identifiable
-        return self.value(h) + advantage - advantage.mean(dim=-1, keepdim=True)
-
-## Example
-print(DuelingQ(2, 8, 3)(torch.zeros(2, 2)).shape)  ## torch.Size([2, 3])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1397,34 +914,6 @@ $$
 - Anneal $\zeta$ linearly from $\zeta_0$ to $1$ → full correction by the end of training.
 - Paper defaults: $\eta=0.6$, $\zeta_0=0.4$ (proportional); $\eta=0.7$, $\zeta_0=0.5$ (rank-based).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class PrioritizedSampler:
-    def __init__(self, exponent, correction, floor, seed=0):
-        self.exponent, self.correction, self.floor = exponent, correction, floor
-        self.rng = np.random.default_rng(seed)
-
-    def __call__(self, td_errors, batch_size):
-        ## Proportional priority, sharpened by the exponent
-        priority = (np.abs(td_errors) + self.floor) ** self.exponent
-        probability = priority / priority.sum()
-        index = self.rng.choice(len(priority), batch_size, p=probability)
-        ## IS weights undo the non-uniform sampling
-        weight = (len(priority) * probability[index]) ** (-self.correction)
-        ## Divide by the buffer's largest weight -> weights <= 1
-        max_weight = (len(priority) * probability.min()) ** (-self.correction)
-        return index, weight / max_weight
-
-## Example
-sampler = PrioritizedSampler(exponent=0.0, correction=1.0, floor=1e-6)
-index, weight = sampler(np.array([1.0, 5.0]), batch_size=2)
-print(weight)  ## [1. 1.]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1502,58 +991,6 @@ $$
 - $[\cdot]_0^1$: Clip to $[0,1]$ → each $\hat z_\ell$ splits its mass between its 2 nearest atoms by linear interpolation.
 - Cross-entropy = $\mathrm{KL}(\tilde\rho\,\|\,\rho)$ + a constant in $\phi$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class C51(nn.Module):
-    def __init__(self, features, actions, atoms=51, v_min=-10.0, v_max=10.0):
-        super().__init__()
-        self.actions, self.atoms = actions, atoms
-        self.net = nn.Linear(features, actions * atoms)
-        self.register_buffer("z", torch.linspace(v_min, v_max, atoms))
-
-    def forward(self, x):
-        ## One log-softmax over atoms per action: [B, A, N]
-        logits = self.net(x).view(-1, self.actions, self.atoms)
-        return logits.log_softmax(dim=-1)
-
-    def q(self, x):
-        ## Greedy actions use the distribution mean
-        return (self(x).exp() * self.z).sum(dim=-1)
-
-    @torch.no_grad()
-    def target(self, reward, next_x, terminated, gamma):
-        ## Call on the target network in practice
-        z, dz = self.z, self.z[1] - self.z[0]
-        best = self.q(next_x).argmax(dim=1)
-        rows = torch.arange(len(best), device=best.device)
-        p = self(next_x).exp()[rows, best]  ## [B, N]
-        ## Shift & shrink every atom, then clip to the support
-        tz = reward[:, None] + gamma * (~terminated).float()[:, None] * z
-        b = (tz.clamp(float(z[0]), float(z[-1])) - z[0]) / dz
-        lo, hi = b.floor().long(), b.ceil().long()
-        proj = torch.zeros_like(p)
-        ## Split mass between the 2 neighbors; exact hit (lo == hi) keeps all
-        proj.scatter_add_(1, lo, p * (hi - b + (lo == hi).float()))
-        proj.scatter_add_(1, hi, p * (b - lo))
-        return proj
-
-    def loss(self, x, a, target_probs):
-        log_p = self(x)[torch.arange(len(a), device=a.device), a]
-        return -(target_probs * log_p).sum(dim=-1).mean()
-
-## Example
-net = C51(features=2, actions=2, atoms=3, v_min=-1.0, v_max=1.0)
-proj = net.target(torch.tensor([0.5]), torch.zeros(1, 2),
-                  torch.tensor([True]), gamma=0.9)
-print(proj)  ## tensor([[0.0000, 0.5000, 0.5000]]): 0.5 splits between z=0 & z=1
-print(net.loss(torch.zeros(1, 2), torch.tensor([0]), proj).shape)  ## torch.Size([])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

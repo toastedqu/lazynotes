@@ -124,42 +124,6 @@ Properties:
 4. Causal inner product fixes geometry by semantics (separable ⇒ orthogonal), not by an arbitrary basis.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class LinearConcept:
-    def __init__(self, U):
-        ## U: (V, d) unembedding matrix, row = gamma(y)
-        Uc = U - U.mean(0)
-        cov = Uc.T @ Uc / U.shape[0]          ## Cov(gamma), y uniform over vocab
-        self.M = torch.linalg.inv(cov)        ## causal inner product <a,b>_C = a^T M b
-
-    def fit(self, U, idx0, idx1):
-        ## gamma_bar: shared direction of counterfactual differences (man->woman, king->queen, ...)
-        g = (U[idx1] - U[idx0]).mean(0)
-        self.gamma = g / torch.sqrt(g @ self.M @ g)   ## canonical: <gamma, gamma>_C = 1
-        self.lam = self.M @ self.gamma                 ## embedding repr = steering vector
-        return self
-
-    def measure(self, lam_x):
-        ## probe: logit of y(1) vs y(0) is proportional to lambda(x)^T gamma_bar
-        return lam_x @ self.gamma
-
-    def steer(self, lam_x, c):
-        ## intervention: move along lambda_bar
-        return lam_x + c * self.lam
-
-## Example: V=100 tokens, d=8; pairs (0->1), (2->3), (4->5) stand in for real word pairs
-torch.manual_seed(0)
-U = torch.randn(100, 8)
-lc = LinearConcept(U).fit(U, idx0=[0, 2, 4], idx1=[1, 3, 5])
-lam_x = torch.randn(8)
-print(lc.measure(lc.steer(lam_x, 2.0)) - lc.measure(lam_x))  ## ≈ 2.0: lambda_bar^T gamma_bar = <gamma,gamma>_C = 1
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Classic evidence?*
@@ -292,45 +256,6 @@ Properties:
 - Each readout $\hat x_i$ picks up $\cos72^\circ\approx0.31$ from each neighbor & $\cos144^\circ\approx-0.81$ from the 2 far features. ReLU clips the negative parts.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class ToyModel(nn.Module):
-    def __init__(self, n, d):
-        super().__init__()
-        self.W = nn.Parameter(torch.randn(d, n) * 0.1)  ## column i = direction of feature i
-        self.b = nn.Parameter(torch.zeros(n))
-
-    def forward(self, x):                          ## x: (B, n)
-        h = x @ self.W.T                           ## (B, d): compress, h = W x
-        return torch.relu(h @ self.W + self.b)     ## (B, n): ReLU(W^T W x + b) filters interference
-
-    def dimensionality(self):
-        Wn = self.W / (self.W.norm(dim=0, keepdim=True) + 1e-8)
-        overlap = ((Wn.T @ self.W) ** 2).sum(1)    ## sum_j (w_i_hat . w_j)^2
-        return self.W.norm(dim=0) ** 2 / (overlap + 1e-8)
-
-def sample(B, n, S):
-    ## each feature is 0 w.p. S, else U[0, 1]
-    return torch.rand(B, n) * (torch.rand(B, n) > S)
-
-## Example: 5 features -> 2 dims
-n, d, S = 5, 2, 0.95
-I = 0.9 ** torch.arange(n)                         ## importance weights
-model = ToyModel(n, d)
-opt = torch.optim.Adam(model.parameters(), lr=1e-2)
-for _ in range(5000):
-    x = sample(1024, n, S)
-    loss = (I * (x - model(x)) ** 2).sum(-1).mean()  ## importance-weighted MSE
-    opt.zero_grad(); loss.backward(); opt.step()
-print(model.W.norm(dim=0))       ## S=0 -> 2 norms near 1; high S -> typically more than 2 (superposition)
-print(model.dimensionality())    ## e.g., pentagon -> all ≈ 0.4
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What is a polysemantic neuron?*
@@ -423,43 +348,6 @@ $$
 - Paper averages the MSE over elements & sums the L1 → only rescales $\lambda$.
 - Later variant (Anthropic, "Scaling Monosemanticity", 2024): drop the unit-norm constraint & penalize $\lambda\sum_if_i\|W_{d,:i}\|_2$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class SAE(nn.Module):
-    def __init__(self, d, F):
-        super().__init__()
-        self.W_e = nn.Parameter(torch.randn(F, d) * d ** -0.5)
-        self.b_e = nn.Parameter(torch.zeros(F))
-        self.W_d = nn.Parameter(torch.randn(d, F) * F ** -0.5)  ## untied decoder = dictionary
-        self.b_d = nn.Parameter(torch.zeros(d))
-        self.normalize_decoder()
-
-    def forward(self, h):                                          ## h: (B, d)
-        f = torch.relu((h - self.b_d) @ self.W_e.T + self.b_e)     ## (B, F) sparse, nonneg codes
-        h_hat = f @ self.W_d.T + self.b_d                          ## (B, d)
-        return f, h_hat
-
-    def loss(self, h, lam):
-        f, h_hat = self(h)
-        return ((h - h_hat) ** 2).sum(-1).mean() + lam * f.abs().sum(-1).mean()
-
-    @torch.no_grad()
-    def normalize_decoder(self):
-        ## unit-norm atoms -> L1 cannot be cut by shrinking f & growing W_d; call after each step
-        self.W_d /= self.W_d.norm(dim=0, keepdim=True)
-
-## Example: d=8 activations, 4x expansion
-sae = SAE(d=8, F=32)
-h = torch.randn(4, 8)
-f, h_hat = sae(h)
-print(f.shape, h_hat.shape, sae.loss(h, lam=1e-3).item() > 0)  ## torch.Size([4, 32]) torch.Size([4, 8]) True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -720,36 +608,6 @@ Properties:
 - Correlation distance → invariant to a shift & positive scaling of each response pattern.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class RSA:
-    @staticmethod
-    def rdm(X):
-        ## X: (m, d); np.corrcoef treats rows as variables -> (m, m) stimulus correlations
-        return 1 - np.corrcoef(X)
-
-    @staticmethod
-    def rank(v):
-        r = np.empty(len(v))
-        r[np.argsort(v)] = np.arange(len(v))   ## ties ignored (continuous data)
-        return r
-
-    def __call__(self, X, Y):
-        iu = np.triu_indices(X.shape[0], k=1)  ## RDM symmetric, diag = 0 -> upper triangle only
-        a, b = self.rank(self.rdm(X)[iu]), self.rank(self.rdm(Y)[iu])
-        return np.corrcoef(a, b)[0, 1]         ## Spearman = Pearson on ranks
-
-## Example: 6 stimuli, systems of different widths
-rng = np.random.default_rng(0)
-X = rng.normal(size=(6, 10))
-print(RSA()(X, 3 * X + 1))                     ## ≈ 1.0: per-pattern affine change keeps the RDM
-print(RSA()(X, rng.normal(size=(6, 40))))      ## random, near 0 on average (only 15 pairs -> noisy)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why rank correlation, not Pearson?*
@@ -815,35 +673,6 @@ Properties:
 - $\rho_k$ = singular values of $Q_X^TQ_Y$. $Q_X,Q_Y$: orthonormal bases of the column spaces of $X',Y'$.
 - Invariant to invertible linear maps & shifts within the kept subspaces.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class SVCCA:
-    def __init__(self, keep=0.99):
-        self.keep = keep
-
-    def top(self, X):
-        X = X - X.mean(0)
-        U, s, _ = np.linalg.svd(X, full_matrices=False)
-        r = np.searchsorted(np.cumsum(s**2) / np.sum(s**2), self.keep) + 1  ## dirs for 99% variance
-        return U[:, :r] * s[:r]                                             ## (m, r)
-
-    def __call__(self, X, Y):
-        Qx, _ = np.linalg.qr(self.top(X))
-        Qy, _ = np.linalg.qr(self.top(Y))
-        rho = np.linalg.svd(Qx.T @ Qy, compute_uv=False)  ## canonical correlations
-        return rho.mean()
-
-## Example: m=200 stimuli >> width 30
-rng = np.random.default_rng(0)
-X = rng.normal(size=(200, 30))
-print(SVCCA(keep=1.0)(X, X @ rng.normal(size=(30, 30))))  ## ≈ 1.0: CCA ignores invertible linear maps
-print(SVCCA()(X, rng.normal(size=(200, 30))))             ## much lower: unrelated representation
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -932,29 +761,6 @@ Properties:
 3. Wide layers often span the full $(m-1)$-dim centered sample space → untruncated CCA-type indices become uninformative.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class LinearCKA:
-    def __call__(self, X, Y):
-        X = X - X.mean(0)   ## center each unit over stimuli
-        Y = Y - Y.mean(0)
-        num = np.linalg.norm(Y.T @ X, "fro") ** 2
-        return num / (np.linalg.norm(X.T @ X, "fro") * np.linalg.norm(Y.T @ Y, "fro"))
-
-## Example
-rng = np.random.default_rng(0)
-X = rng.normal(size=(100, 20))
-Q, _ = np.linalg.qr(rng.normal(size=(20, 20)))         ## random orthogonal matrix
-cka = LinearCKA()
-print(cka(X, 5 * X @ Q + 3))                           ## ≈ 1.0: rotation + isotropic scale + shift
-print(cka(X, X @ rng.normal(size=(20, 20))))           ## < 1: general invertible map changes CKA
-print(cka(X, rng.normal(size=(100, 20))))              ## small: unrelated
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why invariance to orthogonal transforms?*
@@ -1029,34 +835,6 @@ Idealized endpoint (discrete world, bijective observations):
 - $K_\text{PMI}(x_a,x_b)=\log\frac{P_\text{coor}(x_a,x_b)}{P_\text{coor}(x_a)P_\text{coor}(x_b)}$: Pointwise mutual information of co-occurrence.
 - Bijective $\operatorname{obs}$ → $K_\text{PMI}$ over $x$ = $K_\text{PMI}$ over $\mathbf{z}$ → same kernel for every modality.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class MutualKNN:
-    def __init__(self, k=10):
-        self.k = k
-
-    def knn(self, X):
-        X = X / np.linalg.norm(X, axis=1, keepdims=True)  ## cosine neighbors (a choice here)
-        S = X @ X.T
-        np.fill_diagonal(S, -np.inf)                      ## exclude self
-        return np.argsort(-S, axis=1)[:, :self.k]         ## (b, k) neighbor indices
-
-    def __call__(self, X, Y):
-        A, B = self.knn(X), self.knn(Y)
-        return np.mean([len(set(a) & set(b)) / self.k for a, b in zip(A, B)])
-
-## Example: b=50 paired samples
-rng = np.random.default_rng(0)
-X = rng.normal(size=(50, 8))
-Q, _ = np.linalg.qr(rng.normal(size=(8, 8)))
-print(MutualKNN(5)(X, 2 * X @ Q))                     ## 1.0: same neighborhoods
-print(MutualKNN(5)(X, rng.normal(size=(50, 16))))     ## ≈ 5/49 ≈ 0.1: chance level
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

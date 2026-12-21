@@ -179,42 +179,6 @@ $p=4$ GPUs, $V=1$ GB of grads:
 - Naive root: root receives 3 GB & sends 3 GB → 2× slower even at the same link speed, worse as $p$⬆️.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class RingAllReduce:
-    def __init__(self):
-        self.sent = 0  ## elements sent by device 0 (every device sends the same amount)
-
-    def __call__(self, xs):
-        p = len(xs)
-        c = [list(x.clone().chunk(p)) for x in xs]  ## c[i][j] = chunk j on device i
-        ## Phase 1: reduce-scatter. Step t: device i sends chunk (i-t)%p to i+1, which ADDS it
-        for t in range(p - 1):
-            msgs = [(i, (i - t) % p, c[i][(i - t) % p].clone()) for i in range(p)]  ## snapshot: all sends at once
-            for i, j, buf in msgs:
-                c[(i + 1) % p][j] = c[(i + 1) % p][j] + buf
-            self.sent += msgs[0][2].numel()
-        ## now device i holds the full sum of chunk (i+1)%p
-        ## Phase 2: all-gather. Step t: device i forwards chunk (i+1-t)%p to i+1, which OVERWRITES it
-        for t in range(p - 1):
-            msgs = [(i, (i + 1 - t) % p, c[i][(i + 1 - t) % p].clone()) for i in range(p)]
-            for i, j, buf in msgs:
-                c[(i + 1) % p][j] = buf
-            self.sent += msgs[0][2].numel()
-        return [torch.cat(ci) for ci in c]
-
-## Example: 4 devices, 8 elements each
-xs = [torch.arange(8.) * (r + 1) for r in range(4)]
-ar = RingAllReduce()
-out = ar(xs)
-print(all(torch.equal(o, sum(xs)) for o in out))  ## True
-print(ar.sent)  ## 12 = 2(p-1)/p * V = 2*3/4*8
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Ring vs tree?*
@@ -329,25 +293,6 @@ $$
 
 - Ring or oversubscribed network → limited by bisection bandwidth → much slower at large $p$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class AllToAll:
-    def __call__(self, xs):
-        p = len(xs)
-        ## chunk j on device i is addressed to device j
-        chunks = [x.chunk(p) for x in xs]
-        ## device j collects chunk j from every source i, in source order -> distributed transpose
-        return [torch.cat([chunks[i][j] for i in range(p)]) for j in range(p)]
-
-## Example: 3 devices; value = 10*source + destination
-xs = [torch.tensor([10. * i + j for j in range(3)]) for i in range(3)]
-print(AllToAll()(xs)[1])  ## tensor([ 1., 11., 21.]) -> device 1 got its chunk from devices 0, 1, 2
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -670,43 +615,6 @@ $$
 - $F\beta$ = device FLOP/s ÷ link bandwidth → min block length to hide comm.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class RingAttention:
-    def __init__(self, p):
-        self.p = p
-
-    def __call__(self, q, k, v):
-        ## q, k, v: (s, d_h); device i owns block i of each
-        qs, ks, vs = q.chunk(self.p), k.chunk(self.p), v.chunk(self.p)
-        outs = []
-        for i in range(self.p):  ## devices run in parallel in reality
-            m = torch.full((qs[i].shape[0], 1), float("-inf"))  ## running row max
-            l = torch.zeros(qs[i].shape[0], 1)                   ## running softmax denominator
-            o = torch.zeros_like(qs[i])                          ## running unnormalized output
-            for t in range(self.p):
-                j = (i - t) % self.p  ## K/V block that reaches device i at ring step t
-                sc = qs[i] @ ks[j].T / q.shape[-1] ** 0.5
-                m_new = torch.maximum(m, sc.max(-1, keepdim=True).values)
-                ## rescale old stats to the new max -> exact softmax over all blocks seen so far
-                r = torch.exp(m - m_new)
-                e = torch.exp(sc - m_new)
-                l = l * r + e.sum(-1, keepdim=True)
-                o = o * r + e @ vs[j]
-                m = m_new
-            outs.append(o / l)
-        return torch.cat(outs)
-
-## Example: 8 tokens over 4 devices
-q, k, v = torch.randn(3, 8, 4).unbind(0)
-ref = torch.softmax(q @ k.T / 2, dim=-1) @ v
-print(torch.allclose(RingAttention(4)(q, k, v), ref, atol=1e-5))  ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -839,27 +747,6 @@ $$
 4. Backward phase: same w/ $t_b$ → total $(m+p_\text{pp}-1)(t_f+t_b)$.
 5. → Bubble $=(p_\text{pp}-1)(t_f+t_b)$ → fraction $=\frac{p_\text{pp}-1}{m}$. 1F1B reorders work but keeps the same bubble.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-class Mesh3D:
-    def __init__(self, p_tp, p_dp, p_pp):
-        self.p_tp, self.p_dp, self.p_pp = p_tp, p_dp, p_pp
-
-    def __call__(self, rank):
-        ## TP varies fastest -> 1 TP group = consecutive ranks = 1 node (NVLink)
-        tp = rank % self.p_tp
-        dp = (rank // self.p_tp) % self.p_dp
-        ## PP varies slowest -> stages land on different nodes (P2P over IB is cheap)
-        pp = rank // (self.p_tp * self.p_dp)
-        return tp, dp, pp
-
-## Example: 16 GPUs = 2 nodes x 8; p_tp=4, p_dp=2, p_pp=2
-mesh = Mesh3D(4, 2, 2)
-print([mesh(r) for r in (0, 3, 4, 8)])  ## [(0, 0, 0), (3, 0, 0), (0, 1, 0), (0, 0, 1)] -> node 0 = stage 0, node 1 = stage 1
-```
-````
 
 ```{dropdown} Table: Parallelism Axes
 | Scheme | Shards | Main comm | Typical placement |
@@ -1086,42 +973,6 @@ $$
 | Default use | Weights, activations | Grads |
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class DelayedScalingFP8:
-    def __init__(self, dtype=torch.float8_e4m3fn, history=4):
-        self.dtype = dtype
-        self.qmax = torch.finfo(dtype).max  ## 448 (E4M3) / 57344 (E5M2)
-        self.amax_hist = torch.zeros(history)
-
-    def __call__(self, x):
-        ## scale from PAST amaxes -> no extra pass over x before the cast
-        amax = self.amax_hist.max()
-        kappa = self.qmax / amax if amax > 0 else torch.tensor(1.0)
-        ## clip: a stale scale can push new outliers past qmax (E4M3 has no inf)
-        x8 = (x * kappa).clamp(-self.qmax, self.qmax).to(self.dtype)
-        self.amax_hist = torch.roll(self.amax_hist, 1)
-        self.amax_hist[0] = x.abs().max()  ## record the CURRENT amax for future steps
-        return x8, kappa
-
-    @staticmethod
-    def dequant(x8, kappa):
-        return x8.float() / kappa
-
-## Example: amax >> 448
-fp8 = DelayedScalingFP8()
-x = torch.randn(4, 4) * 1e3
-for step in range(2):
-    x8, kappa = fp8(x)
-    print(step, (fp8.dequant(x8, kappa) - x).abs().max().item())
-## step 0: kappa=1 (empty history) -> values > 448 clipped -> large error
-## step 1: kappa=448/amax -> error ~ relative FP8 rounding only
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why 2 formats?*
@@ -1305,24 +1156,6 @@ PaLM 540B on 6144 TPU v4 chips ($F$ = 275 TFLOP/s each), $R$ = 238.3K tokens/s, 
 - Same method on GPT-3 (V100): 21.3% MFU.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-class MFU:
-    def __init__(self, n_params, n_layers, n_heads, d_head, seq_len, n_devices, peak_flops):
-        ## model FLOPs per token: 6N for dense matmuls + attention QK^T & AV (fwd + bwd)
-        self.flops_per_tok = 6 * n_params + 12 * n_layers * n_heads * d_head * seq_len
-        self.peak = n_devices * peak_flops
-
-    def __call__(self, tokens_per_s):
-        return tokens_per_s * self.flops_per_tok / self.peak
-
-## Example: PaLM 540B
-mfu = MFU(540e9, 118, 48, 256, 2048, 6144, 275e12)
-print(f"{mfu(238.3e3):.3f}")  ## 0.462
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why MFU < 100%?*
@@ -1390,28 +1223,6 @@ A100 80GB SXM, BF16 dense: $F$ = 312 TFLOP/s, $B_\text{mem}$ = 2,039 GB/s → $I
 - Elementwise add (BF16): $I=1/6$ → deeply memory-bound → fuse into neighbor kernels.
 - H100 SXM: 989 TFLOP/s BF16 dense, 3.35 TB/s → $I^*\approx295$ → the ridge moves right each generation.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-class Roofline:
-    def __init__(self, peak_flops, mem_bw):
-        self.peak, self.bw = peak_flops, mem_bw
-        self.ridge = peak_flops / mem_bw  ## FLOP/byte where the 2 roofs meet
-
-    def __call__(self, flops, bytes_moved):
-        I = flops / bytes_moved
-        ## left of the ridge, bandwidth caps speed; right of it, compute does
-        return min(self.peak, self.bw * I), ("memory" if I < self.ridge else "compute")
-
-## Example: A100 80GB SXM, BF16 dense
-a100 = Roofline(312e12, 2039e9)
-q = 4096
-print(round(a100.ridge))              ## 153
-print(a100(2 * q**3, 2 * 3 * q**2))   ## (312000000000000.0, 'compute')  square GEMM
-print(a100(2 * q * q, 2 * q * q))     ## (2039000000000.0, 'memory')     batch-1 GEMV
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

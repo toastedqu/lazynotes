@@ -199,58 +199,6 @@ $$
 - $\alpha_n$ at $V=-55$ & $\alpha_m$ at $V=-40$: 0/0 → use the limit (0.1 & 1).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class HodgkinHuxley:
-    ## squid params, rest ≈ -65 mV; units: mV, ms, uF/cm^2, mS/cm^2, uA/cm^2
-    C, gNa, gK, gL = 1.0, 120.0, 36.0, 0.3
-    ENa, EK, EL = 50.0, -77.0, -54.387
-
-    @staticmethod
-    def vtrap(z):
-        ## z / (1 - e^-z); limit 1 at z = 0 (avoids the 0/0 in alpha_n, alpha_m)
-        return 1.0 if abs(z) < 1e-7 else z / -np.expm1(-z)
-
-    @staticmethod
-    def rates(V):
-        an = 0.1 * HodgkinHuxley.vtrap((V + 55) / 10)
-        bn = 0.125 * np.exp(-(V + 65) / 80)
-        am = 1.0 * HodgkinHuxley.vtrap((V + 40) / 10)
-        bm = 4.0 * np.exp(-(V + 65) / 18)
-        ah = 0.07 * np.exp(-(V + 65) / 20)
-        bh = 1 / (1 + np.exp(-(V + 35) / 10))
-        return (an, bn), (am, bm), (ah, bh)
-
-    def __init__(self, V0=-65.0):
-        self.V = V0
-        ## start every gate at its steady state for V0
-        (an, bn), (am, bm), (ah, bh) = self.rates(V0)
-        self.n, self.m, self.h = an / (an + bn), am / (am + bm), ah / (ah + bh)
-
-    def step(self, I_ext, dt=0.01):
-        (an, bn), (am, bm), (ah, bh) = self.rates(self.V)
-        ## ionic current = conductance x driving force
-        I_Na = self.gNa * self.m**3 * self.h * (self.V - self.ENa)
-        I_K = self.gK * self.n**4 * (self.V - self.EK)
-        I_L = self.gL * (self.V - self.EL)
-        ## each gate relaxes toward its voltage-dependent steady state (forward Euler)
-        self.n += dt * (an * (1 - self.n) - bn * self.n)
-        self.m += dt * (am * (1 - self.m) - bm * self.m)
-        self.h += dt * (ah * (1 - self.h) - bh * self.h)
-        self.V += dt * (I_ext - I_Na - I_K - I_L) / self.C
-        return self.V
-
-## Example: 10 uA/cm^2 step for 50 ms
-neuron = HodgkinHuxley()
-V = np.array([neuron.step(10.0) for _ in range(5000)])
-print(V.max() > 0)                           ## True: spikes overshoot 0 mV
-print(((V[1:] > 0) & (V[:-1] <= 0)).sum())   ## #spikes = #upward crossings of 0 mV
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why $m^3h$ & $n^4$?*
@@ -327,31 +275,6 @@ $$
 - Both Hopf points are subcritical → near $I\approx0.331$, rest & spiking can coexist (bistability). Above $I\approx1.419$: depolarized steady state, no spiking.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class FitzHughNagumo:
-    def __init__(self, a=0.7, b=0.8, eps=0.08):
-        self.a, self.b, self.eps = a, b, eps
-        self.v, self.w = -1.1994, -0.6243           ## ≈ rest point for I = 0 & the default a, b
-
-    def step(self, I, dt=0.01):
-        dv = self.v - self.v**3 / 3 - self.w + I    ## fast: cubic → bistable branches
-        dw = self.eps * (self.v + self.a - self.b * self.w)  ## slow: recovery
-        self.v += dt * dv
-        self.w += dt * dw
-        return self.v
-
-## Example: 200 time units below & above the Hopf onset (I ≈ 0.33)
-for I in [0.0, 0.5]:
-    fhn = FitzHughNagumo()
-    v = np.array([fhn.step(I) for _ in range(20_000)])
-    print(I, ((v[1:] > 1) & (v[:-1] <= 1)).sum())  ## 0 → rest; I = 0.5 → periodic spikes (count > 0)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does a 2D model capture so much?*
@@ -423,38 +346,6 @@ $$
 5. Inter-spike interval $=t_\text{ref}+T$ → $r=1/(t_\text{ref}+T)$.
 6. Large $I_\text{ext}$: $\ln\left(1+\frac{V_\text{th}-V_\text{reset}}{V_\infty-V_\text{th}}\right)\approx\frac{V_\text{th}-V_\text{reset}}{RI_\text{ext}}$ → w/o refractoriness, $r$ grows ≈ linearly in $I_\text{ext}$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class LIF:
-    ## units: mV, ms, MOhm, nA (MOhm x nA = mV)
-    def __init__(self, n, tau=20.0, E_L=-65.0, V_th=-50.0, V_reset=-65.0, R=10.0, t_ref=2.0, dt=0.1):
-        self.tau, self.E_L, self.V_th, self.V_reset, self.R, self.dt = tau, E_L, V_th, V_reset, R, dt
-        self.ref_steps = round(t_ref / dt)
-        self.V = torch.full((n,), E_L)
-        self.ref = torch.zeros(n, dtype=torch.long)   ## remaining refractory steps per neuron
-
-    def step(self, I):
-        ## leaky integration (Euler); V frozen while refractory
-        dV = (-(self.V - self.E_L) + self.R * I) / self.tau * self.dt
-        self.V = torch.where(self.ref > 0, self.V, self.V + dV)
-        self.ref = (self.ref - 1).clamp(min=0)
-        ## threshold -> spike -> reset & start the refractory clock
-        spike = self.V >= self.V_th
-        self.V = torch.where(spike, torch.full_like(self.V, self.V_reset), self.V)
-        self.ref = torch.where(spike, torch.full_like(self.ref, self.ref_steps), self.ref)
-        return spike
-
-## Example: 3 neurons, constant input, 1 s
-lif = LIF(3)
-I = torch.tensor([1.0, 2.0, 4.0])                         ## nA; rheobase = 15 mV / 10 MOhm = 1.5 nA
-counts = sum(lif.step(I).long() for _ in range(10_000))   ## 10,000 steps x 0.1 ms = 1 s
-print(counts)  ## ≈ tensor([0, 33, 87]) ← f–I formula: 0, 33.6, 87.7 Hz
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

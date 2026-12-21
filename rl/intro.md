@@ -290,30 +290,6 @@ $$
 - Choice: terminate for $2$, or get $0$ then $5$ → delayed choice wins iff $5\gamma>2$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class DiscountedReturn:
-    def __init__(self, gamma):
-        self.gamma = gamma
-
-    def __call__(self, rewards, bootstrap=0.0):
-        ## Truncated rollout → bootstrap = value estimate of the last state; true terminal → 0.
-        returns = np.empty(len(rewards), dtype=float)
-        future = bootstrap
-        ## Backward pass: G_t = r_{t+1} + gamma * G_{t+1}.
-        for t in reversed(range(len(rewards))):
-            future = rewards[t] + self.gamma * future
-            returns[t] = future
-        return returns
-
-## Example
-print(DiscountedReturn(0.5)([1, 2, 3]))  ## [2.75 3.5  3.  ]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What does discounting change?*
@@ -372,25 +348,6 @@ $$
 - Episodic tasks → set terminal potentials to $0$.
 - Then $Q'^\pi(s,a)=Q^\pi(s,a)-\Phi(s)$ → same maximizing actions.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-class PotentialShaping:
-    def __init__(self, potential, gamma):
-        self.potential = potential
-        self.gamma = gamma
-
-    def __call__(self, s, reward, next_s, terminated):
-        ## Terminal potential = 0 → bonuses telescope to -Phi(s_0).
-        next_phi = 0.0 if terminated else self.potential(next_s)
-        return reward + self.gamma * next_phi - self.potential(s)
-
-## Example
-shape = PotentialShaping(lambda distance: -distance, gamma=0.9)
-print(shape(2, 0, 1, False))  ## 1.1: one step closer to the goal
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -629,29 +586,6 @@ $$
 - $\mathbf{1}[\cdot]$: Indicator.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class EpsilonGreedy:
-    def __init__(self, epsilon, seed=0):
-        self.epsilon = epsilon
-        self.rng = np.random.default_rng(seed)
-
-    def __call__(self, q):
-        q = np.asarray(q)
-        ## Explore: uniform over all actions, incl. the greedy one.
-        if self.rng.random() < self.epsilon:
-            return int(self.rng.integers(len(q)))
-        ## Random ties avoid always preferring the first action.
-        return int(self.rng.choice(np.flatnonzero(q == q.max())))
-
-## Example
-print(EpsilonGreedy(0.0)([1.0, 3.0]))  ## 1
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -690,31 +624,6 @@ $$
 - $\beta\to\infty$ → greedy (uniform over ties).
 - $\beta\to0$ → uniform random.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class Boltzmann:
-    def __init__(self, beta, seed=0):
-        self.beta = beta
-        self.rng = np.random.default_rng(seed)
-
-    def probs(self, q):
-        z = self.beta * np.asarray(q, dtype=float)
-        ## Subtract max → no overflow; softmax ignores a constant shift.
-        w = np.exp(z - z.max())
-        return w / w.sum()
-
-    def __call__(self, q):
-        p = self.probs(q)
-        return int(self.rng.choice(len(p), p=p))
-
-## Example
-print(Boltzmann(1.0).probs([1.0, 3.0]).round(3))  ## [0.119 0.881]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -814,41 +723,6 @@ Process:
 - **UCB1**: rewards in $[0,1]$, $c=\sqrt{2}$, natural log → $O\!\left(\sum_{a:\Delta_a>0}\frac{\log H}{\Delta_a}\right)$ regret, uniformly over $H$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class UCB:
-    def __init__(self, actions, coefficient=np.sqrt(2)):
-        self.count = np.zeros(actions, dtype=int)
-        self.mean = np.zeros(actions)
-        self.coefficient = coefficient
-
-    def __call__(self):
-        ## Unpulled arms have infinite bonus → pull each once first.
-        unseen = np.flatnonzero(self.count == 0)
-        if len(unseen):
-            return int(unseen[0])
-        bonus = self.coefficient * np.sqrt(
-            np.log(self.count.sum()) / self.count
-        )
-        return int(np.argmax(self.mean + bonus))
-
-    def step(self, action, reward):
-        ## Incremental sample mean.
-        self.count[action] += 1
-        self.mean[action] += (
-            reward - self.mean[action]
-        ) / self.count[action]
-
-## Example
-bandit = UCB(2)
-bandit.step(0, 1.0)
-print(bandit())  ## 1: still unpulled
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -893,35 +767,6 @@ Process:
 - $v_a$: Prior failure param + observed failures.
 - **Probability matching**: $\Pr(a_t=a)=\Pr(a\text{ is best}\mid\text{data})$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class ThompsonSampling:
-    def __init__(self, actions, seed=0):
-        ## Beta(1, 1) = uniform prior on each arm's success rate.
-        self.success = np.ones(actions)
-        self.failure = np.ones(actions)
-        self.rng = np.random.default_rng(seed)
-
-    def __call__(self):
-        ## One posterior draw per arm → act greedily on the draw.
-        return int(np.argmax(self.rng.beta(self.success, self.failure)))
-
-    def step(self, action, reward):
-        if reward not in (0, 1):
-            raise ValueError("Beta-Bernoulli updates need reward 0 or 1")
-        self.success[action] += reward
-        self.failure[action] += 1 - reward
-
-## Example
-bandit = ThompsonSampling(2)
-bandit.step(0, 1)
-print(bandit.success)  ## [2. 1.]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

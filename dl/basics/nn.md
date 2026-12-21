@@ -113,42 +113,6 @@ $$
 3. Contradicts line 2 → no separating line exists.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Perceptron:
-    def __init__(self, n, lr=1.0):
-        self.w = torch.zeros(n)
-        self.b = torch.zeros(())
-        self.lr = lr
-
-    def __call__(self, X):
-        return torch.where(X @ self.w + self.b > 0, 1.0, -1.0)   ## hard threshold -> {-1, +1}
-
-    def fit(self, X, y, epochs=100):
-        for _ in range(epochs):
-            mistakes = 0
-            for xi, yi in zip(X, y):
-                if yi * (xi @ self.w + self.b) <= 0:   ## wrong side OR on the boundary
-                    self.w += self.lr * yi * xi        ## rotate w toward y_i x_i
-                    self.b += self.lr * yi
-                    mistakes += 1
-            if mistakes == 0:                          ## converged within the epoch budget
-                return True
-        return False                                   ## no convergence within budget (always the case if non-separable)
-
-## Example
-X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]])
-y_and = torch.tensor([-1., -1., -1., 1.])
-y_xor = torch.tensor([-1., 1., 1., -1.])
-p = Perceptron(2)
-print(p.fit(X, y_and), p(X))        ## True tensor([-1., -1., -1.,  1.])
-print(Perceptron(2).fit(X, y_xor))  ## False -> XOR is not linearly separable
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -237,36 +201,6 @@ XOR w/ 2 hidden ReLU units ($n=2$, $d_1=2$, $d_2=1$):
 
 - Hidden layer maps $(0,1)$ & $(1,0)$ to the same point $(1,0)$ → 3 points in $h$-space → XOR is linear there.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class MLP(nn.Module):
-    def __init__(self, dims, act=nn.ReLU):
-        super().__init__()
-        ## dims = [d_0, d_1, ..., d_L] -> L Linear layers
-        self.layers = nn.ModuleList([nn.Linear(i, o) for i, o in zip(dims[:-1], dims[1:])])
-        self.act = act()
-
-    def forward(self, x):
-        for layer in self.layers[:-1]:
-            x = self.act(layer(x))    ## hidden: linear -> nonlinearity
-        return self.layers[-1](x)     ## output: linear only (softmax/sigmoid live in the loss)
-
-## Example: hand-set weights from the Example block -> XOR
-mlp = MLP([2, 2, 1])
-with torch.no_grad():
-    mlp.layers[0].weight.copy_(torch.tensor([[1., 1.], [1., 1.]]))
-    mlp.layers[0].bias.copy_(torch.tensor([0., -1.]))   ## h1 = ReLU(x1+x2), h2 = ReLU(x1+x2-1)
-    mlp.layers[1].weight.copy_(torch.tensor([[1., -2.]]))
-    mlp.layers[1].bias.zero_()                          ## y = h1 - 2*h2
-X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]])
-print(mlp(X).squeeze(-1))   ## tensor([0., 1., 1., 0.], grad_fn=...)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -570,49 +504,6 @@ Process ($\mathcal{L}$ = mean over the batch):
 4. Layer 1 needs no input grad → slightly less.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class MLPBackprop:
-    ## MLP w/ ReLU hidden layers, linear output, MSE loss; backward written by hand
-    def __init__(self, dims):
-        self.W = [torch.randn(o, i) / i**0.5 for i, o in zip(dims[:-1], dims[1:])]
-        self.b = [torch.zeros(o) for o in dims[1:]]
-
-    def forward(self, X):
-        self.A, self.Z = [X], []               ## cache layer inputs & pre-activations
-        for l, (W, b) in enumerate(zip(self.W, self.b)):
-            Z = self.A[-1] @ W.T + b           ## (m, d_l)
-            self.Z.append(Z)
-            self.A.append(Z.relu() if l < len(self.W) - 1 else Z)   ## output layer: linear
-        return self.A[-1]
-
-    def backward(self, Y):
-        D = (self.A[-1] - Y) / Y.shape[0]      ## Delta^(L) for L = mean_i 0.5*||y_hat_i - y_i||^2
-        dW, db = [None] * len(self.W), [None] * len(self.W)
-        for l in reversed(range(len(self.W))):
-            dW[l] = D.T @ self.A[l]            ## (d_l, d_{l-1}): error x cached input
-            db[l] = D.sum(0)                   ## (d_l,)
-            if l > 0:
-                ## back through W, then gate by ReLU'(Z) = 1[Z > 0]
-                D = (D @ self.W[l]) * (self.Z[l - 1] > 0)
-        return dW, db
-
-## Example: manual grads == autograd grads
-torch.manual_seed(0)
-X, Y = torch.randn(4, 3), torch.randn(4, 2)
-net = MLPBackprop([3, 5, 2])
-for p in net.W + net.b:
-    p.requires_grad_()
-loss = 0.5 * ((net.forward(X) - Y) ** 2).sum(1).mean()
-loss.backward()                                ## autograd reference
-dW, db = net.backward(Y)                       ## manual, from the same cached forward
-print(all(torch.allclose(g, p.grad, atol=1e-6) for g, p in zip(dW + db, net.W + net.b)))  ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -763,35 +654,6 @@ $$
 5. → The $\varepsilon$-coefficient carries the exact derivative through every op. ❌truncation error, unlike finite differences.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Dual:
-    ## a + b*eps, eps^2 = 0: val = a (primal), tan = b (tangent)
-    def __init__(self, val, tan):
-        self.val = torch.as_tensor(val, dtype=torch.float32)
-        self.tan = torch.as_tensor(tan, dtype=torch.float32)
-
-    def __add__(self, o):
-        return Dual(self.val + o.val, self.tan + o.tan)
-
-    def __mul__(self, o):
-        ## (a + b eps)(c + d eps) = ac + (ad + bc) eps -> product rule
-        return Dual(self.val * o.val, self.val * o.tan + self.tan * o.val)
-
-    def sin(self):
-        ## g(a + b eps) = g(a) + g'(a) b eps
-        return Dual(torch.sin(self.val), torch.cos(self.val) * self.tan)
-
-## Example: f(x1, x2) = x1*x2 + sin(x1) at (2, 3); seed v = (1, 0) -> df/dx1
-x1, x2 = Dual(2.0, 1.0), Dual(3.0, 0.0)
-f = x1 * x2 + x1.sin()
-print(f.val.item(), f.tan.item())   ## 6.909... 2.583... (= x2 + cos x1); df/dx2 needs a 2nd pass
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -865,64 +727,6 @@ Same $f(x_1,x_2)=x_1x_2+\sin x_1$ at $(2,3)$ as in [Computational Graph](#comput
 5. $v_1=x_1x_2$ → $\bar{x}_1\mathrel{+}=x_2\bar{v}_1=3$, $\bar{x}_2\mathrel{+}=x_1\bar{v}_1=2$.
 6. → $\nabla f=(3+\cos2,\ 2)\approx(2.584,\ 2)$ in 1 backward pass. Forward mode needs 2 passes.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Value:
-    ## graph node: data + adjoint (grad) + local VJP that pushes grad to parents
-    def __init__(self, data, parents=()):
-        self.data = torch.as_tensor(data, dtype=torch.float32)
-        self.grad = torch.zeros_like(self.data)
-        self.parents = parents
-        self._backward = lambda: None          ## set by the op that created this node
-
-    def __add__(self, o):
-        out = Value(self.data + o.data, (self, o))
-        def _backward():
-            self.grad += out.grad              ## d(a+b)/da = 1
-            o.grad += out.grad                 ## += -> fan-out adjoints SUM
-        out._backward = _backward
-        return out
-
-    def __mul__(self, o):
-        out = Value(self.data * o.data, (self, o))
-        def _backward():
-            self.grad += o.data * out.grad     ## needs forward value of o -> tape memory
-            o.grad += self.data * out.grad
-        out._backward = _backward
-        return out
-
-    def sin(self):
-        out = Value(torch.sin(self.data), (self,))
-        def _backward():
-            self.grad += torch.cos(self.data) * out.grad
-        out._backward = _backward
-        return out
-
-    def backward(self):
-        ## topological sort -> reverse order: a node's adjoint is complete before it is pushed on
-        order, seen = [], set()
-        def visit(v):
-            if v not in seen:
-                seen.add(v)
-                for p in v.parents:
-                    visit(p)
-                order.append(v)
-        visit(self)
-        self.grad = torch.ones_like(self.data)  ## seed: dL/dL = 1
-        for v in reversed(order):
-            v._backward()
-
-## Example: same f as in Forward Mode -> ALL partials in 1 backward pass
-x1, x2 = Value(2.0), Value(3.0)
-f = x1 * x2 + x1.sin()
-f.backward()
-print(x1.grad.item(), x2.grad.item())   ## 2.583... (= x2 + cos x1) 2.0 (= x1)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

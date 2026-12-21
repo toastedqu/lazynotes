@@ -109,44 +109,6 @@ Training:
 4. → **OLS = MLE under Gaussian noise**.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class LinearRegression:
-    def __init__(self, fit_intercept=True):
-        self.fit_intercept = fit_intercept
-        self.w = None
-
-    def _design(self, X):
-        ## absorb bias into w by appending a constant-1 column
-        return np.hstack([np.ones((X.shape[0], 1)), X]) if self.fit_intercept else X
-
-    def fit(self, X, y):
-        X = self._design(X)
-        ## lstsq == normal equation but numerically stable (QR/SVD, no explicit inverse)
-        self.w = np.linalg.lstsq(X, y, rcond=None)[0]
-        return self
-
-    def fit_gd(self, X, y, lr=1e-2, steps=1000):
-        X = self._design(X)
-        self.w = np.zeros(X.shape[1])
-        for _ in range(steps):
-            ## grad of ||y - Xw||^2 is -2 X^T (y - Xw); /m keeps lr scale-free in m
-            self.w -= lr * (-2 / X.shape[0]) * X.T @ (y - X @ self.w)
-        return self
-
-    def predict(self, X):
-        return self._design(X) @ self.w
-
-## Example
-X = np.array([[1.0], [2.0], [3.0], [4.0]])
-y = np.array([2.0, 4.0, 6.0, 8.0])
-print(LinearRegression().fit(X, y).predict(np.array([[5.0]])))  ## [10.]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -318,46 +280,6 @@ Take orthonormal $X$ ($X^TX=I$) so coordinates decouple, and let $z_j=\mathbf{x}
 *Bayesian view*: Lasso = MAP under a Laplace prior $P(w_j)\propto e^{-|w_j|/b}$. The prior puts zero point *mass* at 0 — exact zeros come from the kink in its log-density (a subgradient interval), not from atomic probability.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class Lasso:
-    def __init__(self, lam=1.0, n_iter=100):
-        self.lam, self.n_iter = lam, n_iter
-        self.w, self.b = None, 0.0
-
-    @staticmethod
-    def _soft(z, lam):
-        ## soft-threshold: the ONLY place sparsity comes from
-        return np.sign(z) * np.maximum(np.abs(z) - lam, 0.0)
-
-    def fit(self, X, y):
-        ## center so the intercept is never penalized (penalty applies to slopes only)
-        self.x_mean, self.y_mean = X.mean(axis=0), y.mean()
-        X, y = X - self.x_mean, y - self.y_mean
-        m, n = X.shape
-        self.w = np.zeros(n)
-        for _ in range(self.n_iter):
-            for j in range(n):
-                ## residual with feature j's own contribution removed
-                r_j = y - X @ self.w + X[:, j] * self.w[j]
-                self.w[j] = self._soft(X[:, j] @ r_j, self.lam) / (X[:, j] @ X[:, j])
-        self.b = self.y_mean - self.x_mean @ self.w
-        return self
-
-    def predict(self, X):
-        return X @ self.w + self.b
-
-## Example: feature 1 is pure noise -> should be zeroed out
-rng = np.random.default_rng(0)
-X = rng.normal(size=(50, 2))
-y = 3 * X[:, 0]
-print(np.round(Lasso(lam=5.0).fit(X, y).w, 3))  ## [~2.9  0.   ]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Cons?*
@@ -497,49 +419,6 @@ Training:
 3. Chain rule: $\frac{\partial L_i}{\partial\mathbf{w}}=\frac{p_i-y_i}{p_i(1-p_i)}\cdot p_i(1-p_i)\cdot\mathbf{x}_i=(p_i-y_i)\mathbf{x}_i$.
 4. Stack: $\nabla_\mathbf{w}L=X^T(\mathbf{p}-\mathbf{y})$ — identical in form to linear regression's gradient (this is a GLM property, not a coincidence).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class LogisticRegression:
-    def __init__(self, lr=0.1, steps=1000, lam=0.0):
-        self.lr, self.steps, self.lam = lr, steps, lam
-        self.w = None
-
-    @staticmethod
-    def _sigmoid(z):
-        ## branch on sign so exp() never sees a large positive argument
-        out = np.empty_like(z, dtype=float)
-        pos, neg = z >= 0, z < 0
-        out[pos] = 1 / (1 + np.exp(-z[pos]))
-        e = np.exp(z[neg])
-        out[neg] = e / (1 + e)
-        return out
-
-    def fit(self, X, y):
-        X = np.hstack([np.ones((X.shape[0], 1)), X])
-        self.w = np.zeros(X.shape[1])
-        for _ in range(self.steps):
-            p = self._sigmoid(X @ self.w)
-            grad = X.T @ (p - y)                    ## X^T (p - y): the whole gradient
-            grad[1:] += 2 * self.lam * self.w[1:]   ## L2, never on the intercept
-            self.w -= self.lr / X.shape[0] * grad
-        return self
-
-    def predict_proba(self, X):
-        return self._sigmoid(np.hstack([np.ones((X.shape[0], 1)), X]) @ self.w)
-
-    def predict(self, X, tau=0.5):
-        return (self.predict_proba(X) >= tau).astype(int)
-
-## Example
-X = np.array([[-2.0], [-1.0], [1.0], [2.0]])
-y = np.array([0, 0, 1, 1])
-print(LogisticRegression().fit(X, y).predict(np.array([[1.5]])))  ## [1]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -904,46 +783,6 @@ $$
 4. Substitute back → all $\xi_i$, $\mathbf{w}$, $b$ vanish; $\mathbf{x}$ appears ONLY as $\mathbf{x}_i^T\mathbf{x}_j$ → kernelizable.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class LinearSVM:
-    """Soft-margin SVM via subgradient descent on hinge loss + L2."""
-
-    def __init__(self, C=1.0, lr=1e-3, steps=2000):
-        self.C, self.lr, self.steps = C, lr, steps
-        self.w, self.b = None, 0.0
-
-    def fit(self, X, y):
-        ## y must be in {-1, +1}, NOT {0, 1}
-        y = np.where(y <= 0, -1.0, 1.0)
-        m, n = X.shape
-        self.w, self.b = np.zeros(n), 0.0
-        for _ in range(self.steps):
-            margin = y * (X @ self.w + self.b)
-            viol = margin < 1                      ## only margin violators contribute
-            ## d/dw [0.5||w||^2 + C*sum(max(0, 1 - y f(x)))]
-            dw = self.w - self.C * (y[viol] @ X[viol])
-            db = -self.C * y[viol].sum()
-            self.w -= self.lr * dw
-            self.b -= self.lr * db
-        return self
-
-    def decision_function(self, X):
-        return X @ self.w + self.b
-
-    def predict(self, X):
-        return np.sign(self.decision_function(X))
-
-## Example
-X = np.array([[-2.0, -1.0], [-1.0, -1.0], [1.0, 1.0], [2.0, 1.0]])
-y = np.array([-1, -1, 1, 1])
-print(LinearSVM().fit(X, y).predict(np.array([[1.5, 1.5]])))  ## [1.]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1148,70 +987,6 @@ $$
 - $R(T)$: Training error/impurity of $T$.
 - $\alpha\geq0$: Complexity penalty, chosen by CV.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class DecisionTreeClassifier:
-    def __init__(self, max_depth=3, min_samples_split=2):
-        self.max_depth, self.min_samples_split = max_depth, min_samples_split
-        self.tree = None
-
-    @staticmethod
-    def _gini(y):
-        if len(y) == 0:
-            return 0.0
-        p = np.bincount(y) / len(y)
-        return 1.0 - (p ** 2).sum()
-
-    def _best_split(self, X, y):
-        best = (None, None, 0.0)                   ## (feature, threshold, gain)
-        parent = self._gini(y)
-        for j in range(X.shape[1]):
-            ## midpoints between consecutive unique values are the only useful thresholds
-            vals = np.unique(X[:, j])
-            for t in (vals[:-1] + vals[1:]) / 2:
-                left = X[:, j] <= t
-                if left.sum() == 0 or (~left).sum() == 0:
-                    continue
-                wl = left.mean()
-                gain = parent - wl * self._gini(y[left]) - (1 - wl) * self._gini(y[~left])
-                if gain > best[2]:
-                    best = (j, t, gain)
-        return best
-
-    def _build(self, X, y, depth):
-        ## leaf: majority class, stored as a plain int
-        if depth >= self.max_depth or len(y) < self.min_samples_split or len(set(y)) == 1:
-            return int(np.bincount(y).argmax())
-        j, t, gain = self._best_split(X, y)
-        if j is None or gain <= 0:
-            return int(np.bincount(y).argmax())
-        left = X[:, j] <= t
-        return (j, t, self._build(X[left], y[left], depth + 1),
-                      self._build(X[~left], y[~left], depth + 1))
-
-    def fit(self, X, y):
-        self.tree = self._build(X, np.asarray(y), 0)
-        return self
-
-    def _walk(self, node, x):
-        if not isinstance(node, tuple):
-            return node
-        j, t, l, r = node
-        return self._walk(l if x[j] <= t else r, x)
-
-    def predict(self, X):
-        return np.array([self._walk(self.tree, x) for x in X])
-
-## Example: needs depth 2 -- the second split only pays off inside the right child
-X = np.array([[1.0, 1.0], [1.0, 5.0], [5.0, 1.0], [5.0, 5.0]])
-y = np.array([0, 0, 1, 0])
-print(DecisionTreeClassifier(max_depth=2).fit(X, y).predict(X))  ## [0 0 1 0]
-```
-````
 
 ```{dropdown} Table: Decision Tree Algorithms
 | | ID3 | C4.5 | CART |
@@ -1497,57 +1272,6 @@ $$
 5. → AdaBoost's reweighting is NOT a heuristic; it is exact coordinate descent on exponential loss.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class AdaBoost:
-    """Discrete AdaBoost with decision stumps."""
-
-    def __init__(self, n_rounds=20):
-        self.n_rounds = n_rounds
-        self.learners = []                        ## (feature, threshold, sign, alpha)
-
-    @staticmethod
-    def _best_stump(X, y, w):
-        best, best_err = None, np.inf
-        for j in range(X.shape[1]):
-            for t in np.unique(X[:, j]):
-                for s in (1, -1):
-                    pred = np.where(s * X[:, j] <= s * t, -1, 1)
-                    err = w[pred != y].sum()      ## WEIGHTED error, not plain error rate
-                    if err < best_err:
-                        best, best_err = (j, t, s), err
-        return best, best_err
-
-    def fit(self, X, y):
-        y = np.where(y <= 0, -1, 1)
-        w = np.full(len(y), 1 / len(y))
-        for _ in range(self.n_rounds):
-            (j, t, s), err = self._best_stump(X, y, w)
-            err = np.clip(err, 1e-10, 1 - 1e-10)  ## avoid log(0) on a perfect stump
-            alpha = 0.5 * np.log((1 - err) / err)
-            pred = np.where(s * X[:, j] <= s * t, -1, 1)
-            ## up-weight what this stump got wrong, down-weight what it got right
-            w *= np.exp(-alpha * y * pred)
-            w /= w.sum()
-            self.learners.append((j, t, s, alpha))
-        return self
-
-    def predict(self, X):
-        F = np.zeros(len(X))
-        for j, t, s, alpha in self.learners:
-            F += alpha * np.where(s * X[:, j] <= s * t, -1, 1)
-        return np.sign(F)
-
-## Example
-X = np.array([[1.0], [2.0], [3.0], [4.0], [5.0]])
-y = np.array([-1, -1, 1, 1, 1])
-print(AdaBoost(n_rounds=5).fit(X, y).predict(X))  ## [-1. -1.  1.  1.  1.]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why depth-1 stumps?*
@@ -1635,40 +1359,6 @@ Process:
 
 Special case (squared loss $L=\frac{1}{2}(y-F)^2$): $r_{it}=y_i-F_{t-1}(\mathbf{x}_i)$ → **fitting the plain residuals**.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-from sklearn.tree import DecisionTreeRegressor   ## tree is scaffolding; boosting is the point
-
-class GradientBoostingRegressor:
-    def __init__(self, n_rounds=50, lr=0.1, max_depth=2):
-        self.n_rounds, self.lr, self.max_depth = n_rounds, lr, max_depth
-        self.F0, self.trees = 0.0, []
-
-    def fit(self, X, y):
-        ## squared loss -> the optimal constant is the mean
-        self.F0 = y.mean()
-        F = np.full(len(y), self.F0)
-        for _ in range(self.n_rounds):
-            residual = y - F                     ## = -dL/dF for L = 0.5(y-F)^2
-            tree = DecisionTreeRegressor(max_depth=self.max_depth).fit(X, residual)
-            F += self.lr * tree.predict(X)       ## shrinkage: never take the full step
-            self.trees.append(tree)
-        return self
-
-    def predict(self, X):
-        return self.F0 + self.lr * sum(t.predict(X) for t in self.trees)
-
-## Example
-rng = np.random.default_rng(0)
-X = rng.uniform(-3, 3, size=(200, 1))
-y = np.sin(X[:, 0])                              ## nonlinear -> one stump can't do it
-model = GradientBoostingRegressor().fit(X, y)
-print(np.abs(model.predict(X) - y).mean() < 0.1)  ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1974,34 +1664,6 @@ Distance-weighted variant: weight neighbor $i$ by $\frac{1}{d(\mathbf{x},\mathbf
 Complexity (brute force): Train $O(1)$, Predict $O(mn)$ per query, Memory $O(mn)$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class KNNClassifier:
-    def __init__(self, k=3):
-        self.k = k
-        self.X, self.y = None, None
-
-    def fit(self, X, y):
-        ## "training" = memorizing. This is what makes KNN a lazy learner.
-        self.X, self.y = np.asarray(X), np.asarray(y)
-        return self
-
-    def predict(self, X):
-        ## (q, 1, n) - (1, m, n) -> (q, m, n) -> pairwise distances (q, m)
-        d = np.linalg.norm(X[:, None, :] - self.X[None, :, :], axis=2)
-        idx = np.argsort(d, axis=1)[:, :self.k]        ## k nearest per query
-        return np.array([np.bincount(self.y[row]).argmax() for row in idx])
-
-## Example
-X = np.array([[0.0, 0.0], [0.1, 0.1], [3.0, 3.0], [3.1, 3.1]])
-y = np.array([0, 0, 1, 1])
-print(KNNClassifier(k=3).fit(X, y).predict(np.array([[2.9, 3.0]])))  ## [1]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -2103,40 +1765,6 @@ Likelihoods:
     P(x_j|y_k)=\frac{1}{\sqrt{2\pi\sigma_{kj}^2}}\exp\left(-\frac{(x_j-\mu_{kj})^2}{2\sigma_{kj}^2}\right)
     $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class GaussianNB:
-    def __init__(self, eps=1e-9):
-        self.eps = eps
-        self.classes, self.log_prior, self.mu, self.var = None, None, None, None
-
-    def fit(self, X, y):
-        self.classes = np.unique(y)
-        ## one (mean, var) pair PER CLASS PER FEATURE -- no covariance -> the "naive" part
-        self.mu = np.array([X[y == c].mean(axis=0) for c in self.classes])
-        self.var = np.array([X[y == c].var(axis=0) for c in self.classes]) + self.eps
-        self.log_prior = np.log([np.mean(y == c) for c in self.classes])
-        return self
-
-    def _joint_log_likelihood(self, X):
-        ## (q, 1, n) against (K, n) -> (q, K, n), summed over features
-        ll = -0.5 * (np.log(2 * np.pi * self.var) +
-                     (X[:, None, :] - self.mu) ** 2 / self.var)
-        return self.log_prior + ll.sum(axis=2)   ## sum of logs == product of probs
-
-    def predict(self, X):
-        return self.classes[self._joint_log_likelihood(X).argmax(axis=1)]
-
-## Example
-X = np.array([[1.0, 1.0], [1.2, 0.9], [5.0, 5.0], [5.2, 4.8]])
-y = np.array([0, 0, 1, 1])
-print(GaussianNB().fit(X, y).predict(np.array([[5.1, 5.1]])))  ## [1]
-```
-````
 
 ```{dropdown} Table: Naive Bayes Variants
 | Variant | Feature type | Per-feature parameter | Typical use |

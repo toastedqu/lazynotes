@@ -275,37 +275,6 @@ $$
 3. Their ratio yields normalized importance weights; this ratio is why unbiased numerator/denominator estimates do not imply an unbiased final estimate.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class ImportanceSampling:
-    def __init__(self, log_joint, log_proposal):
-        self.log_joint = log_joint
-        self.log_proposal = log_proposal
-
-    def __call__(self, draws, values):
-        log_w = self.log_joint(draws) - self.log_proposal(draws)
-        values = np.asarray(values)
-        if log_w.ndim != 1 or values.shape != log_w.shape:
-            raise ValueError("Expected one log weight and value per draw")
-        if not np.any(np.isfinite(log_w)) or np.any(np.isnan(log_w) | np.isposinf(log_w)):
-            raise ValueError("Importance weights are undefined")
-        ## Normalize in log space; the unknown evidence cancels.
-        w = np.exp(log_w - np.max(log_w))
-        w /= w.sum()
-        return w @ values, 1 / (w @ w)
-
-## Example: target N(0, 1), proposal N(0, 4); constants cancel in normalized weights
-rng = np.random.default_rng(0)
-draws = rng.normal(0, 2, size=1000)
-estimate = ImportanceSampling(lambda z: -z**2 / 2, lambda z: -z**2 / 8)
-print(estimate(draws, draws**2))  ## posterior second moment, weight ESS
-assert np.allclose(estimate(np.array([-1.0, 1.0]), np.ones(2)), (1.0, 2.0))
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why are thin-tailed proposals dangerous?*
@@ -428,38 +397,6 @@ $$
 2. Swapping $\theta,\theta'$ leaves this unchanged → detailed balance.
 3. Rejected probability remains at the current state → the complete transition kernel preserves the target.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class RandomWalkMetropolis:
-    def __init__(self, log_target, initial, scale, seed=0):
-        if not np.isfinite(scale) or scale <= 0:
-            raise ValueError("Proposal scale must be finite and positive")
-        self.log_target, self.x = log_target, float(initial)
-        self.log_p = float(log_target(self.x))
-        if not np.isfinite(self.log_p):
-            raise ValueError("Initial state must have finite log density")
-        self.scale, self.rng = scale, np.random.default_rng(seed)
-
-    def step(self):
-        proposal = self.x + self.rng.normal(0, self.scale)
-        log_p = float(self.log_target(proposal))
-        if np.isnan(log_p) or np.isposinf(log_p):
-            raise ValueError("Invalid proposed log density")
-        ## -Exponential(1) has the same law as log Uniform(0, 1).
-        if -self.rng.exponential() < min(0.0, log_p - self.log_p):
-            self.x, self.log_p = proposal, log_p
-        return self.x
-
-## Example: retain repeated states after rejection
-chain = RandomWalkMetropolis(lambda z: -z**2 / 2, initial=0, scale=1)
-draws = np.array([chain.step() for _ in range(1000)])
-print(draws.shape)  ## (1000,); diagnose mixing before using summaries
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -756,39 +693,6 @@ $$
 - Reverse-KL-optimal independent Gaussian factors each have variance $1-\rho^2$, not $1$.
 - Mean-field removes covariance and, in this example, understates marginal uncertainty increasingly as $|\rho|$ grows.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class MeanFieldGaussian(nn.Module):
-    def __init__(self, dim):
-        super().__init__()
-        self.mean = nn.Parameter(torch.zeros(dim))
-        self.log_std = nn.Parameter(torch.zeros(dim))
-
-    def forward(self, log_joint, samples):
-        q = torch.distributions.Normal(self.mean, self.log_std.exp())
-        ## Reparameterized draws let gradients pass through the sampled weights.
-        theta = self.mean + self.log_std.exp() * torch.randn(
-            samples, self.mean.numel(), device=self.mean.device, dtype=self.mean.dtype
-        )
-        log_q = q.log_prob(theta).sum(dim=-1)
-        return (log_joint(theta) - log_q).mean()
-
-## Example: one ascent step toward a shifted unit Gaussian target
-q = MeanFieldGaussian(2)
-target = torch.distributions.Normal(torch.tensor([1.0, -1.0]), torch.ones(2))
-optimizer = torch.optim.SGD(q.parameters(), lr=0.01)
-optimizer.zero_grad()
-elbo = q(lambda theta: target.log_prob(theta).sum(dim=-1), samples=16)
-(-elbo).backward()
-optimizer.step()
-print(q.mean.shape)  ## torch.Size([2]); one update, not a converged fit
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

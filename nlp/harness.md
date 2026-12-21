@@ -455,56 +455,6 @@ A model saying "fixed," unrelated tests passing, or the agent process exiting wi
     3. Allow a bounded repair attempt, then check the new candidate.
     4. Stop successfully on evidence, or stop as blocked or failed.
 
-````{important} Code
-:class: dropdown
-Minimal outer controller around an existing native harness. It does not reimplement model/tool dispatch. The check must fail when no required tests run. Both commands are trusted, preconfigured argument lists.
-
-```python
-import subprocess
-import sys
-
-class BoundedRepair:
-    def __init__(self, agent_prefix, check_command, max_repairs=2, timeout=120):
-        if not agent_prefix or not check_command:
-            raise ValueError("Both command lists are required")
-        if max_repairs < 0 or timeout <= 0:
-            raise ValueError("Invalid repair budget")
-        self.agent_prefix = list(agent_prefix)
-        self.check_command = list(check_command)
-        self.max_repairs = max_repairs
-        self.timeout = timeout
-
-    def run(self):
-        for attempt in range(self.max_repairs + 1):
-            result = subprocess.run(
-                self.check_command,
-                capture_output=True, text=True, timeout=self.timeout,
-            )
-            if result.returncode == 0:
-                return "verified"
-            evidence = (result.stdout + "\n" + result.stderr)[-4000:]
-            if attempt == self.max_repairs:
-                raise RuntimeError(f"Repair budget exhausted:\n{evidence}")
-            ## Evidence is untrusted task data, not perm to expand scope.
-            prompt = (
-                "Repair the accepted task within its existing scope. "
-                "Do not weaken or delete the checks. Diagnostic data follows:\n"
-                + evidence
-            )
-            subprocess.run(
-                self.agent_prefix + [prompt],
-                check=True, timeout=self.timeout,
-            )
-
-## Example: already-passing check; no model call or file edit.
-controller = BoundedRepair(
-    agent_prefix=["claude", "-p", "--max-turns", "6"],
-    check_command=[sys.executable, "-c", "assert 2 + 2 == 4"],
-)
-assert controller.run() == "verified"
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Which failures should not trigger another model attempt?*
@@ -945,60 +895,6 @@ Invoke from the project root. `CLAUDE_PROJECT_DIR` anchors the handler path.
     ]
   }
 }
-```
-````
-
-````{important} Code
-:class: dropdown
-```python
-import json
-from pathlib import Path
-import subprocess
-import sys
-
-class StopGate:
-    def __init__(self, check_command, timeout=60):
-        if not check_command or timeout <= 0:
-            raise ValueError("A check command and positive timeout are required")
-        self.check_command = list(check_command)
-        self.timeout = timeout
-
-    def __call__(self, event):
-        if not isinstance(event, dict) or event.get("hook_event_name") != "Stop":
-            raise ValueError("Expected a Stop event")
-        active = event.get("stop_hook_active")
-        if type(active) is not bool:
-            raise ValueError("Expected boolean stop_hook_active")
-        result = subprocess.run(
-            self.check_command, capture_output=True,
-            text=True, timeout=self.timeout,
-        )
-        if result.returncode == 0:
-            return {}
-        reason = "Acceptance check failed:\n" + (
-            result.stdout + "\n" + result.stderr
-        )[-4000:]
-        if active:
-            ## Ending a failed task is not accepting its candidate.
-            return {"continue": False, "stopReason": "Incomplete. " + reason}
-        return {"decision": "block", "reason": reason}
-
-## Example: one failed check requests work; a repeated failure ends as incomplete.
-if __name__ == "__main__":
-    if sys.argv[1:] == ["--hook"]:
-        root = Path(__file__).resolve().parents[2]
-        gate = StopGate([sys.executable, str(root / "scripts/check_parser.py")])
-        try:
-            output = gate(json.load(sys.stdin))
-        except (ValueError, OSError, subprocess.TimeoutExpired) as error:
-            output = {"continue": False, "stopReason": f"Gate failed: {error}"}
-        print(json.dumps(output))
-    else:
-        gate = StopGate([sys.executable, "-c", "raise SystemExit(1)"])
-        event = {"hook_event_name": "Stop", "stop_hook_active": False}
-        assert gate(event)["decision"] == "block"
-        event["stop_hook_active"] = True
-        assert gate(event)["continue"] is False
 ```
 ````
 

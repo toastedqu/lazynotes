@@ -364,33 +364,6 @@ $$
 - Sequential batches give the same result as one batch: success/failure counts add.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class BetaBernoulli:
-    def __init__(self, a, b):
-        if not (np.isfinite(a) and np.isfinite(b) and a > 0 and b > 0):
-            raise ValueError("Beta shapes must be finite and positive")
-        self.a, self.b = float(a), float(b)
-
-    def step(self, y):
-        y = np.asarray(y)
-        if y.ndim != 1 or not np.all((y == 0) | (y == 1)):
-            raise ValueError("Expected a vector of binary observations")
-        self.a += y.sum()
-        self.b += y.size - y.sum()
-        return self.a / (self.a + self.b)
-
-## Example
-model = BetaBernoulli(2, 2)
-mean = model.step([1] * 7 + [0] * 3)
-assert np.isclose(mean, 9 / 14)
-print(mean)
-```
-````
-
 ```{dropdown} Table: Conjugate Updates
 | Sampling model | Prior | Posterior |
 |:--|:--|:--|
@@ -677,40 +650,6 @@ $$
 3. Complete the square → $(\boldsymbol{\beta}-\mathbf{b}_m)^\top V_m^{-1}(\boldsymbol{\beta}-\mathbf{b}_m)$ plus a constant.
 4. A linear function of Gaussian coefficients is Gaussian; independent Gaussian observation noise adds variances.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class BayesianLinearRegression:
-    def __init__(self, prior_mean, prior_cov, noise_var):
-        self.b0 = np.asarray(prior_mean, dtype=float)
-        self.v0 = np.asarray(prior_cov, dtype=float)
-        if not np.isfinite(noise_var) or noise_var <= 0:
-            raise ValueError("noise_var must be finite and positive")
-        self.noise_var = noise_var
-
-    def __call__(self, x, y, x_new):
-        x, y, x_new = map(np.asarray, (x, y, x_new))
-        eye = np.eye(self.b0.size)
-        prior_precision = np.linalg.solve(self.v0, eye)
-        precision = prior_precision + x.T @ x / self.noise_var
-        rhs = prior_precision @ self.b0 + x.T @ y / self.noise_var
-        mean = np.linalg.solve(precision, rhs)
-        ## Solve against test vectors rather than explicitly invert precision.
-        projected_cov = np.linalg.solve(precision, x_new.T)
-        variance = self.noise_var + np.sum(x_new.T * projected_cov, axis=0)
-        return x_new @ mean, variance
-
-## Example: intercept-only model, prior variance = noise variance = 1
-model = BayesianLinearRegression([0.0], [[1.0]], 1.0)
-mean, variance = model(np.ones((2, 1)), [1.0, 1.0], np.ones((1, 1)))
-assert np.allclose(mean, [2 / 3])
-assert np.allclose(variance, [4 / 3])
-print(mean, variance)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1867,33 +1806,6 @@ $$
 
     with either action allowed at equality.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class BayesAction:
-    def __init__(self, losses):
-        self.losses = np.asarray(losses, dtype=float)  ## [actions, states]
-        if self.losses.ndim != 2 or min(self.losses.shape) == 0 or not np.isfinite(self.losses).all():
-            raise ValueError("Expected a nonempty finite loss matrix")
-
-    def __call__(self, probabilities):
-        p = np.asarray(probabilities, dtype=float)
-        if p.shape != (self.losses.shape[1],) or np.any(p < 0) or not np.isclose(p.sum(), 1):
-            raise ValueError("Expected state probabilities summing to one")
-        risk = self.losses @ p
-        return int(np.argmin(risk)), risk
-
-## Example: false negative costs 4, false positive costs 1
-decision = BayesAction([[0, 4], [1, 0]])
-action, risk = decision([0.7, 0.3])
-assert action == 1
-assert np.allclose(risk, [1.2, 0.7])
-print(action, risk)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

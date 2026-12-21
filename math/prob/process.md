@@ -279,35 +279,6 @@ $$
 - $l$: Intermediate state at time $t+a$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class MarkovChain:
-    def __init__(self, P, seed=0):
-        self.P = np.asarray(P, dtype=float)
-        assert np.allclose(self.P.sum(axis=1), 1), "rows must sum to 1"
-        self.rng = np.random.default_rng(seed)
-
-    def sample(self, x0, n):
-        ## next state depends only on the curr state -> 1 row lookup per step
-        path = [x0]
-        for _ in range(n):
-            path.append(self.rng.choice(len(self.P), p=self.P[path[-1]]))
-        return np.array(path)
-
-    def distribution(self, pi0, n):
-        ## row vector times P^n (Chapman-Kolmogorov)
-        return np.asarray(pi0, dtype=float) @ np.linalg.matrix_power(self.P, n)
-
-## Example: 0 = sunny, 1 = rainy
-mc = MarkovChain([[0.9, 0.1], [0.5, 0.5]])
-print(mc.sample(0, 10).shape)          ## (11,)
-print(mc.distribution([1, 0], 50))     ## ~[0.8333 0.1667]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Does Markov mean the future is independent of the past?*
@@ -459,27 +430,6 @@ $$
 4. PageRank score of page $i$ = $\pi_i$. Power iteration error shrinks by a factor $\le\alpha$ per step (in $L_1$). Common $\alpha=0.85$.
 - Dangling page (no out-links) → replace its row by uniform.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class StationaryDistribution:
-    def __call__(self, P):
-        P = np.asarray(P, dtype=float)
-        S = len(P)
-        ## (P^T - I) pi^T = 0 has rank S-1 (irreducible) -> replace 1 redundant row by sum(pi) = 1
-        A = P.T - np.eye(S)
-        A[-1] = 1.0
-        b = np.zeros(S)
-        b[-1] = 1.0
-        return np.linalg.solve(A, b)
-
-## Example: weather chain from Markov Chain above
-print(StationaryDistribution()([[0.9, 0.1], [0.5, 0.5]]))   ## [0.8333 0.1667]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -667,26 +617,6 @@ $$
 - HT needs only 4 flips ← after an H, a miss (H) keeps the progress.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class AbsorbingChain:
-    def __init__(self, Q, R):
-        Q, R = np.asarray(Q, dtype=float), np.asarray(R, dtype=float)
-        ## N[i, j] = expected #visits to transient j from transient i = sum_n Q^n
-        self.N = np.linalg.inv(np.eye(len(Q)) - Q)
-        self.steps = self.N.sum(axis=1)    ## expected time to absorption
-        self.absorb = self.N @ R           ## P(absorbed in each absorbing state)
-
-## Example: flip until HH; transient = {no progress, last flip H}, absorbing = {HH}
-chain = AbsorbingChain(Q=[[0.5, 0.5], [0.5, 0.0]], R=[[0.0], [0.5]])
-print(chain.steps)    ## [6. 4.]
-print(chain.absorb.ravel())   ## [1. 1.]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does HH take longer than HT?*
@@ -769,51 +699,6 @@ $$
 - $v$: Observation symbol.
 - Cost: $O(T|\mathcal{S}|^2)$ for forward, backward & Viterbi, vs $O(|\mathcal{S}|^T)$ brute force.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class HMM:
-    def __init__(self, pi0, P, B):
-        ## pi0: (S,) initial; P: (S, S) transitions; B: (S, V) emission probs
-        self.pi0, self.P, self.B = (np.asarray(a, dtype=float) for a in (pi0, P, B))
-
-    def log_likelihood(self, y):
-        ## forward algorithm; renormalize every step -> no underflow on long sequences
-        alpha = self.pi0 * self.B[:, y[0]]
-        log_p = 0.0
-        for t in range(1, len(y)):
-            c = alpha.sum()
-            if c == 0:                         ## prefix impossible under the model
-                return -np.inf
-            log_p += np.log(c)
-            alpha = (alpha / c @ self.P) * self.B[:, y[t]]
-        return log_p + np.log(alpha.sum())
-
-    def viterbi(self, y):
-        ## same recursion as forward, but max instead of sum (in log space)
-        with np.errstate(divide="ignore"):
-            lP, lB = np.log(self.P), np.log(self.B)
-            delta = np.log(self.pi0) + lB[:, y[0]]
-        back = []
-        for t in range(1, len(y)):
-            scores = delta[:, None] + lP             ## (S_prev, S_next)
-            back.append(scores.argmax(axis=0))
-            delta = scores.max(axis=0) + lB[:, y[t]]
-        path = [int(delta.argmax())]
-        for bp in reversed(back):
-            path.append(int(bp[path[-1]]))
-        return path[::-1]
-
-## Example: 2 hidden states, 2 symbols
-hmm = HMM(pi0=[0.5, 0.5], P=[[0.9, 0.1], [0.1, 0.9]], B=[[0.8, 0.2], [0.2, 0.8]])
-y = [0, 0, 1, 1, 1]
-print(hmm.log_likelihood(y))   ## a negative scalar
-print(hmm.viterbi(y))          ## [0, 0, 1, 1, 1]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -965,43 +850,6 @@ $$
 - Posterior: $\hat{z}_{1\mid 1}=0+0.5\cdot 2=1$, $\Sigma_{1\mid 1}=(1-0.5)\cdot 2=1$.
 - $\Sigma_{1\mid 1}=\Sigma_{0\mid 0}$ → already at steady state: $K_t=0.5$ $\forall t$, independent of the data.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class KalmanFilter:
-    def __init__(self, A, H, Q, R, z0, Sigma0):
-        self.A, self.H, self.Q, self.R = A, H, Q, R
-        self.z, self.Sigma = z0, Sigma0                  ## posterior mean & cov at t-1
-
-    def predict(self):
-        ## push the Gaussian through linear dynamics; Q adds process uncertainty
-        self.z = self.A @ self.z
-        self.Sigma = self.A @ self.Sigma @ self.A.T + self.Q
-
-    def update(self, y):
-        e = y - self.H @ self.z                          ## innovation: surprise in the obs
-        S = self.H @ self.Sigma @ self.H.T + self.R
-        K = np.linalg.solve(S, self.H @ self.Sigma).T    ## K = Sigma H^T S^{-1}, no explicit inverse
-        self.z = self.z + K @ e
-        I_KH = np.eye(len(self.z)) - K @ self.H
-        ## Joseph form: same value, better preserves symmetric PSD under round-off
-        self.Sigma = I_KH @ self.Sigma @ I_KH.T + K @ self.R @ K.T
-        return self.z, self.Sigma
-
-## Example: constant velocity, state = (position, velocity), observe position only
-kf = KalmanFilter(A=np.array([[1.0, 1.0], [0.0, 1.0]]), H=np.array([[1.0, 0.0]]),
-                  Q=0.1 * np.eye(2), R=np.array([[1.0]]),
-                  z0=np.array([0.0, 1.0]), Sigma0=np.eye(2))
-kf.predict()                                ## prior mean (1, 1)
-z, Sigma = kf.update(np.array([2.0]))
-print(z.round(3))       ## [1.677 1.323] -> velocity also corrected via pos-vel covariance
-print(Sigma.round(3))   ## [[0.677 0.323]
-                        ##  [0.323 0.777]]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1357,31 +1205,6 @@ Properties:
 - **Inhomogeneous**: rate $\lambda(t)$ → $N_t\sim\text{Pois}\left(\int_0^t\lambda(s)ds\right)$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class PoissonProcess:
-    def __init__(self, rate, seed=0):
-        self.rate, self.rng = rate, np.random.default_rng(seed)
-
-    def sample(self, T):
-        ## interarrival gaps are iid Exp(rate) -> cumulative sums = arrival times
-        times = []
-        t = self.rng.exponential(1 / self.rate)
-        while t < T:
-            times.append(t)
-            t += self.rng.exponential(1 / self.rate)
-        return np.array(times)
-
-## Example
-pp = PoissonProcess(rate=2.0)
-counts = [len(pp.sample(T=10.0)) for _ in range(2000)]
-print(np.mean(counts), np.var(counts))   ## both ~ rate * T = 20
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What is the inspection (bus) paradox?*
@@ -1465,40 +1288,6 @@ $$
 - $\rho\to1$ → delay explodes ← why servers must not run near 100% utilization.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class CTMC:
-    def __init__(self, Q, seed=0):
-        self.Q = np.asarray(Q, dtype=float)
-        assert np.allclose(self.Q.sum(axis=1), 0), "generator rows must sum to 0"
-        self.rng = np.random.default_rng(seed)
-
-    def sample(self, x0, T):
-        ## Gillespie: Exp(q_i) holding time, then jump w.p. q_ij / q_i
-        t, x, path = 0.0, x0, [(0.0, x0)]
-        while True:
-            rate = -self.Q[x, x]
-            if rate == 0:                          ## absorbing state
-                return path
-            t += self.rng.exponential(1 / rate)
-            if t >= T:
-                return path
-            jump = self.Q[x].clip(min=0) / rate    ## drops the negative diagonal
-            x = self.rng.choice(len(self.Q), p=jump)
-            path.append((t, x))
-
-## Example: on/off switch, pi = (2/3, 1/3)
-T = 1000.0
-path = CTMC([[-1.0, 1.0], [2.0, -2.0]]).sample(0, T)
-ends = [t for t, _ in path[1:]] + [T]
-frac0 = sum(t1 - t0 for (t0, x), t1 in zip(path, ends) if x == 0) / T
-print(frac0)   ## ~0.667
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why exponential holding times?*
@@ -1560,28 +1349,6 @@ Properties:
     - Tail $\sim t^{-1/2}$ → infinite mean.
 - $d$-dim Brownian motion: $d$ independent coordinates.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class BrownianMotion:
-    def __init__(self, seed=0):
-        self.rng = np.random.default_rng(seed)
-
-    def sample(self, T, n_steps, dim=1):
-        dt = T / n_steps
-        ## independent N(0, dt) increments -> std scales as sqrt(dt), not dt
-        dW = self.rng.normal(0.0, np.sqrt(dt), size=(n_steps, dim))
-        return np.vstack([np.zeros((1, dim)), np.cumsum(dW, axis=0)])
-
-## Example
-W = BrownianMotion().sample(T=1.0, n_steps=100_000)
-print(W.shape)                           ## (100001, 1)
-print((np.diff(W, axis=0) ** 2).sum())   ## quadratic variation ~ T = 1.0
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1728,34 +1495,6 @@ $$
 - Milstein (scalar): add $\frac12g\,\partial_xg\left((\Delta W_k)^2-\Delta\right)$ → strong order 1 under smoothness.
     - Multi-dim noise → may need iterated Itô integrals (Lévy areas).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class EulerMaruyama:
-    def __init__(self, f, g, seed=0):
-        self.f, self.g = f, g                  ## drift f(x, t), diffusion g(x, t) (scalar/diagonal)
-        self.rng = np.random.default_rng(seed)
-
-    def solve(self, x0, T, n_steps):
-        dt = T / n_steps
-        x = np.array(x0, dtype=float)
-        for k in range(n_steps):
-            t = k * dt
-            ## Brownian increment ~ N(0, dt): sqrt(dt) is the only change from Euler for ODEs
-            dW = self.rng.normal(0.0, np.sqrt(dt), size=x.shape)
-            x = x + self.f(x, t) * dt + self.g(x, t) * dW
-        return x
-
-## Example: OU process dX = -theta X dt + sigma dW, 10k paths in parallel
-theta, sigma = 1.0, 0.5
-em = EulerMaruyama(lambda x, t: -theta * x, lambda x, t: sigma)
-xT = em.solve(np.zeros(10_000), T=5.0, n_steps=500)
-print(xT.var())   ## ~ sigma^2 / (2 theta) = 0.125
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1930,30 +1669,6 @@ $$
 2. $p\propto e^{-U}$ → $\nabla p=-p\nabla U$.
 3. → flux $p\nabla U+\nabla p=0$ → $\partial_tp=0$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class LangevinSampler:
-    def __init__(self, score, step, seed=0):
-        self.score, self.step = score, step    ## score(x) = grad log p(x)
-        self.rng = np.random.default_rng(seed)
-
-    def sample(self, x0, n_iters):
-        x = np.array(x0, dtype=float)
-        for _ in range(n_iters):
-            ## half-step up log p + noise of variance step -> stationary ~ p as step -> 0
-            noise = self.rng.normal(size=x.shape)
-            x = x + 0.5 * self.step * self.score(x) + np.sqrt(self.step) * noise
-        return x
-
-## Example: target N(2, 1) -> score = -(x - 2); normalizer never needed
-xs = LangevinSampler(lambda x: -(x - 2.0), step=0.01).sample(np.zeros(10_000), 5_000)
-print(xs.mean(), xs.var())   ## ~2.0, ~1 / (1 - step / 4) = 1.0025
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

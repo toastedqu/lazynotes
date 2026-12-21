@@ -412,45 +412,6 @@ Properties (i.i.d., well-specified, regular):
 - **Normal**: $\hat\mu=\bar X_n$, $\hat\sigma^2=\frac1n\sum_i(X_i-\bar X_n)^2$ → biased by $-\sigma^2/n$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class MLE:
-    def __init__(self, log_f, theta0):
-        self.log_f = log_f                                ## log f(x; theta), vectorized over x
-        self.theta = theta0.clone().requires_grad_(True)
-
-    def nll(self, theta, x):
-        return -self.log_f(x, theta).sum()                ## -ell(theta): i.i.d. -> sum of logs
-
-    def fit(self, x, steps=100):
-        opt = torch.optim.LBFGS([self.theta], max_iter=steps, line_search_fn="strong_wolfe")
-        def closure():
-            opt.zero_grad()
-            loss = self.nll(self.theta, x)
-            loss.backward()
-            return loss
-        opt.step(closure)                                 ## argmax ell = argmin NLL
-        theta_hat = self.theta.detach()
-        ## observed information J_n = Hessian of the NLL at the peak; Cov(theta_hat) ~ J_n^{-1}
-        J = torch.autograd.functional.hessian(lambda t: self.nll(t, x), theta_hat)
-        se = torch.linalg.inv(J).diagonal().sqrt()
-        return theta_hat, se
-
-## Example: Normal, theta = (mu, log sigma) -> log keeps sigma > 0 during optimization
-def log_normal(x, theta):
-    mu, log_sigma = theta
-    return torch.distributions.Normal(mu, log_sigma.exp()).log_prob(x)
-
-x = torch.tensor([1., 2., 3., 4., 5.], dtype=torch.float64)
-theta_hat, se = MLE(log_normal, torch.zeros(2, dtype=torch.float64)).fit(x)
-print(theta_hat[0], theta_hat[1].exp())  ## ~3.0, ~1.414 = sqrt(10/5): divide by n, not n-1
-print(se)                                ## ~[0.632, 0.316] = [sigma_hat/sqrt(n), 1/sqrt(2n)]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Regularity conditions?*
@@ -936,37 +897,6 @@ Two error sources:
 1. $P(X_i\notin\text{resample})=(1-\frac1n)^n\to e^{-1}\approx0.368$.
 2. → each resample holds $\approx63.2\%$ of the distinct points. Rest = duplicates.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class Bootstrap:
-    def __init__(self, stat, B=2000, seed=0):
-        self.stat = stat                                   ## statistic T: sample -> scalar
-        self.B = B
-        self.rng = np.random.default_rng(seed)
-
-    def __call__(self, x, alpha=0.05):
-        n = len(x)
-        ## B resamples of size n, WITH replacement = i.i.d. draws from the empirical dist
-        idx = self.rng.integers(0, n, size=(self.B, n))
-        theta_star = np.array([self.stat(x[i]) for i in idx])          ## [B]
-        se = theta_star.std(ddof=1)                                    ## bootstrap SE
-        lo, hi = np.quantile(theta_star, [alpha / 2, 1 - alpha / 2])   ## percentile CI
-        return se, (lo, hi)
-
-## Example: median of a skewed sample -> no simple SE formula
-x = np.random.default_rng(1).exponential(scale=1.0, size=50)
-se, ci = Bootstrap(np.median)(x)
-print(se, ci)          ## se of order 1/sqrt(50) ~ 0.14 (asymptotic SE of the Exp(1) median)
-
-## Sanity check: for the mean, ideal bootstrap SE = plug-in sigma_hat / sqrt(n) (ddof=0)
-se_mean, _ = Bootstrap(np.mean)(x)
-print(se_mean, x.std(ddof=0) / np.sqrt(len(x)))   ## ~equal
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1573,30 +1503,6 @@ $$
 5. Bounds: Cauchy–Schwarz → $\nu\le(n_1-1)+(n_2-1)$; denominator $\le(s_X^2/n_1+s_Y^2/n_2)^2/\min(n_1-1,n_2-1)$ → lower bound.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-from scipy import stats
-
-class WelchTTest:
-    def __call__(self, x, y):
-        n1, n2 = len(x), len(y)
-        ## variance of each sample mean, unpooled (ddof=1 -> s^2)
-        a, b = x.var(ddof=1) / n1, y.var(ddof=1) / n2
-        t = (x.mean() - y.mean()) / np.sqrt(a + b)
-        ## Welch-Satterthwaite: moment-match a + b to a scaled chi^2
-        nu = (a + b) ** 2 / (a ** 2 / (n1 - 1) + b ** 2 / (n2 - 1))
-        p = 2 * stats.t.sf(abs(t), nu)  ## two-sided
-        return t, nu, p
-
-## Example
-x = np.array([5.1, 4.9, 5.6, 5.8, 6.0, 5.4])
-y = np.array([4.2, 6.5, 3.1, 5.9, 4.0])
-print(WelchTTest()(x, y))  ## t ≈ 1.11, nu ≈ 4.59, p ≈ 0.32
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why use it as the default?*
@@ -1719,27 +1625,6 @@ $$
 - Two-proportion pooled $z$: $\hat p=0.25$, SE $=\sqrt{0.25\cdot0.75\cdot(2/100)}\approx0.0612$ → $z\approx1.633$ → $z^2\approx2.667=X^2$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-from scipy import stats
-
-class ChiSquaredIndependence:
-    def __call__(self, O):
-        n = O.sum()
-        ## H0 independence -> expected = row total * col total / n
-        E = np.outer(O.sum(axis=1), O.sum(axis=0)) / n
-        x2 = ((O - E) ** 2 / E).sum()
-        df = (O.shape[0] - 1) * (O.shape[1] - 1)
-        return x2, df, stats.chi2.sf(x2, df)
-
-## Example: rows = treatment / control, cols = converted / not
-O = np.array([[30, 70], [20, 80]])
-print(ChiSquaredIndependence()(O))  ## (2.667, 1, 0.102)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *How does the $2\times2$ test relate to the two-proportion $z$-test?*
@@ -1809,37 +1694,6 @@ $$
 
 - $+1$: observed labeling is one of the permutations → $P_{H_0}(p\le\alpha)\le\alpha$ for any $B$; $p\ne0$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class PermutationTest:
-    def __init__(self, B=9999, seed=0):
-        self.B = B
-        self.rng = np.random.default_rng(seed)
-
-    def stat(self, x, y):
-        return abs(x.mean() - y.mean())  ## two-sided diff in means
-
-    def __call__(self, x, y):
-        ## H0 -> labels exchangeable -> pool, then relabel at random
-        w = np.concatenate([x, y])
-        t_obs = self.stat(x, y)
-        count = 0
-        for _ in range(self.B):
-            w_perm = self.rng.permutation(w)
-            count += self.stat(w_perm[:len(x)], w_perm[len(x):]) >= t_obs
-        ## +1: observed labeling counts as one permutation -> valid, never 0
-        return (1 + count) / (self.B + 1)
-
-## Example
-x = np.array([2.1, 3.4, 2.9, 3.8])
-y = np.array([1.2, 1.9, 2.4])
-print(PermutationTest()(x, y))  ## ≈ 0.086 (exact: 3 of 35 splits)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -2049,32 +1903,6 @@ $$
 - $k=4$ → reject $H_{(1)},\dots,H_{(4)}$, also $H_{(3)}$ ← step-up.
 - Bonferroni ($0.01$) & Holm → reject 2.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class BenjaminiHochberg:
-    def __init__(self, q=0.05):
-        self.q = q
-
-    def __call__(self, p):
-        m = len(p)
-        order = np.argsort(p)
-        ## compare i-th smallest p-value to i*q/m
-        below = p[order] <= np.arange(1, m + 1) * self.q / m
-        ## step-up: LARGEST i that passes, not the first failure
-        k = below.nonzero()[0].max() + 1 if below.any() else 0
-        reject = np.zeros(m, dtype=bool)
-        reject[order[:k]] = True
-        return reject
-
-## Example
-p = np.array([0.039, 0.001, 0.6, 0.008, 0.035])
-print(BenjaminiHochberg(0.05)(p))  ## [ True  True False  True  True]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -2309,33 +2137,6 @@ $$
 - $\rho=0.9$ → factor $0.19$ → ≈ 5× fewer users.
 - Bing (paper): ≈50% variance reduction w/ 1 week of pre-period data; revenue-per-user $<5\%$ ← low pre/post correlation.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class CUPED:
-    def __call__(self, y_t, x_t, y_c, x_c):
-        x, y = np.concatenate([x_t, x_c]), np.concatenate([y_t, y_c])
-        ## one pooled theta for both arms -> E[X] term cancels in the difference
-        theta = np.cov(x, y)[0, 1] / x.var(ddof=1)
-        ## remove what each unit's pre-period predicts
-        adj_t = y_t - theta * (x_t - x.mean())
-        adj_c = y_c - theta * (x_c - x.mean())
-        delta = adj_t.mean() - adj_c.mean()
-        se = np.sqrt(adj_t.var(ddof=1) / len(adj_t) + adj_c.var(ddof=1) / len(adj_c))
-        return delta, se
-
-## Example: Var(X)=9, noise var=1 -> rho^2 = 0.9; true effect 0.5
-rng = np.random.default_rng(0)
-n = 1000
-x_t, x_c = rng.normal(10, 3, n), rng.normal(10, 3, n)
-y_t, y_c = x_t + rng.normal(0.5, 1, n), x_c + rng.normal(0.0, 1, n)
-raw_se = np.sqrt(y_t.var(ddof=1) / n + y_c.var(ddof=1) / n)
-print(CUPED()(y_t, x_t, y_c, x_c), raw_se)  ## delta ≈ 0.5, se ≈ 0.045 vs. raw se ≈ 0.14
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

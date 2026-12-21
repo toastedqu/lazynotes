@@ -603,47 +603,6 @@ $$
 - Decision weights need not sum to 1.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class CumulativeProspectTheory:
-    def __init__(self, alpha=0.88, beta=0.88, lam=2.25, gamma=0.61, delta=0.69):
-        self.alpha, self.beta, self.lam = alpha, beta, lam
-        self.gamma, self.delta = gamma, delta
-
-    def v(self, x):
-        ## concave for gains; convex & lam-times steeper for losses
-        return np.where(x >= 0, np.abs(x) ** self.alpha, -self.lam * np.abs(x) ** self.beta)
-
-    @staticmethod
-    def w(p, c):
-        p = np.clip(p, 0.0, 1.0)  ## guard float error in cumulative sums
-        return p ** c / (p ** c + (1 - p) ** c) ** (1 / c)
-
-    def __call__(self, x, p):
-        order = np.argsort(x)
-        x, p = np.asarray(x, float)[order], np.asarray(p, float)[order]
-        pi = np.zeros_like(p)
-        ## gains: weight P(X >= x_i) minus P(X > x_i), ranked from the best outcome down
-        dec = np.cumsum(p[::-1])[::-1]
-        g = x > 0
-        pi[g] = self.w(dec[g], self.gamma) - self.w(dec[g] - p[g], self.gamma)
-        ## losses: weight P(X <= x_i) minus P(X < x_i), ranked from the worst outcome up
-        cum = np.cumsum(p)
-        l = x < 0
-        pi[l] = self.w(cum[l], self.delta) - self.w(cum[l] - p[l], self.delta)
-        return float(np.sum(pi * self.v(x)))
-
-## Example
-cpt = CumulativeProspectTheory()
-print(round(cpt([-100, 100], [0.5, 0.5]), 1))                  ## -34.6 -> reject fair coin flip
-print(round(cpt([0, 100], [0.99, 0.01]), 2), cpt([1], [1]))    ## 3.18 > 1.0 -> buy the lottery
-print(round(cpt([-100, 0], [0.01, 0.99]), 2), cpt([-1], [1]))  ## -5.14 < -2.25 -> buy insurance
-```
-````
-
 ```{dropdown} Table: Fourfold Pattern of Risk Attitudes
 | | Gains | Losses |
 |:--|:--|:--|
@@ -970,38 +929,6 @@ $k=0.2$ per day:
 - $100 in 30 days ($V\approx14.3$) vs $110 in 31 days ($V\approx15.3$) → wait for $110.
 - Same 1-day gap, opposite choice.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class TemporalDiscounting:
-    def __init__(self, kind="hyperbolic", k=0.2, delta=0.999, beta=0.7):
-        self.kind, self.k, self.delta, self.beta = kind, k, delta, beta
-
-    def __call__(self, amount, delay):
-        delay = np.asarray(delay, float)
-        if self.kind == "exponential":
-            return amount * self.delta ** delay
-        if self.kind == "hyperbolic":
-            return amount / (1 + self.k * delay)
-        ## quasi-hyperbolic: one extra beta penalty on everything not "now"
-        return amount * np.where(delay == 0, 1.0, self.beta * self.delta ** delay)
-
-    def prefers_later(self, ss, ll, front_delay, gap=1):
-        ## shift both rewards by the same front_delay; only the gap stays fixed
-        return self(ll, front_delay + gap) > self(ss, front_delay)
-
-## Example: $100 vs $110 one day later, decided now vs 30 days ahead
-for kind in ["exponential", "hyperbolic", "quasi"]:
-    d = TemporalDiscounting(kind)
-    print(kind, d.prefers_later(100, 110, 0), d.prefers_later(100, 110, 30))
-## exponential True True    -> consistent
-## hyperbolic False True    -> reversal
-## quasi False True         -> reversal (only choices that involve "now")
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1336,40 +1263,6 @@ $$
 - $a$ ⬆️ → accuracy ⬆️ & RT ⬆️ → speed–accuracy tradeoff in 1 param.
 - Full model adds across-trial variability in $\mu$, $z$ & $t_0$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class DriftDiffusionModel:
-    def __init__(self, mu=1.0, a=2.0, z=None, s=1.0, t0=0.3, dt=1e-3):
-        self.mu, self.a, self.s, self.t0, self.dt = mu, a, s, t0, dt
-        self.z = a / 2 if z is None else z  ## unbiased start = midpoint
-
-    def __call__(self, n_trials, seed=0):
-        rng = np.random.default_rng(seed)
-        x = np.full(n_trials, self.z)
-        t = np.zeros(n_trials)
-        upper = np.zeros(n_trials, dtype=bool)
-        active = np.ones(n_trials, dtype=bool)
-        while active.any():
-            ## Euler-Maruyama step: drift*dt + noise with variance s^2*dt
-            x[active] += self.mu * self.dt + self.s * np.sqrt(self.dt) * rng.standard_normal(active.sum())
-            t[active] += self.dt
-            hit_up, hit_lo = active & (x >= self.a), active & (x <= 0)
-            upper |= hit_up
-            active &= ~(hit_up | hit_lo)
-        return upper, t + self.t0  ## RT = decision time + non-decision time
-
-## Example
-upper, rt = DriftDiffusionModel()(5000)
-print(upper.mean())                      ## ~0.88 (closed form 1/(1+e^-2) = 0.881)
-print(rt.mean())                         ## ~1.09 (closed form 0.3 + tanh(1) = 1.06; Euler step adds slight bias)
-print(np.median(rt) < rt.mean())         ## True -> right-skewed RT distribution
-print(rt[upper].mean(), rt[~upper].mean())  ## ~equal: pure DDM w/ z=a/2 predicts equal correct & error RTs
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

@@ -62,32 +62,6 @@ $$
 6. Any invertible $A$: $(W_dA^{-1})(AW_e)$ = same product → same subspace, ❌same axes, ❌orthogonal, ❌ordered by variance.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class Autoencoder(nn.Module):
-    def __init__(self, d, d_z, h=64):
-        super().__init__()
-        self.enc = nn.Sequential(nn.Linear(d, h), nn.ReLU(), nn.Linear(h, d_z))   ## f_phi
-        self.dec = nn.Sequential(nn.Linear(d_z, h), nn.ReLU(), nn.Linear(h, d))   ## g_theta
-
-    def forward(self, x):
-        return self.dec(self.enc(x))          ## d -> d_z (bottleneck) -> d
-
-    def loss(self, x_in, x_target):
-        ## target is a separate arg -> DAE (below) reuses this w/ a corrupted x_in
-        return (self(x_in) - x_target).pow(2).sum(-1).mean()
-
-## Example
-ae = Autoencoder(d=8, d_z=2)
-x = torch.randn(4, 8)
-print(ae(x).shape, ae.loss(x, x).item() > 0)   ## torch.Size([4, 8]) True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *AE vs PCA?*
@@ -162,31 +136,6 @@ $$
 4. Divide by $p_\sigma(\tilde x)$. Bayes: $p_\text{data}(x)\mathcal{N}(\tilde x;x,\sigma^2I)/p_\sigma(\tilde x)=p(x|\tilde x)$.
 5. → $\nabla_{\tilde x}\log p_\sigma(\tilde x)=\frac{\mathbb{E}[x|\tilde x]-\tilde x}{\sigma^2}$ → rearrange.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses Autoencoder from Autoencoder above
-class DenoisingAutoencoder(Autoencoder):
-    def __init__(self, d, d_z, mask_p=0.3):
-        super().__init__(d, d_z)
-        self.mask_p = mask_p
-
-    def corrupt(self, x):
-        ## masking noise: zero each input dim w/ prob mask_p
-        return x * (torch.rand_like(x) > self.mask_p)
-
-    def denoise_loss(self, x):
-        return self.loss(self.corrupt(x), x)   ## input = corrupted, target = CLEAN x
-
-## Example
-dae = DenoisingAutoencoder(d=8, d_z=4)
-x = torch.randn(4, 8)
-print(dae.denoise_loss(x).item() > 0)   ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -307,44 +256,6 @@ $$
 5. Diagonal covariance → dims independent → sum over $j$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class VAE(nn.Module):
-    def __init__(self, d, d_z, h=64):
-        super().__init__()
-        self.d_z = d_z
-        self.enc = nn.Sequential(nn.Linear(d, h), nn.ReLU(), nn.Linear(h, 2 * d_z))  ## -> (mu, log sigma^2)
-        self.dec = nn.Sequential(nn.Linear(d_z, h), nn.ReLU(), nn.Linear(h, d))      ## -> decoder mean g(z)
-
-    def forward(self, x):
-        mu, logvar = self.enc(x).chunk(2, dim=-1)                ## (B, d_z) each
-        ## reparameterization: randomness lives in eps -> grads reach mu & logvar
-        z = mu + (0.5 * logvar).exp() * torch.randn_like(mu)
-        return self.dec(z), mu, logvar
-
-    def loss(self, x, beta=1.0):
-        x_hat, mu, logvar = self(x)
-        ## -log p(x|z), Gaussian decoder w/ sigma_x = 1, constant dropped
-        rec = 0.5 * (x - x_hat).pow(2).sum(-1)
-        ## closed-form KL(N(mu, sigma^2) || N(0, I)), summed over latent dims
-        kl = 0.5 * (mu.pow(2) + logvar.exp() - logvar - 1).sum(-1)
-        return (rec + beta * kl).mean()                          ## beta = 1 -> -ELBO (+ const)
-
-    @torch.no_grad()
-    def sample(self, n):
-        return self.dec(torch.randn(n, self.d_z))                ## z ~ p(z) -> decoder mean
-
-## Example
-vae = VAE(d=8, d_z=2)
-x = torch.randn(4, 8)
-print(vae.loss(x).item() > 0, vae.sample(3).shape)   ## True torch.Size([3, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -455,28 +366,6 @@ $f(z)=z^2$, $q=\mathcal{N}(\mu,1)$, $z=\mu+\epsilon$. True grad: $\frac{d}{d\mu}
 - Score-function estimator: $f(z)\cdot\partial_\mu\log q=(\mu+\epsilon)^2\epsilon$ → variance $=\mu^4+14\mu^2+15$.
     - $\mu=0$: 15 vs 4. $\mu=2$: 87 vs 4.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class GaussianReparam:
-    def __call__(self, mu, logvar):
-        ## all randomness in eps ~ N(0, I), whose law does not depend on (mu, logvar)
-        eps = torch.randn_like(mu)
-        return mu + (0.5 * logvar).exp() * eps   ## z: differentiable in mu & logvar
-
-## Example: grad of E[z^2] wrt mu, z ~ N(mu, 1), mu = 2 -> true grad = 4
-mu = torch.full((100_000,), 2.0, requires_grad=True)
-z = GaussianReparam()(mu, torch.zeros_like(mu))
-z.pow(2).sum().backward()
-rep = mu.grad                                    ## per-sample reparam estimates: 2z
-score = z.detach().pow(2) * (z - mu).detach()   ## REINFORCE: f(z) * d/dmu log q = z^2 * eps
-print(rep.mean().item(), rep.var().item())       ## ~4.0 ~4.0
-print(score.mean().item(), score.var().item())   ## ~4.0 ~87
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -610,45 +499,6 @@ $$
 - $\mu_2=0$, $\sigma_2=1$ → VAE's KL.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-def mlp(i, o, h=64):
-    return nn.Sequential(nn.Linear(i, h), nn.ReLU(), nn.Linear(h, o))
-
-class CVAE(nn.Module):
-    def __init__(self, d, d_c, d_z):
-        super().__init__()
-        self.enc = mlp(d + d_c, 2 * d_z)     ## q(z|x,c): recognition net
-        self.prior = mlp(d_c, 2 * d_z)       ## p(z|c): prior net
-        self.dec = mlp(d_z + d_c, d)         ## p(x|z,c): generation net
-
-    def loss(self, x, c):
-        mu_q, lv_q = self.enc(torch.cat([x, c], -1)).chunk(2, -1)
-        mu_p, lv_p = self.prior(c).chunk(2, -1)
-        z = mu_q + (0.5 * lv_q).exp() * torch.randn_like(mu_q)          ## reparam
-        rec = 0.5 * (x - self.dec(torch.cat([z, c], -1))).pow(2).sum(-1)
-        ## KL of 2 diagonal Gaussians: q(z|x,c) || p(z|c)
-        kl = 0.5 * (lv_p - lv_q + (lv_q.exp() + (mu_q - mu_p).pow(2)) / lv_p.exp() - 1).sum(-1)
-        return (rec + kl).mean()
-
-    @torch.no_grad()
-    def sample(self, c):
-        mu_p, lv_p = self.prior(c).chunk(2, -1)
-        z = mu_p + (0.5 * lv_p).exp() * torch.randn_like(mu_p)          ## test time: ❌x -> prior net
-        return self.dec(torch.cat([z, c], -1))
-
-## Example: 3 classes as one-hot conditions
-cvae = CVAE(d=8, d_c=3, d_z=2)
-x, c = torch.randn(4, 8), F.one_hot(torch.tensor([0, 1, 2, 0]), 3).float()
-print(cvae.loss(x, c).item() > 0, cvae.sample(c).shape)   ## True torch.Size([4, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why a learned prior $p_\psi(z|c)$, ❌fixed $\mathcal{N}(0,I)$?*
@@ -748,54 +598,6 @@ ELBO view:
 2. Set grad to 0 → $e_k=\frac{1}{n_k}\sum_{i:\,k^*_i=k}z_{e,i}$ = mean of the assigned vectors = k-means centroid step.
 3. Minibatch → the exact mean is unavailable → track numerator ($m_k$) & denominator ($N_k$) by EMA.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class VectorQuantizer(nn.Module):
-    def __init__(self, K, D, beta=0.25, ema=False, gamma=0.99):
-        super().__init__()
-        self.codebook = nn.Embedding(K, D)                    ## e_k in R^D
-        self.codebook.weight.data.uniform_(-1 / K, 1 / K)
-        self.beta, self.ema, self.gamma = beta, ema, gamma
-        if ema:
-            self.codebook.weight.requires_grad_(False)        ## EMA replaces the codebook loss
-            self.register_buffer("N", torch.ones(K))          ## init 1 -> unused code keeps its e_k
-            self.register_buffer("m", self.codebook.weight.data.clone())
-
-    def forward(self, z_e):                                   ## z_e: (S, D); flatten (B, D, H, W) first
-        idx = torch.cdist(z_e, self.codebook.weight).argmin(-1)   ## (S,) nearest code
-        z_q = self.codebook(idx)                              ## (S, D)
-        ## squared L2 summed over D, averaged over S (as in the paper) -> beta keeps its meaning vs recon
-        sq = lambda a, b: (a - b).pow(2).sum(-1).mean()
-        loss = self.beta * sq(z_e, z_q.detach())              ## commitment: z_e -> sg[e]
-        if not self.ema:
-            loss = loss + sq(z_q, z_e.detach())               ## codebook: e -> sg[z_e]
-        elif self.training:
-            self._ema_update(z_e.detach(), idx)
-        ## straight-through: value = z_q, grad wrt z_e = grad wrt z_q
-        return z_e + (z_q - z_e).detach(), idx, loss
-
-    @torch.no_grad()
-    def _ema_update(self, z_e, idx):
-        onehot = F.one_hot(idx, self.N.numel()).type_as(z_e)               ## (S, K)
-        self.N.mul_(self.gamma).add_(onehot.sum(0), alpha=1 - self.gamma)   ## N_k
-        self.m.mul_(self.gamma).add_(onehot.T @ z_e, alpha=1 - self.gamma)  ## m_k: (K, D)
-        self.codebook.weight.copy_(self.m / self.N.unsqueeze(1))            ## e_k = m_k / N_k
-
-## Example
-vq = VectorQuantizer(K=8, D=4)
-z_e = torch.randn(6, 4, requires_grad=True)
-z_q, idx, loss = vq(z_e)
-(z_q.pow(2).sum() + loss).backward()          ## stand-in reconstruction loss
-print(z_q.shape, idx.shape, z_e.grad.shape)   ## torch.Size([6, 4]) torch.Size([6]) torch.Size([6, 4])
-print(VectorQuantizer(K=8, D=4, ema=True)(torch.randn(6, 4))[2].item() >= 0)   ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

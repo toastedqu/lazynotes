@@ -199,33 +199,6 @@ Properties:
 2. Derivative $(d-1)/r-r=0$ → $r=\sqrt{d-1}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class Slerp:
-    ## spherical linear interpolation: moves along the arc, not the chord
-    def __call__(self, p0, p1, t):
-        cos = p0 @ p1 / (np.linalg.norm(p0) * np.linalg.norm(p1))
-        omega = np.arccos(np.clip(cos, -1.0, 1.0))  ## angle between endpoints
-        if omega < 1e-6:
-            return (1 - t) * p0 + t * p1  ## ~parallel: arc = chord, avoid 0/0
-        if np.pi - omega < 1e-6:
-            raise ValueError("antipodal endpoints: great circle not unique")
-        return (np.sin((1 - t) * omega) * p0 + np.sin(t * omega) * p1) / np.sin(omega)
-
-## Example: GAN-style latent z ~ N(0, I_512)
-rng = np.random.default_rng(0)
-d = 512
-r = np.linalg.norm(rng.standard_normal((10_000, d)), axis=1)
-print(r.mean(), r.std())                     ## ~22.6 (= sqrt(512)), ~0.7: thin shell
-z0, z1 = rng.standard_normal((2, d))
-print(np.linalg.norm((z0 + z1) / 2))         ## ~16.0 = sqrt(d/2): lerp midpoint leaves the shell
-print(np.linalg.norm(Slerp()(z0, z1, 0.5)))  ## ~22.6: slerp stays on the shell
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Mode vs typical set?*
@@ -527,46 +500,6 @@ Properties:
 - `sklearn.random_projection.johnson_lindenstrauss_min_dim` uses this exact bound.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-def jl_min_dim(m, eps):
-    ## Dasgupta-Gupta bound
-    return int(np.ceil(4 * np.log(m) / (eps**2 / 2 - eps**3 / 3)))
-
-class GaussianJL:
-    def __init__(self, d, k, seed=0):
-        rng = np.random.default_rng(seed)
-        self.R = rng.standard_normal((k, d))  ## data-oblivious: drawn before seeing X
-        self.k = k
-
-    def __call__(self, X):
-        ## X: (m, d) -> (m, k); 1/sqrt(k) -> E||f(x)||^2 = ||x||^2
-        return X @ self.R.T / np.sqrt(self.k)
-
-def sq_dists(Z):
-    ## all pairwise squared distances from the Gram matrix
-    G = Z @ Z.T
-    g = np.diag(G)
-    return g[:, None] + g[None, :] - 2 * G
-
-def max_distortion(X, Y):
-    ## worst |ratio of squared distances - 1| over all pairs
-    i, j = np.triu_indices(len(X), k=1)
-    return np.abs(sq_dists(Y)[i, j] / sq_dists(X)[i, j] - 1).max()
-
-## Example
-rng = np.random.default_rng(1)
-m, d, eps = 100, 10_000, 0.5
-X = rng.standard_normal((m, d))
-k = jl_min_dim(m, eps)
-Y = GaussianJL(d, k)(X)
-print(k, max_distortion(X, Y))  ## 222, ~0.4 (< eps): 10,000 dims -> 222 dims
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *JL vs PCA?*
@@ -658,36 +591,6 @@ $$
 4. $\|f(\mathbf{x})\|^2$ = average of $k$ iid $W^2$ → divide by $k$.
 5. Sparse: $R^4=9$ w.p. $1/3$ → $\mathbb{E}R^4=3$, equal to the Gaussian value.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-## Reuses jl_min_dim & max_distortion from Johnson-Lindenstrauss Lemma above
-
-class AchlioptasProjection:
-    def __init__(self, d, k, sparse=True, seed=0):
-        rng = np.random.default_rng(seed)
-        if sparse:
-            ## 2/3 zeros -> only 1/3 of the input coordinates touched per output
-            R = np.sqrt(3) * rng.choice([1.0, 0.0, -1.0], size=(k, d), p=[1/6, 2/3, 1/6])
-        else:
-            R = rng.choice([1.0, -1.0], size=(k, d))
-        self.R, self.k = R, k
-
-    def __call__(self, X):
-        ## X: (m, d) -> (m, k); same scaling as the Gaussian map
-        return X @ self.R.T / np.sqrt(self.k)
-
-## Example
-rng = np.random.default_rng(1)
-m, d, eps = 100, 10_000, 0.5
-X = rng.standard_normal((m, d))
-proj = AchlioptasProjection(d, jl_min_dim(m, eps))
-print((proj.R != 0).mean())               ## ~0.333
-print(max_distortion(X, proj(X)))         ## ~0.4 (< eps), like the Gaussian map
-```
-````
 
 ```{dropdown} Table: Random Projection Variants
 | Variant | Entries | Cost per point | Note |
@@ -808,49 +711,6 @@ Properties:
 5. Cleanup → peso. The variable $\mathbf{Y}$ is never queried explicitly → analogy by algebra.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class HDC:
-    def __init__(self, d=10_000, seed=0):
-        self.d, self.rng = d, np.random.default_rng(seed)
-        self.memory = {}  ## item memory = cleanup memory
-
-    def atom(self, name):
-        ## random bipolar vector -> near-orthogonal to every other atom
-        self.memory[name] = self.rng.choice([-1, 1], size=self.d)
-        return self.memory[name]
-
-    def bind(self, a, b):
-        return a * b  ## bipolar product = XOR; self-inverse: a * a = 1
-
-    def bundle(self, *vs):
-        s = np.sum(vs, axis=0)
-        s = np.where(s == 0, self.rng.choice([-1, 1], size=self.d), s)  ## random tie-break
-        return np.sign(s)  ## majority -> similar to every input
-
-    def permute(self, a, n=1):
-        return np.roll(a, n)  ## cyclic shift: invertible, output ~orthogonal to a
-
-    def sim(self, a, b):
-        return a @ b / self.d  ## cosine for bipolar vectors
-
-    def cleanup(self, q):
-        return max(self.memory, key=lambda name: self.sim(q, self.memory[name]))
-
-## Example: "What is the dollar of Mexico?"
-hd = HDC()
-X, Y, U, D, M, P = (hd.atom(s) for s in ["country", "currency", "USA", "dollar", "Mexico", "peso"])
-usa = hd.bundle(hd.bind(X, U), hd.bind(Y, D))
-mex = hd.bundle(hd.bind(X, M), hd.bind(Y, P))
-q = hd.bind(hd.bind(D, usa), mex)      ## D*usa ~ Y -> unbinds Mexico's currency
-print(hd.cleanup(q), hd.sim(q, P))     ## peso ~0.25; every other atom ~0 +- 0.01
-print(hd.sim(hd.permute(U), U))        ## ~0: permutation gives a new, dissimilar vector
-```
-````
-
 ```{dropdown} Table: VSA Families
 | Family | Atoms | Bind | Unbind | Bundle |
 |:--|:--|:--|:--|:--|
@@ -958,44 +818,6 @@ $$
 4. Trace w/ $K$ pairs → $K-1$ crosstalk terms, each norm$^2\approx1$, $\approx$ orthogonal to $\mathbf{b}$.
 5. → $\cos(\text{retrieved},\mathbf{b})\approx1/\sqrt{K+1}$. $K=2$ → $\approx0.58$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class HRR:
-    def __init__(self, d=1024, seed=0):
-        self.d, self.rng = d, np.random.default_rng(seed)
-        self.memory = {}  ## cleanup memory
-
-    def atom(self, name):
-        ## iid N(0, 1/d) entries -> norm ~1
-        self.memory[name] = self.rng.normal(0, 1 / np.sqrt(self.d), self.d)
-        return self.memory[name]
-
-    def bind(self, a, b):
-        ## circular convolution = product of spectra, O(d log d)
-        return np.fft.irfft(np.fft.rfft(a) * np.fft.rfft(b), n=self.d)
-
-    def unbind(self, a, t):
-        ## circular correlation = convolution w/ involution a*; spectrum of a* = conj(spectrum of a)
-        return np.fft.irfft(np.conj(np.fft.rfft(a)) * np.fft.rfft(t), n=self.d)
-
-    def sim(self, a, b):
-        return a @ b / (np.linalg.norm(a) * np.linalg.norm(b))
-
-    def cleanup(self, q):
-        return max(self.memory, key=lambda name: self.sim(q, self.memory[name]))
-
-## Example: frame {color: red, shape: square} in ONE d-dim vector
-hrr = HRR()
-color, shape, red, square, blue = (hrr.atom(s) for s in ["color", "shape", "red", "square", "blue"])
-frame = hrr.bind(color, red) + hrr.bind(shape, square)
-noisy = hrr.unbind(color, frame)
-print(hrr.cleanup(noisy), hrr.sim(noisy, red))  ## red ~0.58 (= 1/sqrt(3)); other atoms ~0
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

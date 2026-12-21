@@ -842,46 +842,6 @@ Properties:
 - No **universal** unbiased estimator of $\text{Var}[\text{CV}_K]$ exists, i.e., none valid for every distribution & learner.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class KFold:
-    def __init__(self, k=5, shuffle=True, seed=0):
-        self.k, self.shuffle, self.seed = k, shuffle, seed
-
-    def split(self, m):
-        idx = np.arange(m)
-        if self.shuffle:
-            np.random.default_rng(self.seed).shuffle(idx)
-        ## array_split handles m % k != 0 -> the first m % k folds get one extra sample
-        for val in np.array_split(idx, self.k):
-            yield np.setdiff1d(idx, val), val
-
-def cross_val_score(fit_predict, X, y, k=5):
-    scores, oof = [], np.empty(len(y))
-    for tr, va in KFold(k).split(len(y)):
-        ## refit from scratch every fold -> no state (scaler, imputer, params) survives a fold
-        oof[va] = fit_predict(X[tr], y[tr], X[va])
-        scores.append(np.mean((y[va] - oof[va]) ** 2))
-    return np.array(scores), oof
-
-def ridge(Xtr, ytr, Xva, lam=1.0):
-    w = np.linalg.solve(Xtr.T @ Xtr + lam * np.eye(Xtr.shape[1]), Xtr.T @ ytr)
-    return Xva @ w
-
-## Example
-rng = np.random.default_rng(0)
-X = rng.normal(size=(50, 3))
-y = X @ np.array([1.0, -2.0, 0.5]) + 0.1 * rng.normal(size=50)
-
-scores, oof = cross_val_score(ridge, X, y, k=5)
-print(scores.mean(), np.mean((y - oof) ** 2))  ## equal: MSE is decomposable & folds are equal-sized
-print(scores.std())                            ## the spread is the point -- report it, not just the mean
-```
-````
-
 ```{dropdown} Table: Variants
 | Variant | Split rule | Use it when |
 |:--|:--|:--|
@@ -937,40 +897,6 @@ print(scores.std())                            ## the spread is the point -- rep
     3. Refit on the whole outer training portion using the inner winner.
     4. Score once on the untouched outer fold.
     5. Average the $K_\text{out}$ outer scores.
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-## Reuses KFold and ridge from the Cross-Validation block above
-
-def nested_cv(fit_predict, X, y, grid, k_out=5, k_in=4):
-    out = []
-    for tr, te in KFold(k_out, seed=0).split(len(y)):
-        best, best_err = None, np.inf
-        for lam in grid:
-            errs = []
-            ## INNER: split the OUTER-TRAINING portion only -> te is never touched here
-            for itr, iva in KFold(k_in, seed=1).split(len(tr)):
-                p = fit_predict(X[tr[itr]], y[tr[itr]], X[tr[iva]], lam)
-                errs.append(np.mean((y[tr[iva]] - p) ** 2))
-            if np.mean(errs) < best_err:
-                best, best_err = lam, np.mean(errs)
-        ## OUTER: refit on all of tr with the inner winner, score once on te
-        p = fit_predict(X[tr], y[tr], X[te], best)
-        out.append((best, np.mean((y[te] - p) ** 2)))
-    return out
-
-## Example
-rng = np.random.default_rng(0)
-X = rng.normal(size=(50, 3))
-y = X @ np.array([1.0, -2.0, 0.5]) + 0.1 * rng.normal(size=50)
-
-res = nested_cv(ridge, X, y, grid=[0.01, 0.1, 1.0, 10.0])
-print([lam for lam, _ in res])                  ## folds may disagree -- expected, not a bug
-print(np.mean([e for _, e in res]))             ## honest error of the TUNING PROCEDURE
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1049,36 +975,6 @@ $$
 - Unbiased ← $X$ predates the assignment → the treatment cannot have moved it → its mean is equal across arms.
 - $\text{Var}[Y^\text{cuped}]=(1-\rho^2)\text{Var}[Y]$ → $\rho=0.7$ removes half the required traffic.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-from scipy.stats import norm
-
-def sample_size(p_c, mde_abs, alpha=0.05, power=0.8):
-    ## two-sided test -> alpha is split across both tails; power enters as a one-sided quantile
-    z_a, z_b = norm.ppf(1 - alpha / 2), norm.ppf(power)
-    ## pool at the MIDPOINT rate, not the baseline -- p_c alone gives 14128 and only 78.3% power
-    p_bar = p_c + mde_abs / 2
-    return int(np.ceil(2 * p_bar * (1 - p_bar) * (z_a + z_b) ** 2 / mde_abs ** 2))
-
-def two_proportion_z(x_c, m_c, x_t, m_t, alpha=0.05):
-    p_c, p_t = x_c / m_c, x_t / m_t
-    ## H0 says both arms share one rate -> pool them for the test's standard error
-    p = (x_c + x_t) / (m_c + m_t)
-    z = (p_t - p_c) / np.sqrt(p * (1 - p) * (1 / m_c + 1 / m_t))
-    pval = 2 * (1 - norm.cdf(abs(z)))
-    ## the interval must NOT assume H0 -> unpooled standard error here
-    se = np.sqrt(p_c * (1 - p_c) / m_c + p_t * (1 - p_t) / m_t)
-    half = norm.ppf(1 - alpha / 2) * se
-    return z, pval, (p_t - p_c - half, p_t - p_c + half)
-
-## Example: 10% baseline, detect an absolute +1pt lift
-print(sample_size(0.10, 0.01))                       ## 14752 per arm
-print(two_proportion_z(1500, 15000, 1650, 15000))    ## z=2.83, p=0.005, CI=(0.003, 0.017)
-```
-````
 
 ```{dropdown} Table: Pitfalls
 | Pitfall | What goes wrong | Fix |

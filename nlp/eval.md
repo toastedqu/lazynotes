@@ -104,34 +104,6 @@ s_\text{PMI}(o)&=s(o)-\log\pi_\theta(o|x_\text{null})
 - $x_\text{null}$: Content-free prompt (e.g., `"Answer:"`) → subtracts the option's prior.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class OptionScorer:
-    def __init__(self, norm="token"):
-        self.norm = norm   ## "none" | "token" | "byte" | "pmi"
-
-    def __call__(self, logp, n_bytes=None, logp_null=None):
-        ## logp: one (|o|,) tensor of per-token log-probs per option, conditioned on x
-        s = torch.stack([lp.sum() for lp in logp])                  ## s(o) = log pi(o|x)
-        if self.norm == "token":
-            s = s / torch.tensor([float(len(lp)) for lp in logp])
-        elif self.norm == "byte":
-            s = s / torch.tensor(n_bytes, dtype=s.dtype)
-        elif self.norm == "pmi":
-            ## same options scored after a content-free prompt -> remove each option's prior
-            s = s - torch.stack([lp.sum() for lp in logp_null])
-        return s.argmax().item()
-
-## Example: option 0 = short & wrong, option 1 = long & right
-logp = [torch.tensor([-1.0]), torch.tensor([-0.4, -0.4, -0.4])]
-print(OptionScorer("none")(logp))    ## 0  <- raw sum: -1.0 > -1.2, short option wins
-print(OptionScorer("token")(logp))   ## 1  <- per-token mean: -1.0 < -0.4
-```
-````
-
 ````{attention} Q&A
 :class: dropdown
 *Why normalize?*
@@ -166,32 +138,6 @@ print(OptionScorer("token")(logp))   ## 1  <- per-token mean: -1.0 < -0.4
     2. Take the last match ← models restate & revise mid-trace.
     3. Normalize: case, punctuation, articles, units, LaTeX, `1/2`$\Leftrightarrow$`0.5`.
     4. Check equivalence, ❌string equality: symbolic (SymPy) for math, unit tests for code.
-
-````{important} Code
-:class: dropdown
-```python
-import re
-
-class AnswerExtractor:
-    def __init__(self, patterns=(r"\\boxed\{([^{}]*)\}", r"[Aa]nswer:\s*([^\n]+)")):
-        self.patterns = [re.compile(p) for p in patterns]
-
-    def normalize(self, s):
-        return s.strip().rstrip(".").replace(",", "").lower()   ## "1,000." -> "1000"
-
-    def __call__(self, text):
-        ## (end position, answer) for every match of every pattern
-        hits = [(m.end(), m.group(1)) for p in self.patterns for m in p.finditer(text)]
-        if not hits:
-            return None   ## extraction failure: count separately, do not merge into "wrong"
-        return self.normalize(max(hits)[1])   ## LAST match in the text <- the model revised its answer
-
-## Example
-trace = r"First guess \boxed{12}. Recheck: 3*5=15. Final: \boxed{15}."
-print(AnswerExtractor()(trace))          ## 15
-print(AnswerExtractor()("I think 42"))   ## None
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -284,32 +230,6 @@ $$
 Per-subject breakdown, $m\approx250$ → $\text{SE}\approx3.2\%$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class PairedBootstrap:
-    def __init__(self, n_boot=2000, seed=0):
-        self.n_boot = n_boot
-        self.rng = np.random.default_rng(seed)
-
-    def __call__(self, a, b):
-        ## a, b: (m,) per-item 0/1 outcomes of two models on the SAME items
-        d = a - b                                                   ## pairing cancels item difficulty
-        idx = self.rng.integers(0, len(d), (self.n_boot, len(d)))   ## resample items, keep pairs intact
-        boot = d[idx].mean(axis=1)
-        return d.mean(), np.percentile(boot, [2.5, 97.5])
-
-## Example: B solves all 600 items A solves, plus 30 more, out of 1000
-a = np.array([1.0] * 600 + [0.0] * 400)
-b = a.copy(); b[600:630] = 1.0
-## independent 95% CIs: A = [0.570, 0.630], B = [0.600, 0.660] -> they overlap
-diff, ci = PairedBootstrap()(b, a)
-print(round(diff, 3), ci[0] > 0)   ## 0.03 True  <- paired CI excludes 0
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why are per-subject breakdowns nearly meaningless?*
@@ -365,28 +285,6 @@ Properties:
     - Every scored token then has $\geq L-s$ tokens of context. Cost $\times L/s$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn.functional as F
-
-class Perplexity:
-    def nll(self, logits, targets):
-        ## logits: (T, V) next-token logits; targets: (T,) tokens that actually followed
-        return F.cross_entropy(logits, targets, reduction="mean").item()   ## nats / token
-
-    def __call__(self, logits, targets):
-        return math.exp(self.nll(logits, targets))
-
-## Example: model puts p=0.5 on the correct token at all 4 steps
-logits = torch.log(torch.tensor([[0.5, 0.2, 0.2, 0.1]] * 4))
-targets = torch.tensor([0, 0, 0, 0])
-print(round(Perplexity()(logits, targets), 2))   ## 2.0  <- hesitating between 2 tokens
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -433,23 +331,6 @@ $$
 - $\frac{|y|}{B}$: Tokens per byte, i.e., inverse of the tokenizer's compression rate.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-## Reuses Perplexity, logits, targets from the Perplexity block above
-
-class BitsPerByte:
-    def __call__(self, logits, targets, n_bytes):
-        total_nats = Perplexity().nll(logits, targets) * targets.numel()
-        ## nats -> bits, then divide by BYTES -> denominator no longer depends on the tokenizer
-        return total_nats / (math.log(2) * n_bytes)
-
-## Example: same 4 tokens, spanning 8 bytes
-print(round(BitsPerByte()(logits, targets, 8), 2))   ## 0.5  == (4/8) * log2(2.0)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why bits, not nats?*
@@ -485,29 +366,6 @@ print(round(BitsPerByte()(logits, targets, 8), 2))   ## 0.5  == (4/8) * log2(2.0
     1. Normalize both sides: lowercase, strip punctuation, articles, extra whitespace.
     2. Compare against every gold → max.
 
-````{important} Code
-:class: dropdown
-```python
-import re
-import string
-
-class ExactMatch:
-    @staticmethod
-    def normalize(s):
-        ## SQuAD order: lowercase -> drop punctuation -> drop articles -> collapse whitespace
-        s = "".join(ch for ch in s.lower() if ch not in string.punctuation)   ## deleted, not spaced
-        s = re.sub(r"\b(a|an|the)\b", " ", s)   ## articles carry no answer content
-        return " ".join(s.split())              ## collapse whitespace
-
-    def __call__(self, pred, golds):
-        return float(any(self.normalize(pred) == self.normalize(g) for g in golds))
-
-## Example
-print(ExactMatch()("The Eiffel Tower.", ["Eiffel Tower"]))   ## 1.0
-print(ExactMatch()("0.5", ["1/2"]))                          ## 0.0  <- "05" vs "12": same value, different string
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Cons?*
@@ -542,32 +400,6 @@ $$
 
 Definition & properties of F1 → [F1](../ml/eval.md#f1).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-from collections import Counter
-## Reuses ExactMatch from the Exact Match block above
-
-class TokenF1:
-    def f1(self, pred, gold):
-        p = ExactMatch.normalize(pred).split()
-        g = ExactMatch.normalize(gold).split()
-        ## MULTISET intersection: a token repeated twice must appear twice on both sides
-        shared = sum((Counter(p) & Counter(g)).values())
-        if shared == 0:
-            return 0.0
-        prec, rec = shared / len(p), shared / len(g)
-        return 2 * prec * rec / (prec + rec)
-
-    def __call__(self, pred, golds):
-        return max(self.f1(pred, g) for g in golds)   ## golds are alternatives -> best one
-
-## Example: right answer, wrong string
-pred, golds = "Barack Hussein Obama", ["Barack Obama"]
-print(ExactMatch()(pred, golds), round(TokenF1()(pred, golds), 2))   ## 0.0 0.8
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -616,28 +448,6 @@ $$
 \frac{\binom{S-c}{k}}{\binom{S}{k}}=\prod_{i=S-c+1}^{S}\left(1-\frac{k}{i}\right)
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class PassAtK:
-    def __init__(self, k):
-        self.k = k
-
-    def __call__(self, S, c):
-        ## S: samples drawn per problem, c: samples that pass every test
-        if S - c < self.k:
-            return 1.0   ## fewer than k failures exist -> every k-subset contains a pass
-        ## 1 - C(S-c, k)/C(S, k), as a product -> no binomial is ever materialized
-        return 1.0 - np.prod(1.0 - self.k / np.arange(S - c + 1, S + 1))
-
-## Example: 10 samples per problem, 2 pass
-print(round(PassAtK(1)(10, 2), 3))   ## 0.2    == c/S
-print(round(PassAtK(5)(10, 2), 3))   ## 0.778  <- 5 tries nearly quadruple it
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -690,25 +500,6 @@ print(round(PassAtK(5)(10, 2), 3))   ## 0.778  <- 5 tries nearly quadruple it
 - **Why**: pass@$k$ needs a verifier to pick the winner → agreement across samples is a verifier-free substitute.
     - Correct reasoning converges on one answer; wrong reasoning scatters.
 - **How**: Sample $k$ chains → extract & canonicalize each final answer → take the mode → grade it. See [Self-Consistency](infer/dec.md#self-consistency).
-
-````{important} Code
-:class: dropdown
-```python
-from collections import Counter
-
-class MajAtK:
-    def __call__(self, answers, gold):
-        ## answers: k canonicalized final answers; None = extraction failure -> no vote
-        votes = Counter(a for a in answers if a is not None)
-        if not votes:
-            return 0.0
-        return float(votes.most_common(1)[0][0] == gold)   ## ties -> first seen; fix a tie rule
-
-## Example: 5 chains, 2 agree on the gold answer
-answers = ["15", "12", "15", None, "7"]
-print(MajAtK()(answers, "15"))   ## 1.0  (avg@5 = 0.4)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -782,42 +573,6 @@ Properties:
 - Any $p_n=0$ → $\text{BLEU}=0$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-from collections import Counter
-
-def ngrams(toks, n):
-    return Counter(tuple(toks[i:i+n]) for i in range(len(toks) - n + 1))
-
-class BLEU:
-    def __init__(self, max_n=4):
-        self.max_n = max_n
-
-    def __call__(self, cand, refs):
-        c, rs = cand.split(), [r.split() for r in refs]
-        log_p = 0.0
-        for n in range(1, self.max_n + 1):
-            cand_ng = ngrams(c, n)
-            max_ref = Counter()
-            for r in rs:
-                max_ref |= ngrams(r, n)                    ## | = per-n-gram max over references
-            clipped = sum((cand_ng & max_ref).values())    ## & = per-n-gram min -> the clip
-            if clipped == 0:
-                return 0.0                                 ## one zero precision zeroes the geometric mean
-            log_p += math.log(clipped / sum(cand_ng.values())) / self.max_n
-        r = min((abs(len(x) - len(c)), len(x)) for x in rs)[1]   ## closest ref length, ties -> shorter
-        bp = 1.0 if len(c) > r else math.exp(1 - r / len(c))
-        return bp * math.exp(log_p)
-
-## Example
-ref = ["the cat is on the mat"]
-print(round(BLEU(1)("the the the the the the the", ref), 3))   ## 0.286  <- "the" credited 2x, not 7x
-print(round(BLEU(2)("the cat", ref), 3))                       ## 0.135  <- p1 = p2 = 1, BP = e^-2
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -883,32 +638,6 @@ $$
 - Original paper: large $\beta$ → $F_\text{lcs}\to R_\text{lcs}$.
 - `rouge_score` package: $\beta=1$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-class RougeL:
-    def lcs(self, a, b):
-        ## dp[i][j] = LCS length of a[:i] and b[:j]
-        dp = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
-        for i in range(1, len(a) + 1):
-            for j in range(1, len(b) + 1):
-                dp[i][j] = dp[i-1][j-1] + 1 if a[i-1] == b[j-1] else max(dp[i-1][j], dp[i][j-1])
-        return dp[-1][-1]
-
-    def __call__(self, cand, ref):
-        c, r = cand.split(), ref.split()
-        hit = self.lcs(c, r)
-        if hit == 0:
-            return 0.0
-        ## subsequence, not substring -> matches may have gaps, but order is preserved
-        prec, rec = hit / len(c), hit / len(r)
-        return 2 * prec * rec / (prec + rec)   ## beta = 1, as in rouge_score
-
-## Example: one substituted word in an otherwise identical sentence
-print(round(RougeL()("the cat sat on the mat", "the cat was on the mat"), 3))   ## 0.833
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1024,47 +753,6 @@ Properties:
 - **chrF++**: also averages in word uni- & bi-grams.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-from collections import Counter
-
-class ChrF:
-    def __init__(self, n_max=6, beta=2.0):
-        self.n_max, self.beta = n_max, beta
-
-    def ngrams(self, s, n):
-        return Counter(s[i:i+n] for i in range(len(s) - n + 1))
-
-    def __call__(self, cand, ref):
-        tot_p = tot_r = 0.0
-        orders = 0
-        for n in range(1, self.n_max + 1):
-            c, r = self.ngrams(cand, n), self.ngrams(ref, n)
-            n_c, n_r = sum(c.values()), sum(r.values())
-            ## effective order: count it only if BOTH sides have n-grams
-            ## -> precision & recall are averaged over the SAME set of orders
-            if not n_c or not n_r:
-                continue
-            shared = sum((c & r).values())
-            tot_p += shared / n_c
-            tot_r += shared / n_r
-            orders += 1
-        if orders == 0:
-            return float(cand == ref)              ## two empty strings are identical, not wrong
-        P, R = tot_p / orders, tot_r / orders      ## ARITHMETIC mean over orders
-        if P + R == 0:
-            return 0.0
-        b2 = self.beta ** 2
-        return (1 + b2) * P * R / (b2 * P + R)
-        ## sacreBLEU strips whitespace before extracting n-grams; kept here for brevity
-
-## Example: word-level, "cats" & "feline" both fail to match "cat"
-print(round(ChrF()("the cats sat", "the cat sat"), 3))     ## 0.662  <- inflection error, most credit kept
-print(round(ChrF()("the feline sat", "the cat sat"), 3))   ## 0.318  <- different word, credit lost
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros over BLEU?*
@@ -1120,32 +808,6 @@ Properties:
 - $\mathcal{O}(\ell(y)\ell(y^*))$ time.
 - $\mathcal{O}(\min(\ell(y),\ell(y^*)))$ memory w/ a rolling row.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-class FuzzyRatio:
-    def levenshtein(self, a, b):
-        if len(a) < len(b):
-            a, b = b, a                  ## symmetric -> keep the shorter string as the row
-        prev = list(range(len(b) + 1))   ## only one previous row is needed
-        for i, ca in enumerate(a, 1):
-            curr = [i]
-            for j, cb in enumerate(b, 1):
-                ## delete / insert / substitute -- substitution is free if the characters match
-                curr.append(min(prev[j] + 1, curr[j-1] + 1, prev[j-1] + (ca != cb)))
-            prev = curr
-        return prev[-1]
-
-    def __call__(self, a, b):
-        n = max(len(a), len(b))
-        return 1.0 if n == 0 else 1 - self.levenshtein(a, b) / n   ## two empty strings are identical
-
-## Example
-f = FuzzyRatio()
-print(f.levenshtein("kitten", "sitting"), round(f("kitten", "sitting"), 3))   ## 3 0.571
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1207,31 +869,6 @@ $$
 $$
 - Monotone in $F_\text{BERT}$ → ❌changes any ranking.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class BERTScore:
-    def __call__(self, cand_emb, ref_emb):
-        ## cand_emb: (Tc, d), ref_emb: (Tr, d) -- contextual embeddings from a FROZEN encoder
-        c = F.normalize(cand_emb, dim=-1)
-        r = F.normalize(ref_emb, dim=-1)
-        sim = c @ r.T                         ## (Tc, Tr) cosine of every pair
-        ## greedy, NOT one-to-one: one reference token may serve several candidate tokens
-        P = sim.max(dim=1).values.mean()      ## candidate token -> best reference token
-        R = sim.max(dim=0).values.mean()      ## reference token -> best candidate token
-        return (2 * P * R / (P + R)).item()
-
-## Example
-torch.manual_seed(0)
-ref = torch.randn(5, 8)
-print(round(BERTScore()(ref, ref), 3))      ## 1.0   <- every greedy max sits on the diagonal
-print(BERTScore()(ref[:3], ref) < 1.0)      ## True  <- P = 1, but 2 reference tokens lack a match -> R drops
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1328,34 +965,6 @@ $$
 
 Reference-free (QE) variant: drop $\mathbf{r}$ → score from $(\mathbf{s},\mathbf{h})$ only.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class CometEstimator(nn.Module):
-    def __init__(self, d, hidden=64):
-        super().__init__()
-        ## encoder (XLM-R) omitted: inputs are already-pooled sentence embeddings
-        self.ffn = nn.Sequential(nn.Linear(6 * d, hidden), nn.Tanh(), nn.Linear(hidden, 1))
-
-    def forward(self, s, h, r):
-        ## s, h, r: (B, d) pooled source / hypothesis / reference
-        z = torch.cat([h, r, h * s, h * r, (h - s).abs(), (h - r).abs()], dim=-1)   ## (B, 6d)
-        return self.ffn(z).squeeze(-1)                                              ## (B,) quality
-
-## Example: one regression loss against human scores
-B, d = 2, 8
-model = CometEstimator(d)
-s, h, r = torch.randn(B, d), torch.randn(B, d), torch.randn(B, d)
-q_human = torch.tensor([0.7, -0.2])
-loss = ((model(s, h, r) - q_human) ** 2).mean()   ## MSE on human judgments
-loss.backward()
-print(model(s, h, r).shape)   ## torch.Size([2])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1586,35 +1195,6 @@ $$
 - $C$: Arbitrary offset (e.g., 1000).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class BradleyTerry:
-    def __init__(self, n_models, lr=1.0, steps=20000):
-        self.n, self.lr, self.steps = n_models, lr, steps
-
-    def fit(self, battles):
-        ## battles: (i, j, v) -> model i vs model j; v = 1 win, 0 loss, 0.5 tie
-        xi = np.zeros(self.n)
-        for _ in range(self.steps):
-            g = np.zeros(self.n)
-            for i, j, v in battles:
-                p = 1 / (1 + np.exp(-(xi[i] - xi[j])))   ## P(i beats j)
-                g[i] += v - p                            ## logistic-regression gradient
-                g[j] -= v - p                            ## mirror image for the opponent
-            xi += self.lr * g / len(battles)
-        return xi - xi.mean()   ## shift-invariant -> center to anchor the scale
-
-## Example: A beats B 2 of 3, B beats C 2 of 3
-battles = [(0, 1, 1), (0, 1, 1), (0, 1, 0), (1, 2, 1), (1, 2, 1), (1, 2, 0)]
-xi = BradleyTerry(3).fit(battles)
-print(np.round(xi, 4))                              ## [ 0.6931  0.  -0.6931]  == logit(2/3) = ln 2
-print(np.round(400 / np.log(10) * xi + 1000, 1))    ## [1120.4 1000.   879.6]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why BT MLE instead of online Elo?*
@@ -1747,25 +1327,6 @@ $$
 - Term = 0 if no relevant result is within $k$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class MRR:
-    def __init__(self, k):
-        self.k = k
-
-    def __call__(self, ranked_rel):
-        ## ranked_rel: relevance grades in retrieved order, for ONE query
-        hits = np.flatnonzero(ranked_rel[:self.k])
-        return 1.0 / (hits[0] + 1) if hits.size else 0.0   ## only the FIRST hit counts
-
-## Example
-print(MRR(3)(np.array([0, 1, 3, 0, 0])))   ## 0.5  <- first hit at rank 2
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Cons?*
@@ -1801,26 +1362,6 @@ $$
 - Relevant documents never retrieved add 0 to the sum, but still count in $R_q$.
 - MAP@$k$: sum only to rank $k$. Some variants then divide by $\min(R_q,k)$ → state which.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class AveragePrecision:
-    def __call__(self, ranked_rel, n_relevant):
-        ## ranked_rel: binary relevance in retrieved order; n_relevant: ALL relevant docs for the query
-        rel = np.asarray(ranked_rel, dtype=float)
-        prec_at_i = np.cumsum(rel) / np.arange(1, rel.size + 1)   ## running precision P@i
-        return (prec_at_i * rel).sum() / n_relevant               ## only ranks holding a hit count
-
-## Example: hits at ranks 2 & 3
-ap = AveragePrecision()
-print(round(ap([0, 1, 1, 0, 0], 2), 3))   ## 0.583  == (1/2 + 2/3) / 2
-print(round(ap([0, 1, 1, 0, 0], 3), 3))   ## 0.389  <- a 3rd relevant doc was never retrieved
-## MAP = mean of AP over queries
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1862,32 +1403,6 @@ Properties:
 - IDCG from only the retrieved documents → a run that misses every good document still normalizes to 1.
 - Original form uses linear gain $rel_i$ in place of $2^{rel_i}-1$. Both are in use → state which.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class NDCG:
-    def __init__(self, k):
-        self.k = k
-
-    def dcg(self, rel):
-        ## 2^rel - 1: one highly relevant doc outweighs several marginal ones
-        return np.sum((2.0 ** rel - 1) / np.log2(np.arange(2, rel.size + 2)))
-
-    def __call__(self, ranked_rel, all_grades):
-        ## IDCG from ALL judged docs, not just the retrieved ones
-        ideal = np.sort(all_grades)[::-1][:self.k]
-        idcg = self.dcg(ideal)
-        return self.dcg(ranked_rel[:self.k]) / idcg if idcg else 0.0
-
-## Example: highly relevant doc buried at rank 3
-grades = np.array([3, 1, 0, 0, 0])                           ## every judged doc's grade for the query
-print(round(NDCG(3)(np.array([0, 1, 3, 0, 0]), grades), 3))  ## 0.541  <- penalized for the order
-print(round(NDCG(3)(np.array([0, 1, 0, 0, 0]), grades), 3))  ## 0.083  <- grade-3 doc missed; 0.631 if IDCG came from the run
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

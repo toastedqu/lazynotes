@@ -70,37 +70,6 @@ $$
 - $\text{tr}\,J>0$ needs $w_{EE}f'_E>1$: E alone must be unstable.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class WilsonCowan:
-    def __init__(self, wEE=10.0, wEI=10.0, wIE=10.0, wII=0.0, hE=0.0, hI=-5.0, tauE=1.0, tauI=2.0):
-        self.w = (wEE, wEI, wIE, wII)
-        self.h = (hE, hI)
-        self.tau = (tauE, tauI)
-
-    def run(self, E=0.1, I=0.1, T=100.0, dt=0.01):
-        wEE, wEI, wIE, wII = self.w
-        trace = []
-        for _ in range(int(T / dt)):
-            ## each population relaxes toward a sigmoid of its net input (Euler)
-            dE = (-E + torch.sigmoid(torch.tensor(wEE * E - wEI * I + self.h[0]))) / self.tau[0]
-            dI = (-I + torch.sigmoid(torch.tensor(wIE * E - wII * I + self.h[1]))) / self.tau[1]
-            E, I = E + dt * dE.item(), I + dt * dI.item()
-            trace.append(E)
-        return torch.tensor(trace)
-
-## Example: same circuit, slow vs fast inhibition; unique fixed point E = I = 0.5
-for tauI in [2.0, 0.5]:
-    E = WilsonCowan(tauI=tauI).run()
-    print(tauI, E[-5000:].min(), E[-5000:].max())
-## tauI = 2.0: tr J = 1.5 - 0.5 > 0 → unstable spiral → limit cycle (min < 0.5 < max)
-## tauI = 0.5: tr J = 1.5 - 2.0 < 0 → stable spiral → min ≈ max ≈ 0.5
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why must inhibition be slow for oscillation?*
@@ -246,31 +215,6 @@ $$
 4. Modes decouple → each = membrane-like leaky integrator w/ time constant $\tau/(1-\lambda_k)$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class LineAttractor:
-    def __init__(self, n, lam, tau=0.1):
-        e = torch.ones(n) / n ** 0.5             ## the integrating mode (uniform pattern)
-        self.W = lam * torch.outer(e, e)         ## rank-1: eigenvalue lam on e, 0 elsewhere
-        self.e, self.tau = e, tau
-
-    def run(self, h_seq, dt=0.001):
-        r = torch.zeros_like(self.e)
-        for h in h_seq:
-            r = r + dt / self.tau * (-r + self.W @ r + h)
-        return self.e @ r                        ## activity along the mode
-
-## Example: 50 ms input pulse along e, then 2 s of silence; tau = 100 ms
-n = 10
-pulse = [torch.ones(n) / n ** 0.5] * 50 + [torch.zeros(n)] * 2000
-print(LineAttractor(n, lam=1.0).run(pulse))   ## ≈ 0.5 = pulse area / tau, held
-print(LineAttractor(n, lam=0.9).run(pulse))   ## ≈ 0.07 ← tau_eff = 1 s → 0.49 e^-2 after 2 s of leak
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Fine-tuning problem?*
@@ -396,33 +340,6 @@ Properties:
 - Mean-field theory: each unit sees Gaussian input whose autocorrelation is solved self-consistently.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class RandomRNN:
-    def __init__(self, n, g, tau=1.0):
-        self.W = g * torch.randn(n, n) / n ** 0.5   ## W_ij ~ N(0, g^2 / N)
-        self.tau = tau
-
-    def run(self, x, T=200.0, dt=0.1):
-        traj = []
-        for _ in range(int(T / dt)):
-            x = x + dt / self.tau * (-x + self.W @ torch.tanh(x))
-            traj.append(x)
-        return torch.stack(traj)                    ## (steps, n)
-
-## Example: same random start, below vs above g = 1
-torch.manual_seed(0)
-x0 = torch.randn(500)
-for g in [0.5, 1.5]:
-    late = RandomRNN(500, g).run(x0)[-1000:]       ## last 100 time units
-    print(g, late.std(dim=0).mean())               ## temporal variation per unit, averaged
-## g = 0.5 → ≈ 0 (settled at 0); g = 1.5 → O(1): keeps changing (proving chaos needs a Lyapunov exponent)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is "near $g=1$" useful?*
@@ -487,45 +404,6 @@ Echo state property (standard tanh ESN):
 - Sufficient: largest singular value of $W$ < 1.
 - Common heuristic: spectral radius < 1. Neither necessary nor sufficient in general.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class EchoStateNetwork:
-    def __init__(self, n, n_in=1, rho=0.9, in_scale=0.5, ridge=1e-4):
-        W = torch.randn(n, n)
-        self.W = rho * W / torch.linalg.eigvals(W).abs().max()   ## set spectral radius to rho
-        self.W_in = in_scale * torch.randn(n, n_in)
-        self.ridge = ridge
-
-    def states(self, u):                                         ## u: (T, n_in)
-        x, X = torch.zeros(self.W.shape[0]), []
-        for u_t in u:
-            x = torch.tanh(self.W @ x + self.W_in @ u_t)         ## fixed, untrained dynamics
-            X.append(x)
-        return torch.stack(X)                                    ## (T, n)
-
-    def fit(self, u, y, washout=100):
-        X, y = self.states(u)[washout:], y[washout:]             ## drop initial transient
-        ## only the linear readout is trained (ridge regression)
-        A = X.T @ X + self.ridge * torch.eye(X.shape[1])
-        self.W_out = torch.linalg.solve(A, X.T @ y)
-
-    def predict(self, u, washout=100):
-        return self.states(u)[washout:] @ self.W_out             ## frozen readout
-
-## Example: memory task y_t = u_{t-5}; train, then test on a fresh sequence
-torch.manual_seed(0)
-u, u_test = torch.rand(3000, 1) * 2 - 1, torch.rand(1000, 1) * 2 - 1
-y, y_test = torch.roll(u, 5, dims=0), torch.roll(u_test, 5, dims=0)   ## washout drops roll's wrap-around
-esn = EchoStateNetwork(200)
-esn.fit(u, y)
-y_hat = esn.predict(u_test)
-print(torch.corrcoef(torch.stack([y_hat[:, 0], y_test[100:, 0]]))[0, 1])  ## close to 1 on held-out data
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -599,42 +477,6 @@ $$
 
 - All eigenvalues of $J$ w/ real part < 0 → stable. Eigenvalue ≈ 0 → slow / integrating direction.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class FixedPointFinder:
-    def __init__(self, W, B, u):
-        self.W, self.bu = W, B @ u                   ## input held constant during analysis
-
-    def F(self, x):
-        return -x + self.W @ torch.tanh(x) + self.bu
-
-    def find(self, x0, steps=2000, lr=0.5):
-        x = x0.clone().requires_grad_()
-        opt = torch.optim.SGD([x], lr=lr)              ## plain GD: converges to q ≈ 0 (Adam hovers)
-        for _ in range(steps):
-            q = 0.5 * self.F(x).pow(2).sum()         ## q(x) = 0 exactly at fixed points
-            opt.zero_grad(); q.backward(); opt.step()
-        x = x.detach()
-        q = 0.5 * self.F(x).pow(2).sum().item()      ## residual at the returned point
-        J = -torch.eye(len(x)) + self.W * (1 - torch.tanh(x) ** 2)   ## W diag(phi'(x))
-        return x, q, torch.linalg.eigvals(J).real.max().item()
-
-## Example: 2 self-exciting units (W = 2I) → each unit bistable: x = 2 tanh(x) → x ∈ {-1.915, 0, 1.915}
-fpf = FixedPointFinder(2 * torch.eye(2), torch.zeros(2, 1), torch.zeros(1))
-torch.manual_seed(0)
-for x0 in torch.rand(4, 2) * 6 - 3:
-    x, q, max_re = fpf.find(x0)
-    if q > 1e-8:
-        print(x, q, "slow point / not converged")    ## classify only true fixed points
-    else:
-        print(x, "stable" if max_re < -1e-3 else "unstable" if max_re > 1e-3 else "marginal (linearization inconclusive)")
-## stable iff both coordinates ≈ ±1.915 (eigenvalue -1 + 2 sech^2 ≈ -0.83); a 0 coordinate → eigenvalue +1 → unstable
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

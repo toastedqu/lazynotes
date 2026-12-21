@@ -297,39 +297,6 @@ $$
 1. $f_2(f_1(\rho_\mathcal{X}(g)x))=f_2(\rho_\mathcal{Z}(g)f_1(x))=\rho_\mathcal{Y}(g)f_2(f_1(x))$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class EquivarianceTest:
-    def __init__(self, f, act_in, act_out=None):
-        self.f = f
-        self.act_in = act_in    ## (g, x) -> rho_X(g) x
-        self.act_out = act_out  ## (g, y) -> rho_Y(g) y; None -> test invariance
-
-    def __call__(self, x, gs, atol=1e-5):
-        fx = self.f(x)
-        for g in gs:
-            lhs = self.f(self.act_in(g, x))                              ## f(rho_X(g) x)
-            rhs = fx if self.act_out is None else self.act_out(g, fx)    ## f(x) or rho_Y(g) f(x)
-            if not torch.allclose(lhs, rhs, atol=atol):
-                return False
-        return True
-
-## Example: Z_n acting on a 1-D signal by cyclic shift
-n = 8
-w = torch.randn(1, 1, 3)
-conv = lambda x: F.conv1d(F.pad(x, (1, 1), mode="circular"), w)  ## circular conv: (1, 1, n) -> (1, 1, n)
-shift = lambda g, x: torch.roll(x, shifts=g, dims=-1)
-x = torch.randn(1, 1, n)
-print(EquivarianceTest(conv, shift, shift)(x, range(n)))                 ## True: equivariant
-print(EquivarianceTest(lambda x: conv(x).mean(-1), shift)(x, range(n)))  ## True: pooling -> invariant
-print(EquivarianceTest(lambda x: conv(x)[..., 0], shift)(x, range(n)))   ## False: reading one position
-```
-````
-
 ```{dropdown} Table: Ways to Get a Symmetry
 | Method | Guarantee | Cost | Fails when |
 |:--|:--|:--|:--|
@@ -506,52 +473,6 @@ $$\begin{align*}
 2. → Filter for output rotation $r$: $\kappa(R_{-r}v,\,s-r)$ = rotate every spatial slice by $r$ + cyclically shift the rotation index by $r$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-def rot(x, r):  ## rotate the last two (spatial) dims by r * 90 degrees
-    return torch.rot90(x, r, dims=(-2, -1))
-
-class LiftC4(nn.Module):
-    ## Z^2 -> p4: correlate with the 4 rotated copies of each filter
-    def __init__(self, c_in, c_out, k):
-        super().__init__()
-        self.w = nn.Parameter(torch.randn(c_out, c_in, k, k) / k)
-        self.pad = k // 2
-
-    def forward(self, x):  ## (B, C_in, H, W) -> (B, C_out, 4, H, W)
-        return torch.stack([F.conv2d(x, rot(self.w, r), padding=self.pad) for r in range(4)], dim=2)
-
-class GroupConvC4(nn.Module):
-    ## p4 -> p4: filters are functions on (rotation, position)
-    def __init__(self, c_in, c_out, k):
-        super().__init__()
-        self.w = nn.Parameter(torch.randn(c_out, c_in, 4, k, k) / k)
-        self.pad = k // 2
-
-    def forward(self, x):  ## (B, C_in, 4, H, W) -> (B, C_out, 4, H, W)
-        B, C, _, H, W = x.shape
-        outs = []
-        for r in range(4):
-            ## kappa(R_{-r} v, s - r): shift the rotation axis by r, rotate each slice by r
-            w_r = rot(torch.roll(self.w, r, dims=2), r)
-            outs.append(F.conv2d(x.reshape(B, C * 4, H, W), w_r.reshape(-1, C * 4, *w_r.shape[-2:]), padding=self.pad))
-        return torch.stack(outs, dim=2)
-
-## Example: rotate input by 90 deg -> output rotates spatially AND shifts cyclically along the rotation axis
-lift, gconv = LiftC4(1, 3, 3), GroupConvC4(3, 2, 3)
-net = lambda x: gconv(torch.relu(lift(x)))
-x = torch.randn(1, 1, 9, 9)
-y, y_rot = net(x), net(rot(x, 1))
-print(torch.allclose(y_rot, rot(torch.roll(y, 1, dims=2), 1), atol=1e-4))          ## True: equivariant
-print(torch.allclose(y.amax(dim=(2, 3, 4)), y_rot.amax(dim=(2, 3, 4)), atol=1e-4))  ## True: pool over group -> invariant
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why only 90° rotations?*
@@ -711,37 +632,6 @@ Representation theorems:
 5. Same answer as the double-coset count in [Equivariance Implies Convolution](#equivariance-implies-convolution).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class DeepSets(nn.Module):
-    def __init__(self, d_in, d_z, d_out):
-        super().__init__()
-        self.phi = nn.Sequential(nn.Linear(d_in, d_z), nn.ReLU(), nn.Linear(d_z, d_z))   ## per-element encoder
-        self.lam = nn.Linear(d_z, d_z)                                                   ## Lambda: own features
-        self.gam = nn.Linear(d_z, d_z, bias=False)                                       ## Gamma: set-sum features
-        self.psi = nn.Sequential(nn.Linear(d_z, d_z), nn.ReLU(), nn.Linear(d_z, d_out))  ## set decoder
-
-    def equivariant(self, Z):  ## (B, N, d_z) -> (B, N, d_z)
-        ## lambda*I + gamma*11^T: each element sees itself + the order-free set sum
-        return torch.relu(self.lam(Z) + self.gam(Z.sum(dim=1, keepdim=True)))
-
-    def forward(self, X):  ## (B, N, d_in) -> (B, d_out)
-        Z = self.equivariant(self.phi(X))
-        return self.psi(Z.sum(dim=1))  ## sum-pool -> permutation invariant
-
-## Example
-model = DeepSets(3, 16, 2)
-X, perm = torch.randn(1, 5, 3), torch.randperm(5)
-print(torch.allclose(model(X), model(X[:, perm]), atol=1e-5))  ## True: invariant
-Z, Z_perm = model.equivariant(model.phi(X)), model.equivariant(model.phi(X[:, perm]))
-print(torch.allclose(Z[:, perm], Z_perm, atol=1e-5))  ## True: equivariant
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Sum vs mean vs max pooling?*
@@ -822,41 +712,6 @@ $$\begin{align*}
 3. Coordinates: $Q\mathbf{x}_i+\mathbf{t}+C\sum_j Q(\mathbf{x}_i-\mathbf{x}_j)\phi_x(\mathbf{m}_{ij})=Q\mathbf{x}_i^{l+1}+\mathbf{t}$ ← $\mathbf{t}$ cancels in differences; $Q$ is linear.
 4. Shared MLPs + sums over $j$ → relabeling nodes permutes outputs the same way.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class EGNNLayer(nn.Module):
-    def __init__(self, d_h, d_m=32):
-        super().__init__()
-        self.phi_e = nn.Sequential(nn.Linear(2 * d_h + 1, d_m), nn.SiLU(), nn.Linear(d_m, d_m), nn.SiLU())
-        self.phi_x = nn.Sequential(nn.Linear(d_m, d_m), nn.SiLU(), nn.Linear(d_m, 1))  ## one scalar per edge
-        self.phi_h = nn.Sequential(nn.Linear(d_h + d_m, d_m), nn.SiLU(), nn.Linear(d_m, d_h))
-
-    def forward(self, h, x):  ## h: (N, d_h), x: (N, n); edge attributes a_ij omitted
-        N = h.shape[0]
-        diff = x[:, None, :] - x[None, :, :]       ## (N, N, n): x_i - x_j, rotates with x, translation cancels
-        dist2 = (diff ** 2).sum(-1, keepdim=True)  ## (N, N, 1): E(n)-invariant
-        m = self.phi_e(torch.cat([h[:, None].expand(N, N, -1), h[None, :].expand(N, N, -1), dist2], -1))
-        mask = 1 - torch.eye(N)[..., None]         ## exclude j == i
-        m = m * mask
-        x = x + (diff * self.phi_x(m) * mask).sum(1) / (N - 1)  ## move only along relative vectors
-        h = self.phi_h(torch.cat([h, m.sum(1)], -1))
-        return h, x
-
-## Example: random orthogonal Q + translation t
-layer = EGNNLayer(d_h=4)
-h, x = torch.randn(5, 4), torch.randn(5, 3)
-Q, _ = torch.linalg.qr(torch.randn(3, 3))
-t = torch.randn(3)
-h1, x1 = layer(h, x)
-h2, x2 = layer(h, x @ Q.T + t)
-print(torch.allclose(h1, h2, atol=1e-4), torch.allclose(x1 @ Q.T + t, x2, atol=1e-4))  ## True True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1002,36 +857,6 @@ Training setup (mainline run):
 - $\sum_k\alpha_k\cos(w_k(a+b-c))$ w/ least-squares $\alpha_k$ explains 95% of logit variance.
 - Progress measures: **restricted loss** (ablate all non-key frequencies) & **excluded loss** (ablate key frequencies).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class FourierModAdd:
-    def __init__(self, p, freqs):
-        self.p = p
-        self.w = 2 * torch.pi * torch.tensor(freqs, dtype=torch.float64) / p  ## key frequencies w_k
-
-    def embed(self, a):  ## (B,) -> two (B, K): 2-D rotation irreps of Z_p
-        return torch.cos(self.w * a[:, None]), torch.sin(self.w * a[:, None])
-
-    def __call__(self, a, b):  ## (B,), (B,) -> (B, p) logits
-        ca, sa = self.embed(a)
-        cb, sb = self.embed(b)
-        ## compose rotations via angle-addition identities -> no explicit "mod p" anywhere
-        cab, sab = ca * cb - sa * sb, sa * cb + ca * sb
-        cc, sc = self.embed(torch.arange(self.p))  ## (p, K)
-        ## sum_k cos(w_k(a+b-c)) = sum_k [cos(w_k(a+b)) cos(w_k c) + sin(w_k(a+b)) sin(w_k c)]
-        return cab @ cc.T + sab @ sc.T
-
-## Example: all 113^2 pairs w/ the paper's 5 key frequencies (alpha_k = 1)
-p = 113
-model = FourierModAdd(p, [14, 35, 41, 42, 52])
-a, b = torch.cartesian_prod(torch.arange(p), torch.arange(p)).T
-print((model(a, b).argmax(-1) == (a + b) % p).all())  ## tensor(True)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

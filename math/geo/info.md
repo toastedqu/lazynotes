@@ -187,25 +187,6 @@ Examples:
 4. Cross term $\mathbb{E}[z(z^2-1)]/\sigma^2=0$ ← odd moments vanish.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class CategoricalFisher:
-    ## Fisher of p = softmax(z) w.r.t. the logits z, one matrix per row
-    def __call__(self, logits):
-        p = logits.softmax(-1)                                        ## [m, C]
-        ## E_{y~p}[(e_y - p)(e_y - p)^T] = diag(p) - p p^T  (y drawn from the MODEL)
-        return torch.diag_embed(p) - p[:, :, None] * p[:, None, :]   ## [m, C, C]
-
-## Example
-F = CategoricalFisher()(torch.zeros(1, 3))  ## uniform p = 1/3
-print(F[0])                    ## diagonal 2/9 = 0.2222, off-diagonal -1/9 = -0.1111
-print(F[0] @ torch.ones(3))    ## zeros: adding a constant to all logits leaves p unchanged
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Fisher vs Hessian of the loss?*
@@ -346,35 +327,6 @@ Properties:
 5. $p-q\approx-\sum_i\partial_ip\,d\theta_i$ & $\partial_ip=p\,\partial_i\ell$ → $\sum_x\frac{(p-q)^2}{q}\approx d\theta^\top G\,d\theta$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class FDivergence:
-    GENERATORS = {
-        "kl":         lambda t: t * t.log(),
-        "reverse_kl": lambda t: -t.log(),
-        "hellinger":  lambda t: (t.sqrt() - 1) ** 2,
-        "chi2":       lambda t: (t - 1) ** 2,
-        "tv":         lambda t: 0.5 * (t - 1).abs(),
-    }
-
-    def __init__(self, name):
-        self.f = self.GENERATORS[name]
-
-    def __call__(self, p, q):
-        ## average a convex function of the likelihood ratio under q
-        return (q * self.f(p / q)).sum(-1)
-
-## Example
-p, q = torch.tensor([0.2, 0.8]), torch.tensor([0.5, 0.5])
-for name in FDivergence.GENERATORS:
-    print(name, round(FDivergence(name)(p, q).item(), 4))
-## kl 0.1927, reverse_kl 0.2231, hellinger 0.1026, chi2 0.36, tv 0.3
-```
-````
-
 ```{dropdown} Table: Common f-Divergences
 | Divergence | $f(t)$ | $f''(1)$ |
 |:--|:--|:--|
@@ -470,37 +422,6 @@ Properties:
 3. Subtract: $\mathbb{E}[D_F(X,\mathbf{s})]-\mathbb{E}[D_F(X,\boldsymbol\mu)]=D_F(\boldsymbol\mu,\mathbf{s})\geq0$, $=0$ iff $\mathbf{s}=\boldsymbol\mu$.
 4. Argument order matters: the mean minimizes over the **second** argument.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class BregmanDivergence:
-    GENERATORS = {
-        "sq_euclid":   lambda u: (u ** 2).sum(-1),
-        "neg_entropy": lambda u: (u * u.log()).sum(-1),
-        "burg":        lambda u: -u.log().sum(-1),
-    }
-
-    def __init__(self, name):
-        self.F = self.GENERATORS[name]
-
-    def __call__(self, u, v):
-        v = v.detach().requires_grad_()
-        Fv = self.F(v)
-        ## tangent plane of F at v: slope = grad F(v), via autograd
-        grad_v, = torch.autograd.grad(Fv.sum(), v)
-        return self.F(u) - Fv.detach() - (grad_v * (u - v.detach())).sum(-1)
-
-## Example
-u, v = torch.tensor([0.2, 0.8]), torch.tensor([0.5, 0.5])
-for name in BregmanDivergence.GENERATORS:
-    print(name, round(BregmanDivergence(name)(u, v).item(), 4))
-## sq_euclid 0.18, neg_entropy 0.1927 (= KL), burg 0.4463 (= Itakura-Saito)
-print(round(BregmanDivergence("neg_entropy")(v, u).item(), 4))  ## 0.2231 -> asymmetric
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -770,38 +691,6 @@ Jaynes's dice: die w/ faces $1..6$, observed mean $4.5$ (fair die: $3.5$).
 - = least-committal die that matches the mean.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class IProjection:
-    ## I-projection of p onto the linear family {q : E_q[f] = c}, scalar feature f
-    def __init__(self, f, c):
-        self.f, self.c = f, c
-
-    def tilt(self, p, lam):
-        w = p * torch.exp(lam * self.f)  ## exponential tilt of p
-        return w / w.sum()
-
-    def __call__(self, p, lo=-20.0, hi=20.0, iters=100):
-        ## E_{q_lam}[f] increases in lam (its derivative = Var_{q_lam}[f] >= 0) -> bisection
-        for _ in range(iters):
-            mid = (lo + hi) / 2
-            if (self.tilt(p, mid) * self.f).sum() < self.c:
-                lo = mid
-            else:
-                hi = mid
-        return self.tilt(p, (lo + hi) / 2)
-
-## Example: Jaynes's dice
-faces = torch.arange(1, 7, dtype=torch.float64)
-uniform = torch.full((6,), 1 / 6, dtype=torch.float64)
-print(IProjection(faces, 4.5)(uniform).round(decimals=4))
-## tensor([0.0544, 0.0788, 0.1142, 0.1654, 0.2398, 0.3475], dtype=torch.float64)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Which projection is e & which is m?*
@@ -912,36 +801,6 @@ Properties:
 2. Chain rule: $\nabla_\theta\mathcal{L}=G\,\nabla_\eta\mathcal{L}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-## Reuses CategoricalFisher from the Fisher-Rao Metric block above
-class SoftmaxNaturalGradient:
-    ## natural-gradient step for softmax regression p(y|x) = softmax(W x)
-    def __init__(self, lr, damping=1e-3):
-        self.lr, self.damping = lr, damping
-
-    def step(self, W, X, y):
-        W = W.detach().requires_grad_()
-        logits = X @ W.T                                        ## [m, C]
-        g = torch.autograd.grad(F.cross_entropy(logits, y), W)[0].reshape(-1)  ## row-major vec(W)
-        Fz = CategoricalFisher()(logits.detach())               ## [m, C, C], y ~ model
-        ## score wrt W = (e_y - p) x^T -> Fisher = E_x[F_z (kron) x x^T]
-        G = torch.stack([torch.kron(Fz[s], torch.outer(X[s], X[s])) for s in range(len(X))]).mean(0)
-        G = G + self.damping * torch.eye(G.shape[0])            ## softmax over-param -> G singular
-        delta = torch.linalg.solve(G, g)                        ## G^{-1} g w/o forming the inverse
-        return (W - self.lr * delta.view_as(W)).detach()
-
-## Example
-X, y = torch.randn(4, 3), torch.tensor([0, 1, 2, 0])
-W = SoftmaxNaturalGradient(lr=0.5).step(torch.zeros(3, 3), X, y)
-print(W.shape)  ## torch.Size([3, 3])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Is it exactly parametrization-invariant?*
@@ -1047,40 +906,6 @@ $$
 3. $B=A^{-1}$ (symmetric), $C=\Gamma^{-1}$ → $\operatorname{vec}(\Gamma^{-1}VA^{-1})$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class KFACLinear:
-    ## K-FAC preconditioner for one linear layer W: [d_out, d_in] (bias: append 1 to a)
-    def __init__(self, d_in, d_out, damping=1e-3, decay=0.95):
-        self.A, self.Gam = torch.eye(d_in), torch.eye(d_out)
-        self.damping, self.decay = damping, decay
-
-    def update(self, a, gs):
-        ## a: [m, d_in] layer inputs; gs: [m, d_out] grads wrt pre-activations, y ~ MODEL
-        m = a.shape[0]
-        self.A = self.decay * self.A + (1 - self.decay) * a.T @ a / m
-        self.Gam = self.decay * self.Gam + (1 - self.decay) * gs.T @ gs / m
-
-    def precondition(self, grad_W):
-        d_out, d_in = grad_W.shape
-        ## factored Tikhonov damping, split by average eigenvalue (trace / dim)
-        pi = ((self.A.trace() / d_in) / (self.Gam.trace() / d_out)).sqrt()
-        A = self.A + pi * self.damping ** 0.5 * torch.eye(d_in)
-        Gam = self.Gam + self.damping ** 0.5 / pi * torch.eye(d_out)
-        ## (A kron Gam)^{-1} vec(grad) = vec(Gam^{-1} grad A^{-1})
-        return torch.linalg.solve(Gam, grad_W) @ torch.linalg.inv(A)
-
-## Example
-a, gs = torch.randn(8, 3), torch.randn(8, 2)
-kfac = KFACLinear(d_in=3, d_out=2)
-kfac.update(a, gs)
-print(kfac.precondition(gs.T @ a / 8).shape)  ## torch.Size([2, 3])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Assumptions?*
@@ -1180,30 +1005,6 @@ $$
 4. Discrete: MD w/ $F=\psi$ → $\eta_{t+1}=\eta_t-\alpha\nabla_\theta\mathcal{L}=\eta_t-\alpha\,G_\eta^{-1}\nabla_\eta\mathcal{L}$ → exact natural-gradient step in $\eta$ coordinates.
     - ← $\nabla_\theta\mathcal{L}=G\nabla_\eta\mathcal{L}$ & $G_\eta=G^{-1}$ ([Dually Flat Manifold](#dually-flat-manifold)).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class ExponentiatedGradient:
-    ## mirror descent on the simplex w/ negative-entropy mirror map
-    def __init__(self, lr):
-        self.lr = lr
-
-    def step(self, w, g):
-        ## dual step: log w - lr * g; map back: exp; Bregman (KL) projection: normalize
-        w = w * torch.exp(-self.lr * g)
-        return w / w.sum()
-
-## Example: linear loss <c, w> on the simplex -> mass flows to the cheapest coordinate
-c = torch.tensor([1.0, 2.0, 3.0])
-w, opt = torch.full((3,), 1 / 3), ExponentiatedGradient(lr=0.5)
-for _ in range(10):
-    w = opt.step(w, c)
-print([round(v, 4) for v in w.tolist()])  ## [0.9933, 0.0067, 0.0]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

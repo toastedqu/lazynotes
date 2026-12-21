@@ -159,40 +159,6 @@ $$
 - Deep linear net, square layers, $\gamma=1$: $J=W_L\cdots W_1$ is orthogonal → $\|J\mathbf{v}\|=\|\mathbf{v}\|$ for every $\mathbf{v}$ → exact dynamical isometry.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class OrthogonalInit:
-    def __init__(self, gain=1.0):
-        self.gain = gain
-
-    @torch.no_grad()
-    def __call__(self, W):
-        out_f, in_f = W.shape
-        ## QR wants a tall matrix -> build tall, transpose back if W is wide
-        A = torch.randn(max(out_f, in_f), min(out_f, in_f))
-        Q, R = torch.linalg.qr(A)                       ## Q: orthonormal columns
-        Q = Q * torch.sign(torch.diagonal(R))           ## sign fix -> Haar-uniform, not biased by the QR sign convention
-        if out_f < in_f:
-            Q = Q.T                                     ## wide W -> orthonormal rows
-        W.copy_(self.gain * Q)
-        return W
-
-## Example
-W = OrthogonalInit()(torch.empty(3, 5))
-print(torch.allclose(W @ W.T, torch.eye(3), atol=1e-6))   ## True
-
-## 100-layer deep linear net: the norm survives exactly (Gaussian init: only on average)
-x0 = torch.randn(4)
-x = x0
-for _ in range(100):
-    x = OrthogonalInit()(torch.empty(4, 4)) @ x
-print(x.norm() / x0.norm())                               ## ≈ 1.0, float error only
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Orthogonal vs He/Xavier?*
@@ -296,40 +262,6 @@ $$
 5. Real SGD iterates are strongly correlated across steps → real reduction is much smaller.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import copy
-import torch
-import torch.nn as nn
-
-class EMA:
-    def __init__(self, model, beta=0.999):
-        self.beta = beta
-        self.shadow = copy.deepcopy(model).eval()       ## theta_bar_0 = theta_0
-        for p in self.shadow.parameters():
-            p.requires_grad_(False)                      ## never trained by backprop
-
-    @torch.no_grad()
-    def update(self, model):
-        for pe, p in zip(self.shadow.parameters(), model.parameters()):
-            ## theta_bar <- beta * theta_bar + (1 - beta) * theta
-            pe.mul_(self.beta).add_(p, alpha=1 - self.beta)
-        for be, b in zip(self.shadow.buffers(), model.buffers()):
-            be.copy_(b)                                  ## BN running stats: copy, not average (simple choice)
-
-## Example
-model = nn.Linear(4, 2)
-ema = EMA(model, beta=0.9)
-opt = torch.optim.SGD(model.parameters(), lr=0.1)
-for _ in range(3):
-    loss = model(torch.randn(8, 4)).pow(2).mean()
-    opt.zero_grad(); loss.backward(); opt.step()
-    ema.update(model)                                    ## once per optimizer step
-print(ema.shadow(torch.randn(2, 4)).shape)               ## torch.Size([2, 2]); eval w/ the EMA copy
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -429,51 +361,6 @@ Process:
 6. Snapshot vs snapshot: $f(\theta_i)-f(\theta_j)=\langle\nabla f(\theta_\text{SWA}),\Delta_i-\Delta_j\rangle+O(\Delta^2)$ → 1st order.
 7. → Snapshots disagree at 1st order. Ensemble & SWA agree up to 2nd order. → SWA ≈ ensemble at 1 model's inference cost.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import copy
-import torch
-import torch.nn as nn
-
-class SWA:
-    def __init__(self, model):
-        self.avg = copy.deepcopy(model)                  ## theta_SWA = theta_hat, N = 1
-        self.n = 1
-
-    @torch.no_grad()
-    def update(self, model):
-        ## equal weights: running mean over all snapshots so far
-        for pa, p in zip(self.avg.parameters(), model.parameters()):
-            pa.mul_(self.n / (self.n + 1)).add_(p, alpha=1 / (self.n + 1))
-        self.n += 1
-
-    @torch.no_grad()
-    def update_bn(self, loader):
-        ## BN stats belong to the iterates, not to their average -> recompute
-        for m in self.avg.modules():
-            if isinstance(m, nn.modules.batchnorm._BatchNorm):
-                m.reset_running_stats()
-                m.momentum = None                        ## None -> cumulative average over all batches
-        self.avg.train()
-        for x in loader:
-            self.avg(x)
-        self.avg.eval()
-
-## Example
-model = nn.Sequential(nn.Linear(4, 8), nn.BatchNorm1d(8), nn.ReLU(), nn.Linear(8, 2))
-swa = SWA(model)
-opt = torch.optim.SGD(model.parameters(), lr=0.05)      ## constant LR in the SWA phase
-for step in range(1, 7):
-    loss = model(torch.randn(16, 4)).pow(2).mean()
-    opt.zero_grad(); loss.backward(); opt.step()
-    if step % 2 == 0:                                    ## c = 2
-        swa.update(model)
-swa.update_bn([torch.randn(16, 4) for _ in range(3)])
-print(swa.n, swa.avg(torch.randn(2, 4)).shape)           ## 4 torch.Size([2, 2])
-```
-````
 
 ```{dropdown} Table: EMA vs SWA
 | | EMA | SWA |
@@ -585,36 +472,6 @@ $$
 3. Adam: update normalized by $\sqrt{v}$ → SDE time step = $\eta^2$. Noise coeff ∝ $\sigma\eta$. Constant only if $\eta/\sqrt{B}$ is constant → square root.
 4. $1-\beta_{1,2}\propto\eta^2$ & $\epsilon\propto1/\eta$ → moment windows & $\epsilon$ stay fixed in SDE time.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-
-class ScaledLR:
-    def __init__(self, base_lr, base_batch, batch, rule="linear", warmup_steps=0):
-        k = batch / base_batch
-        ## SGD -> linear (eta / B fixed); "sqrt" = LR part of the Adam rule only (see adam_sqrt)
-        self.target = base_lr * (k if rule == "linear" else math.sqrt(k))
-        self.base_lr, self.warmup = base_lr, warmup_steps
-
-    def __call__(self, step):
-        ## gradual warmup base_lr -> target: large LR is unsafe while weights change fast
-        if step < self.warmup:
-            return self.base_lr + (self.target - self.base_lr) * step / self.warmup
-        return self.target
-
-    @staticmethod
-    def adam_sqrt(k, lr, beta1, beta2, eps):
-        ## full Adam rule: LR x sqrt(k), shorter moment windows, eps / sqrt(k) -> same SDE
-        return lr * math.sqrt(k), 1 - k * (1 - beta1), 1 - k * (1 - beta2), eps / math.sqrt(k)
-
-## Example: ResNet-50 recipe, 0.1 @ 256 -> 8192, 5 warmup epochs
-sched = ScaledLR(0.1, 256, 8192, warmup_steps=5)
-print([round(sched(e), 2) for e in range(7)])            ## [0.1, 0.72, 1.34, 1.96, 2.58, 3.2, 3.2]
-print(ScaledLR.adam_sqrt(4, 3e-4, 0.9, 0.999, 1e-8))     ## ≈ (6e-4, 0.6, 0.996, 5e-9): x4 batch, Adam
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -736,39 +593,6 @@ $$
 2. $B_b\,\mathbb{E}\|\mathbf{g}_{B_b}\|^2-B_s\,\mathbb{E}\|\mathbf{g}_{B_s}\|^2=(B_b-B_s)\|\mathbf{g}\|^2$ → $\text{tr}(\Sigma)$ cancels.
 3. $\mathbb{E}\|\mathbf{g}_{B_s}\|^2-\mathbb{E}\|\mathbf{g}_{B_b}\|^2=\text{tr}(\Sigma)(1/B_s-1/B_b)$ → $\|\mathbf{g}\|^2$ cancels.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class GradNoiseScale:
-    def __init__(self, b_small, b_big, beta=0.99):
-        self.bs, self.bb, self.beta = b_small, b_big, beta
-        self.g2 = self.tr = None
-
-    def update(self, g_small, g_big):
-        ## E|g_B|^2 = |g|^2 + tr(Sigma)/B at 2 batch sizes -> 2 equations, 2 unknowns
-        ns, nb = g_small.pow(2).sum(), g_big.pow(2).sum()
-        g2 = (self.bb * nb - self.bs * ns) / (self.bb - self.bs)
-        tr = (ns - nb) / (1 / self.bs - 1 / self.bb)
-        ## each estimate is noisy -> EMA both, then take the ratio (not an EMA of ratios)
-        if self.g2 is None:
-            self.g2, self.tr = g2, tr
-        else:
-            self.g2 = self.beta * self.g2 + (1 - self.beta) * g2
-            self.tr = self.beta * self.tr + (1 - self.beta) * tr
-        return (self.tr / self.g2).item()                ## B_simple ~ B_crit
-
-## Example: |g|^2 = 1, unit noise in 100 dims -> tr(Sigma) = 100 -> B_simple = 100
-g = torch.zeros(100); g[0] = 1.0
-est = GradNoiseScale(b_small=8, b_big=64)
-for _ in range(500):
-    per_sample = g + torch.randn(64, 100)                ## 64 per-sample grads
-    b = est.update(per_sample[:8].mean(0), per_sample.mean(0))   ## local (8) vs global (64) batch
-print(round(b))                                          ## ≈ 100
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -903,43 +727,6 @@ $$
     - $\mathbf{v}^T\mathbf{u},\mathbf{u}^T\mathbf{v}=O(1/\sqrt{n})\to0$ ← sum of $n$ random-sign terms of size $1/n$.
 7. → $f'=\Theta(1)$ at any width. Both layers contribute $\Theta(1)$ change → feature learning survives.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class MuPMLP(nn.Module):
-    def __init__(self, d_in, n, d_out, n0):
-        super().__init__()
-        self.r = n / n0                                            ## width multiplier n~
-        self.inp = nn.Linear(d_in, n)
-        self.hid = nn.Linear(n, n)
-        self.out = nn.Linear(n, d_out, bias=False)
-        nn.init.normal_(self.inp.weight, std=d_in ** -0.5)         ## input: 1/fan_in (= SP)
-        nn.init.normal_(self.hid.weight, std=n ** -0.5)            ## hidden: 1/fan_in (= SP)
-        nn.init.normal_(self.out.weight, std=(n * self.r) ** -0.5) ## output: 1/(n * n~) ∝ 1/fan_in^2
-        nn.init.zeros_(self.inp.bias)
-        nn.init.zeros_(self.hid.bias)
-
-    def forward(self, x):
-        return self.out(torch.relu(self.hid(torch.relu(self.inp(x)))))
-
-    def param_groups(self, lr):
-        ## Adam: width->width & width->finite weights get lr / n~; input weights & biases keep lr
-        return [
-            {"params": [self.inp.weight, self.inp.bias, self.hid.bias], "lr": lr},
-            {"params": [self.hid.weight, self.out.weight], "lr": lr / self.r},
-        ]
-
-## Example: lr tuned at n0 = 64, reused unchanged at n = 1024
-model = MuPMLP(d_in=4, n=1024, d_out=2, n0=64)
-opt = torch.optim.Adam(model.param_groups(lr=1e-3))
-print(model(torch.randn(2, 4)).shape)                ## torch.Size([2, 2])
-print([g["lr"] for g in opt.param_groups])           ## [0.001, 6.25e-05]
-```
-````
 
 ```{dropdown} Table: μP vs SP
 | | Input weights & all biases | Hidden weights | Output weights |

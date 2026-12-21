@@ -78,46 +78,6 @@ $$
 - $b=4$, $g=128$ → 4.25 bits.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Quantizer:
-    def __init__(self, b=4, symmetric=True, group=None):
-        ## group: None -> per-tensor, -1 -> per-channel (1 row), g -> g consecutive weights
-        self.b, self.sym, self.group = b, symmetric, group
-
-    def _groups(self, w):
-        if self.group is None:
-            return w.reshape(1, -1)
-        return w if self.group == -1 else w.reshape(-1, self.group)
-
-    def __call__(self, w):
-        x = self._groups(w)                      ## (#groups, group size)
-        if self.sym:
-            qmax = 2 ** (self.b - 1) - 1
-            s = x.abs().amax(-1, keepdim=True).clamp(min=1e-8) / qmax
-            x_hat = s * (x / s).round().clamp(-qmax, qmax)
-        else:
-            ## range must contain 0 -> real 0 maps to a valid integer code z
-            lo = x.amin(-1, keepdim=True).clamp(max=0)
-            hi = x.amax(-1, keepdim=True).clamp(min=0)
-            s = (hi - lo).clamp(min=1e-8) / (2 ** self.b - 1)
-            z = (-lo / s).round()
-            q = ((x / s).round() + z).clamp(0, 2 ** self.b - 1)
-            x_hat = s * (q - z)
-        return x_hat.reshape(w.shape)            ## fake-quantized: on the grid, still float
-
-## Example
-torch.manual_seed(0)
-W = torch.randn(4, 8)
-W[0, 0] = 10.0                                   ## 1 outlier inflates s for its whole group
-for g in [None, -1, 4]:
-    print(g, f"{(Quantizer(b=4, group=g)(W) - W).abs().mean():.3f}")   ## error shrinks w/ finer groups
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why must real 0 be exactly representable?*
@@ -280,42 +240,6 @@ Process (column $j$, every row in parallel):
 6. → All $d_\text{in}$ inverse updates = 1 Cholesky, precomputed. Numerically more stable than repeated rank-1 updates.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class GPTQ:
-    def __init__(self, W, X, damp=0.01):
-        self.W = W.clone()                                     ## (d_out, d_in)
-        H = 2 * X @ X.T                                        ## (d_in, d_in)
-        H += damp * H.diag().mean() * torch.eye(H.shape[0])    ## damping -> H^{-1} well-conditioned
-        ## row j of U = OBS update coefs once columns < j are fixed
-        self.U = torch.linalg.cholesky(torch.linalg.inv(H), upper=True)
-
-    def __call__(self, b=4):
-        W, U = self.W.clone(), self.U
-        qmax = 2 ** (b - 1) - 1
-        s = W.abs().amax(1) / qmax                             ## per-row grid, fixed BEFORE updates
-        Q = torch.zeros_like(W)
-        for j in range(W.shape[1]):
-            Q[:, j] = (W[:, j] / s).round().clamp(-qmax, qmax) * s   ## round column j, all rows
-            err = (W[:, j] - Q[:, j]) / U[j, j]
-            ## push the error onto columns not yet rounded (lazy blocking omitted)
-            W[:, j + 1:] -= err[:, None] * U[j, j + 1:][None, :]
-        return Q
-
-## Example
-torch.manual_seed(0)
-W = torch.randn(8, 16)
-X = torch.randn(16, 4) @ torch.randn(4, 256) + 0.1 * torch.randn(16, 256)   ## correlated inputs
-s = W.abs().amax(1, keepdim=True) / 7
-rtn = (W / s).round().clamp(-7, 7) * s
-gptq = GPTQ(W, X)(b=4)
-print(f"RTN {(rtn @ X - W @ X).norm():.2f} vs GPTQ {(gptq @ X - W @ X).norm():.2f}")   ## GPTQ << RTN
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -445,40 +369,6 @@ Error of 1 weight $w$ (input $x$, group step $s$):
 - Same mean $\text{RoundErr}$ & $s'\approx s$ → error ratio $\frac{s'}{s}\cdot\frac{1}{c}<1$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses Quantizer from ## Quantization above
-class AWQ:
-    def __init__(self, W, X, quant, n_grid=20):
-        self.W, self.X, self.quant, self.n_grid = W, X, quant, n_grid
-        self.c_x = X.abs().mean(dim=1)                 ## (d_in,) mean |activation| per input channel
-
-    def __call__(self):
-        ref = self.W @ self.X
-        best_err, best_W = float("inf"), None
-        for alpha in torch.linspace(0, 1, self.n_grid):   ## alpha = 0 -> plain RTN is a candidate
-            c = self.c_x.pow(alpha).clamp(min=1e-4)
-            ## Q(W diag(c)) diag(c)^-1 X; deployed: 1/c folded into the PREVIOUS op, W stays quantized
-            W_hat = self.quant(self.W * c) / c
-            err = (W_hat @ self.X - ref).pow(2).mean()
-            if err < best_err:
-                best_err, best_W = err, W_hat
-        return best_W
-
-## Example
-torch.manual_seed(0)
-W, X = torch.randn(8, 16), torch.randn(16, 256)
-X[:2] *= 10                                            ## 2 salient input channels
-q = Quantizer(b=3, group=8)
-rtn_err = (q(W) @ X - W @ X).pow(2).mean()
-awq_err = (AWQ(W, X, q)() @ X - W @ X).pow(2).mean()
-print(f"RTN {rtn_err:.3f} vs AWQ {awq_err:.3f}")      ## AWQ <= RTN on the calibration set
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -549,33 +439,6 @@ $$
 - $\gamma,\beta$: BN scale & shift, per output channel.
 - $\text{EMA}(\mu_B),\text{EMA}(\sigma_B^2)$: Moving averages of the batch mean & variance.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class FakeQuantLinear(nn.Linear):
-    def __init__(self, d_in, d_out, b=4):
-        super().__init__(d_in, d_out)
-        self.qmax = 2 ** (b - 1) - 1
-
-    def forward(self, x):
-        w = self.weight                                       ## FP32 master weights
-        s = w.detach().abs().amax(1, keepdim=True) / self.qmax   ## per-output-channel symmetric scale
-        w_q = (w / s).round().clamp(-self.qmax, self.qmax) * s
-        ## STE: forward sees w_q, backward sees identity (round's true grad = 0)
-        w_ste = w + (w_q - w).detach()
-        return F.linear(x, w_ste, self.bias)                  ## weights only; activations omitted
-
-## Example
-layer = FakeQuantLinear(4, 3, b=2)
-layer(torch.randn(2, 4)).sum().backward()
-print(layer.weight.grad.abs().sum() > 0)                     ## tensor(True): grads reach the master weights
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -709,32 +572,6 @@ $$
 - Masked grads → pruned weights stay 0.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class MagnitudePruner:
-    def __init__(self, layer: nn.Linear, sparsity=0.5):
-        w = layer.weight.data
-        k = int(sparsity * w.numel())
-        ## keep exactly numel - k largest |w| (topk, not a threshold -> robust to ties & k = 0)
-        keep = w.abs().flatten().topk(w.numel() - k).indices
-        self.mask = torch.zeros(w.numel()).scatter_(0, keep, 1.0).view_as(w)
-        layer.weight.data *= self.mask
-        ## retraining: zero the grads of pruned weights -> they stay 0
-        layer.weight.register_hook(lambda g: g * self.mask)
-
-## Example
-layer = nn.Linear(6, 4)
-p = MagnitudePruner(layer, sparsity=0.5)
-print((layer.weight == 0).float().mean())                  ## tensor(0.5000)
-layer(torch.randn(2, 6)).sum().backward()
-print((layer.weight.grad[p.mask == 0] == 0).all())         ## tensor(True)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -818,42 +655,6 @@ $$
 5. $\varepsilon_q=\frac{1}{2}\boldsymbol{\delta}^TH\boldsymbol{\delta}=\frac{1}{2}\mu^2\,\mathbf{e}_q^TH^{-1}\mathbf{e}_q=\frac{w_q^2}{2[H^{-1}]_{qq}}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class OBS:
-    def __init__(self, X, damp=0.01):
-        H = 2 * X @ X.T                                       ## layer-wise Hessian (d_in, d_in)
-        H += damp * H.diag().mean() * torch.eye(H.shape[0])
-        self.Hinv = torch.linalg.inv(H)
-
-    def prune(self, w, k):
-        ## greedily zero k weights of 1 row; re-fit the survivors after each removal
-        w, Hinv = w.clone(), self.Hinv.clone()
-        alive = torch.ones_like(w, dtype=torch.bool)
-        for _ in range(k):
-            eps = w ** 2 / (2 * Hinv.diag())                  ## saliency of each weight
-            eps[~alive] = float("inf")
-            q = int(eps.argmin())
-            w -= w[q] / Hinv[q, q] * Hinv[:, q]               ## OBS update; sets w[q] = 0 exactly
-            Hinv -= torch.outer(Hinv[:, q], Hinv[q, :]) / Hinv[q, q]   ## remove q from H^{-1}
-            alive[q] = False
-        return w
-
-## Example
-torch.manual_seed(0)
-X = torch.randn(8, 3) @ torch.randn(3, 128) + 0.1 * torch.randn(8, 128)   ## correlated inputs
-w = torch.randn(8)
-w_obs = OBS(X).prune(w, k=4)
-idx = w.abs().topk(4).indices
-w_mag = torch.zeros_like(w)
-w_mag[idx] = w[idx]                                           ## magnitude: keep top-4, no compensation
-print(f"mag {((w_mag - w) @ X).norm():.2f} vs OBS {((w_obs - w) @ X).norm():.2f}")   ## OBS << mag
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -904,45 +705,6 @@ Process (column $j$, every row in parallel):
 - $U_{kk}^2=[H_F^{-1}]_{kk}$ (see GPTQ Derivation) → score = OBS saliency up to a factor.
 - Paper's $H=XX^T$ → same updates & mask ranking; only the absolute saliency changes by 2×.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class SparseGPT:
-    def __init__(self, W, X, damp=0.01):
-        ## same H^{-1} Cholesky setup as GPTQ
-        self.W = W.clone()
-        H = 2 * X @ X.T
-        H += damp * H.diag().mean() * torch.eye(H.shape[0])
-        self.U = torch.linalg.cholesky(torch.linalg.inv(H), upper=True)
-
-    def __call__(self, sparsity=0.5, bs=4):
-        W, U = self.W.clone(), self.U
-        M = torch.ones_like(W, dtype=torch.bool)                 ## True = keep
-        for j in range(W.shape[1]):
-            if j % bs == 0:
-                ## adaptive mask on the CURRENT (already compensated) weights
-                score = W[:, j:j + bs] ** 2 / U.diag()[j:j + bs] ** 2
-                drop = score.flatten().topk(int(sparsity * score.numel()), largest=False).indices
-                m = torch.ones_like(score, dtype=torch.bool)
-                m.view(-1)[drop] = False
-                M[:, j:j + bs] = m
-            err = (~M[:, j]) * W[:, j] / U[j, j]                 ## kept weights create no error
-            W[:, j + 1:] -= err[:, None] * U[j, j + 1:][None, :]
-        return W * M
-
-## Example
-torch.manual_seed(0)
-W = torch.randn(8, 16)
-X = torch.randn(16, 4) @ torch.randn(4, 256) + 0.1 * torch.randn(16, 256)
-W_sp = SparseGPT(W, X)(sparsity=0.5)
-W_mag = W * (W.abs() > W.abs().flatten().kthvalue(64).values)  ## 50% magnitude, no compensation
-print((W_sp == 0).float().mean())                             ## tensor(0.5000)
-print(f"mag {((W_mag - W) @ X).norm():.2f} vs SparseGPT {((W_sp - W) @ X).norm():.2f}")
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1008,37 +770,6 @@ $$
 - FLOPs & params ∝ $k$: $d_h(d_\text{in}+d_\text{out})$ → $k(d_\text{in}+d_\text{out})$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class NeuronPruner:
-    def __init__(self, fc1: nn.Linear, fc2: nn.Linear):
-        self.fc1, self.fc2 = fc1, fc2
-
-    @torch.no_grad()
-    def __call__(self, keep):
-        ## score unit i by in-norm * out-norm: both sides decide its effect on y
-        score = self.fc1.weight.norm(dim=1) * self.fc2.weight.norm(dim=0)
-        idx = score.topk(keep).indices.sort().values
-        fc1 = nn.Linear(self.fc1.in_features, keep)
-        fc2 = nn.Linear(keep, self.fc2.out_features)
-        fc1.weight.copy_(self.fc1.weight[idx])               ## drop rows of W1
-        fc1.bias.copy_(self.fc1.bias[idx])
-        fc2.weight.copy_(self.fc2.weight[:, idx])            ## drop the matching columns of W2
-        fc2.bias.copy_(self.fc2.bias)
-        return fc1, fc2
-
-## Example
-fc1, fc2 = NeuronPruner(nn.Linear(4, 8), nn.Linear(8, 3))(keep=4)
-x = torch.randn(2, 4)
-print(fc1.weight.shape, fc2.weight.shape, fc2(torch.relu(fc1(x))).shape)
-## torch.Size([4, 4]) torch.Size([3, 4]) torch.Size([2, 3]) -> genuinely smaller dense layers
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1096,29 +827,6 @@ $$
 
 Convention: $N$ = #nonzeros (NVIDIA). SparseGPT's "$n$:$m$" counts zeros. 2:4 is the same either way.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class NMSparsity:
-    def __init__(self, n=2, m=4):
-        self.n, self.m = n, m
-
-    def mask(self, W):
-        d_out, d_in = W.shape
-        blocks = W.abs().reshape(d_out, d_in // self.m, self.m)   ## groups along the INPUT dim
-        keep = blocks.topk(self.n, dim=-1).indices                ## N largest |w| per block
-        M = torch.zeros_like(blocks).scatter_(-1, keep, 1.0)
-        return M.reshape(d_out, d_in)
-
-## Example
-W = torch.randn(2, 8)
-M = NMSparsity(2, 4).mask(W)
-print(M.reshape(2, 2, 4).sum(-1))          ## tensor([[2., 2.], [2., 2.]]): exactly 2 of every 4
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1192,34 +900,6 @@ $$
 3. $L$ invertible → $\text{rank}(\hat{W}L)=\text{rank}(\hat{W})$ → $\hat{W}L$ ranges over all rank-$\leq r$ matrices.
 4. Eckart–Young on $WL$ → $\hat{W}L=[WL]_r$ → $\hat{W}=[WL]_rL^{-1}$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class LowRankLinear(nn.Module):
-    def __init__(self, linear: nn.Linear, r):
-        super().__init__()
-        U, S, Vh = torch.linalg.svd(linear.weight.data, full_matrices=False)
-        sqrt_s = S[:r].sqrt()                                  ## split Sigma_r evenly between factors
-        self.A = nn.Parameter(sqrt_s[:, None] * Vh[:r])        ## (r, d_in)
-        self.B = nn.Parameter(U[:, :r] * sqrt_s[None, :])      ## (d_out, r)
-        self.bias = linear.bias
-
-    def forward(self, x):
-        return (x @ self.A.T) @ self.B.T + self.bias           ## 2 thin matmuls, never forms BA
-
-## Example
-lin = nn.Linear(8, 6)
-low = LowRankLinear(lin, r=2)
-S = torch.linalg.svdvals(lin.weight.data)
-err = (low.B @ low.A - lin.weight).norm()
-print(torch.allclose(err, S[2:].pow(2).sum().sqrt(), atol=1e-5))   ## True: Eckart-Young error
-print(low.A.numel() + low.B.numel(), lin.weight.numel())           ## 28 vs 48
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

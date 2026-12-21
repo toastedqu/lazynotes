@@ -87,28 +87,6 @@ Override: $i$ = token position in $s$ (global: sample idx).
     - **Regex split** (GPT-2 → tiktoken → Llama 3): one pattern isolates contractions, letter runs, digit runs, punctuation runs, whitespace. Leading space stays attached (`" the"` ≠ `"the"`).
     - **Whitespace marker** (SentencePiece): `" "` → `▁` → spaces become data. Still splits on whitespace by default (`split_by_whitespace=true`); `false` allows pieces that span a space.
 
-````{important} Code
-:class: dropdown
-```python
-import regex  ## `re` lacks \p{L}; tiktoken uses the `regex` module too
-
-## cl100k_base (GPT-3.5/4) pre-tokenizer pattern, verbatim from tiktoken
-CL100K = r"""'(?i:[sdmt]|ll|ve|re)|[^\r\n\p{L}\p{N}]?+\p{L}++|\p{N}{1,3}+| ?[^\s\p{L}\p{N}]++[\r\n]*+|\s++$|\s*[\r\n]|\s+(?!\S)|\s"""
-
-class PreTokenizer:
-    def __init__(self, pattern=CL100K):
-        self.pat = regex.compile(pattern)
-
-    def __call__(self, text):
-        ## BPE runs INDEPENDENTLY inside each chunk -> no merge can cross these boundaries
-        return self.pat.findall(text)
-
-## Example
-print(PreTokenizer()("I don't pay $12345."))
-## ['I', ' don', "'t", ' pay', ' $', '123', '45', '.']
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is pre-tokenization not just an optimization?*
@@ -184,62 +162,6 @@ r^*=\min\{r:(a_r,b_r)\text{ adjacent in }s\},\qquad s\leftarrow\text{merge}(s,(a
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-from collections import Counter
-
-class BPE:
-    ## Byte-level BPE: base alphabet = the 256 byte values
-    def __init__(self, vocab_size):
-        self.vocab_size = vocab_size
-        self.merges = {}  ## (a, b) -> rank
-
-    def train(self, chunks):
-        ## each pre-token chunk -> tuple of single bytes, kept with its corpus count
-        words = {tuple(bytes([b]) for b in c.encode()): n
-                 for c, n in Counter(chunks).items()}
-        for rank in range(self.vocab_size - 256):  ## the 256 base symbols are free
-            pairs = Counter()
-            for w, n in words.items():
-                for p in zip(w, w[1:]):
-                    pairs[p] += n  ## weight each pair by its word's frequency
-            if not pairs:
-                break
-            best = max(pairs, key=pairs.get)  ## the whole algorithm: argmax frequency
-            self.merges[best] = rank
-            words = {self._apply(w, best): n for w, n in words.items()}
-        return self
-
-    @staticmethod
-    def _apply(w, pair):
-        out, i = [], 0
-        while i < len(w):
-            if i < len(w) - 1 and (w[i], w[i + 1]) == pair:
-                out.append(w[i] + w[i + 1]); i += 2
-            else:
-                out.append(w[i]); i += 1
-        return tuple(out)
-
-    def encode(self, chunk):
-        w = tuple(bytes([b]) for b in chunk.encode())
-        while len(w) > 1:
-            ## replay merges by LEARNED RANK, never by longest match
-            cand = [(self.merges[p], p) for p in zip(w, w[1:]) if p in self.merges]
-            if not cand:
-                break
-            w = self._apply(w, min(cand)[1])
-        return w
-
-## Example
-corpus = "low low low low low lower lower newest newest newest widest widest"
-bpe = BPE(vocab_size=256 + 6).train(corpus.split())
-print(list(bpe.merges))
-## [(b'l', b'o'), (b'lo', b'w'), (b'e', b's'), (b'es', b't'), (b'n', b'e'), (b'ne', b'w')]
-print(bpe.encode("lowest"))  ## (b'low', b'est') <- unseen word, built from learned pieces
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why replay merges by rank instead of greedy longest-match?*
@@ -275,20 +197,6 @@ print(bpe.encode("lowest"))  ## (b'low', b'est') <- unseen word, built from lear
     3. Run BPE over bytes.
     - GPT-2 extra: bijective byte → printable-Unicode map (`" "`→`Ġ`, `"\n"`→`Ċ`) → vocab file stays readable text.
 
-````{important} Code
-:class: dropdown
-```python
-## Reuses BPE from the BPE block above: it is already byte-level
-bpe = BPE(vocab_size=256 + 6).train(
-    "low low low low low lower lower newest newest newest widest widest".split()
-)
-
-## Non-ASCII never seen in training still encodes: it falls back to raw bytes
-print(bpe.encode("héllo"))
-## (b'h', b'\xc3', b'\xa9', b'l', b'lo')  <- 'é' = 2 UTF-8 bytes, no UNK
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Byte-level BPE vs SentencePiece byte fallback?*
@@ -321,38 +229,6 @@ print(bpe.encode("héllo"))
     3. Apply the highest-priority survivor. No survivor → stop.
     - **Training**: $p>0$ (paper: usually $p=0.1$).
     - **Inference**: $p=0$ → standard BPE.
-
-````{important} Code
-:class: dropdown
-```python
-import random
-
-## Reuses BPE from the BPE block above (nlp/token.md)
-class BPEDropout:
-    def __init__(self, bpe, p=0.1):
-        self.merges = bpe.merges  ## same merge table; only encoding changes
-        self.p = p
-
-    def encode(self, chunk):
-        w = [bytes([b]) for b in chunk.encode()]
-        while len(w) > 1:
-            ## each merge OCCURRENCE survives independently w/ prob 1-p
-            cand = [(self.merges[(a, b)], i) for i, (a, b) in enumerate(zip(w, w[1:]))
-                    if (a, b) in self.merges and random.random() >= self.p]
-            if not cand:
-                break  ## all dropped -> stop, same as BPE w/ no applicable merge
-            _, i = min(cand)  ## lowest rank = highest priority; ties -> leftmost
-            w[i:i + 2] = [w[i] + w[i + 1]]
-        return tuple(w)
-
-## Example
-bpe = BPE(vocab_size=256 + 6).train(
-    "low low low low low lower lower newest newest newest widest widest".split())
-print(BPEDropout(bpe, p=0.0).encode("lowest"))  ## (b'low', b'est') = plain BPE
-print(BPEDropout(bpe, p=1.0).encode("lowest"))  ## (b'l', b'o', b'w', b'e', b's', b't')
-print(BPEDropout(bpe, p=0.5).encode("lowest"))  ## sampled: varies per call
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -447,71 +323,6 @@ $$\begin{align*}
 - Surviving $a$/$b$ occurrences are re-scored when $\#a,\#b$ shrink. Negligible only if $\#(a,b)$ is a small fraction of $\#a$ & $\#b$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-from collections import Counter
-
-class WordPiece:
-    def __init__(self, vocab_size):
-        self.vocab_size = vocab_size
-        self.vocab = set()
-
-    def train(self, words):
-        freq = Counter(words)
-        ## a word starts fully split; every non-initial piece carries "##"
-        splits = {w: [w[0]] + ["##" + c for c in w[1:]] for w in freq}
-        self.vocab = {p for s in splits.values() for p in s}
-        while len(self.vocab) < self.vocab_size:
-            cnt, pair_cnt = Counter(), Counter()
-            for w, n in freq.items():
-                s = splits[w]
-                for p in s:
-                    cnt[p] += n
-                for pr in zip(s, s[1:]):
-                    pair_cnt[pr] += n
-            if not pair_cnt:
-                break
-            ## likelihood gain, NOT raw frequency: normalize by the parts' own counts
-            best = max(pair_cnt, key=lambda p: pair_cnt[p] / (cnt[p[0]] * cnt[p[1]]))
-            merged = best[0] + best[1].removeprefix("##")
-            self.vocab.add(merged)
-            splits = {w: self._apply(s, best, merged) for w, s in splits.items()}
-        return self
-
-    @staticmethod
-    def _apply(s, pair, merged):
-        out, i = [], 0
-        while i < len(s):
-            if i < len(s) - 1 and (s[i], s[i + 1]) == pair:
-                out.append(merged); i += 2
-            else:
-                out.append(s[i]); i += 1
-        return out
-
-    def encode(self, word):
-        ## greedy LONGEST-MATCH-FIRST from the vocab alone (no merge list needed)
-        out, i = [], 0
-        while i < len(word):
-            j = len(word)
-            while j > i:
-                sub = word[i:j] if i == 0 else "##" + word[i:j]
-                if sub in self.vocab:
-                    break
-                j -= 1
-            if j == i:
-                return ["[UNK]"]  ## one unknown char poisons the WHOLE word
-            out.append(sub); i = j
-        return out
-
-## Example
-wp = WordPiece(vocab_size=30).train(
-    "low low low low low lower lower newest newest newest widest widest".split())
-print(wp.encode("lowest"))  ## ['low', '##e', '##st']
-print(wp.encode("héllo"))   ## ['[UNK]'] <- byte-level BPE degrades gracefully instead
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why the `##` prefix?*
@@ -590,41 +401,6 @@ $$
 s^*=\arg\max_{s\in\mathcal{S}(x)}\sum_{i=1}^{k}\log p(t_i)
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-
-class Unigram:
-    ## Inference only: p(t) given (EM training & pruning omitted)
-    def __init__(self, p):
-        self.logp = {t: math.log(v) for t, v in p.items()}
-
-    def encode(self, x):
-        ## Viterbi: most probable segmentation of x. O(len(x)^2)
-        n = len(x)
-        best = [-math.inf] * (n + 1); back = [0] * (n + 1)
-        best[0] = 0.0
-        for j in range(1, n + 1):
-            for i in range(j):  ## every token that could END at position j
-                t = x[i:j]
-                if t in self.logp and best[i] + self.logp[t] > best[j]:
-                    best[j] = best[i] + self.logp[t]; back[j] = i
-        if best[n] == -math.inf:
-            return None  ## unreachable; in practice pinned base chars guarantee coverage
-        out, j = [], n
-        while j > 0:
-            out.append(x[back[j]:j]); j = back[j]
-        return out[::-1], best[n]
-
-## Example
-p = {"un": .05, "u": .01, "n": .02, "able": .04, "ab": .01, "le": .03,
-     "a": .03, "b": .01, "l": .02, "e": .06, "unable": .001}
-print(Unigram(p).encode("unable"))
-## (['un', 'able'], -6.2146...) <- beats the single token 'unable' (log .001 = -6.9078)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -803,47 +579,6 @@ Notations:
     2. Append to $\mathcal{V}$. Resize embedding & output head.
     3. Init each new row as the mean of its old subword pieces' rows, not randomly.
     4. Continue pretraining on target-domain data.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class VocabExpansion:
-    def __init__(self, old_tokenize):
-        self.old_tokenize = old_tokenize  ## str -> [old ids]
-
-    @torch.no_grad()
-    def _grow(self, W, new_tokens):
-        ## W: (V_old, d). nn.Embedding.weight & a bias-free LM head's weight share this layout
-        ## mean of its OLD subword pieces -> new row starts in the right region of the space,
-        ## not random noise the model never had to interpret
-        rows = [W[self.old_tokenize(t)].mean(dim=0) for t in new_tokens]
-        ## cat keeps W's device & dtype; every pretrained row is kept as-is
-        return nn.Parameter(torch.cat([W, torch.stack(rows)]))
-
-    def __call__(self, emb, head, new_tokens):
-        tied = head.weight is emb.weight
-        emb.weight = self._grow(emb.weight, new_tokens)
-        emb.num_embeddings = emb.weight.shape[0]
-        ## tied -> re-tie to the NEW tensor; untied -> grow the head separately
-        head.weight = emb.weight if tied else self._grow(head.weight, new_tokens)
-        head.out_features = head.weight.shape[0]
-        return emb, head
-
-## Example
-emb = nn.Embedding(1000, 8)
-head = nn.Linear(8, 1000, bias=False)  ## untied LM head, weight: (1000, 8)
-vocab = {"to": 5, "ken": 7, "izer": 9}
-expand = VocabExpansion(lambda s: [vocab[p] for p in ("to", "ken", "izer")])
-old = emb.weight.clone()
-emb, head = expand(emb, head, ["tokenizer"])
-print(emb.weight.shape, head.weight.shape)              ## torch.Size([1001, 8]) torch.Size([1001, 8])
-print(torch.allclose(emb.weight[1000], old[[5, 7, 9]].mean(0)))  ## True
-print(head(emb(torch.tensor([1000]))).shape)            ## torch.Size([1, 1001])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

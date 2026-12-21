@@ -300,45 +300,6 @@ $$
 - Fill in triangle $abc$: $\partial_2[a,b,c]=bc-ac+ab$ → the loop is now a boundary.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import itertools
-import numpy as np
-
-class SimplicialComplex:
-    def __init__(self, top_simplices):
-        ## closure: add every nonempty face -> valid complex
-        faces = set()
-        for s in top_simplices:
-            s = tuple(sorted(s))
-            for r in range(1, len(s) + 1):
-                faces.update(itertools.combinations(s, r))
-        self.simplices = {}  ## dim k -> sorted list of k-simplices
-        for f in sorted(faces):
-            self.simplices.setdefault(len(f) - 1, []).append(f)
-
-    def boundary(self, k):
-        ## matrix of d_k: rows = (k-1)-simplices, cols = k-simplices
-        rows = self.simplices.get(k - 1, [])
-        cols = self.simplices.get(k, [])
-        D = np.zeros((len(rows), len(cols)))
-        if k == 0:
-            return D  ## d_0 = 0
-        idx = {s: r for r, s in enumerate(rows)}
-        for c, s in enumerate(cols):
-            for i in range(len(s)):
-                D[idx[s[:i] + s[i + 1:]], c] = (-1) ** i  ## drop i-th vertex, sign (-1)^i
-        return D
-
-## Example
-K = SimplicialComplex([(0, 1), (1, 2), (0, 2)])  ## hollow triangle
-print(K.boundary(1))  ## [[-1,-1,0],[1,0,-1],[0,1,1]]
-F = SimplicialComplex([(0, 1, 2)])  ## filled triangle
-print(F.boundary(1) @ F.boundary(2))  ## [[0],[0],[0]] -> boundary of a boundary = 0
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Simplicial complex vs graph vs hypergraph?*
@@ -428,36 +389,6 @@ Filled triangle: add $c_2=1$, $\operatorname{rank}\partial_2=1$.
 - $\beta_1=3-2-1=0$: the loop is now a boundary.
 - $\beta_2=1-1-0=0$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import itertools
-import numpy as np
-
-class Homology:
-    ## Reuses SimplicialComplex from Simplicial Complex (this page)
-    def __init__(self, K):
-        self.K = K
-
-    def rank(self, k):
-        D = self.K.boundary(k)
-        return 0 if D.size == 0 else int(np.linalg.matrix_rank(D))  ## rank over Q (tiny integer matrices)
-
-    def __call__(self):
-        ## beta_k = dim C_k - rank d_k - rank d_{k+1}
-        top = max(self.K.simplices)
-        return [len(self.K.simplices[k]) - self.rank(k) - self.rank(k + 1) for k in range(top + 1)]
-
-## Example
-sphere = SimplicialComplex(itertools.combinations(range(4), 3))  ## hollow tetrahedron
-print(Homology(sphere)())  ## [1, 0, 1]
-## 7-vertex torus: triangles {i, i+1, i+3} & {i, i+2, i+3} mod 7
-torus = SimplicialComplex([t for i in range(7) for t in
-                           [(i, (i + 1) % 7, (i + 3) % 7), (i, (i + 2) % 7, (i + 3) % 7)]])
-print(Homology(torus)())  ## [1, 2, 1]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -619,39 +550,6 @@ Properties:
 - Convention: some sources use diameter $\le2\varepsilon$ (radius scale) → all scales ×½.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import itertools
-import numpy as np
-
-class VietorisRips:
-    ## Reuses SimplicialComplex & Homology from this page
-    def __init__(self, max_dim=2):
-        self.max_dim = max_dim  ## H_k needs simplices up to dim k+1
-
-    def __call__(self, P, eps):
-        m = len(P)
-        D = np.linalg.norm(P[:, None] - P[None], axis=-1)  ## (m, m) pairwise distances
-        simplices = [(i,) for i in range(m)]
-        for r in range(2, self.max_dim + 2):  ## r = #vertices = dim + 1
-            for s in itertools.combinations(range(m), r):
-                ## flag condition: every pair within eps
-                if all(D[a, b] <= eps for a, b in itertools.combinations(s, 2)):
-                    simplices.append(s)
-        return SimplicialComplex(simplices)
-
-## Example: 4 corners of a unit square (diagonal = 1.414)
-P = np.array([[0., 0.], [1., 0.], [1., 1.], [0., 1.]])
-for eps in [0.5, 1.0, 1.5]:
-    print(eps, Homology(VietorisRips(max_dim=2)(P, eps))())
-## 0.5 [4]         -> 4 isolated points
-## 1.0 [1, 1]      -> square loop
-## 1.5 [1, 0, 1]   -> beta_2 = 1 is an artifact: tetrahedron missing (max_dim=2)
-print(Homology(VietorisRips(max_dim=3)(P, 1.5))())  ## [1, 0, 0, 0] -> filled, contractible
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why Rips & not Čech?*
@@ -807,47 +705,6 @@ Process (standard reduction):
 - Read-off: long bars → $\beta_0=1$, $\beta_1=1$ → circle Betti signature, consistent w/ a circle.
 - Betti numbers alone do not identify the space.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import itertools
-import numpy as np
-
-class ZeroDimPersistence:
-    ## H_0 bars of the Rips filtration = Kruskal's MST w/ union-find
-    def __init__(self, max_eps=np.inf):
-        self.max_eps = max_eps
-
-    def __call__(self, P):
-        m = len(P)
-        D = np.linalg.norm(P[:, None] - P[None], axis=-1)  ## (m, m)
-        edges = sorted((D[i, j], i, j) for i, j in itertools.combinations(range(m), 2))
-        parent = list(range(m))
-
-        def find(a):
-            while parent[a] != a:
-                parent[a] = parent[parent[a]]  ## path halving
-                a = parent[a]
-            return a
-
-        bars = []
-        for eps, i, j in edges:  ## edges enter the filtration in length order
-            if eps > self.max_eps:
-                break
-            ri, rj = find(i), find(j)
-            if ri != rj:  ## edge merges 2 components -> one H_0 class dies
-                parent[ri] = rj
-                bars.append((0.0, float(eps)))  ## all points born at 0 -> elder-rule tie
-        n_alive = len({find(a) for a in range(m)})
-        return bars + [(0.0, np.inf)] * n_alive
-
-## Example: 2 tight pairs, far apart
-P = np.array([[0., 0.], [1., 0.], [10., 0.], [11., 0.]])
-print(ZeroDimPersistence()(P))  ## [(0.0, 1.0), (0.0, 1.0), (0.0, 9.0), (0.0, inf)]
-## long finite bar (0, 9) -> 2 clusters at every scale in [1, 9)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1048,51 +905,6 @@ Properties:
 - Mapper ≈ discretized Reeb graph; converges as the cover gets finer (under conditions).
 - Filter $f:\mathcal{P}\to\mathbb{R}^2$ → cover by overlapping rectangles → simplicial complex.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import itertools
-import numpy as np
-
-class Mapper:
-    def __init__(self, n_intervals=4, overlap=0.3, eps=0.5):
-        self.n, self.o, self.eps = n_intervals, overlap, eps
-
-    def clusters(self, P, idx):
-        ## single linkage cut at eps = connected components of the eps-graph
-        D = np.linalg.norm(P[idx][:, None] - P[idx][None], axis=-1)
-        left, out = set(range(len(idx))), []
-        while left:
-            stack, comp = [left.pop()], set()
-            while stack:
-                a = stack.pop()
-                comp.add(int(idx[a]))
-                nbrs = {b for b in left if D[a, b] <= self.eps}
-                left -= nbrs
-                stack += nbrs
-            out.append(frozenset(comp))
-        return out
-
-    def __call__(self, P, f):
-        lo, hi = f.min(), f.max()
-        L = (hi - lo) / (1 + (self.n - 1) * (1 - self.o))  ## length so that n overlapping intervals cover [lo, hi]
-        nodes = []
-        for t in range(self.n):
-            a = lo + t * L * (1 - self.o)
-            idx = np.where((f >= a) & (f <= a + L + 1e-9))[0]  ## pullback of interval t; 1e-9 = float slack
-            nodes += self.clusters(P, idx)
-        ## nerve: edge iff 2 clusters share a point
-        edges = [(u, v) for u, v in itertools.combinations(range(len(nodes)), 2) if nodes[u] & nodes[v]]
-        return nodes, edges
-
-## Example: circle, filter = height
-theta = np.linspace(0, 2 * np.pi, 40, endpoint=False)
-P = np.stack([np.cos(theta), np.sin(theta)], axis=1)  ## (40, 2)
-nodes, edges = Mapper()(P, f=P[:, 1])
-print(len(nodes), len(edges))  ## 6 6 -> one cycle: beta_1 = E - V + 1 = 1
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

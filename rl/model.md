@@ -177,62 +177,6 @@ $$
 - Time limit / rollout cutoff → $c_t=1$ w/ $d_t=0$ possible.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-from torch import nn
-from torch.nn import functional as F
-
-class EnvironmentModel(nn.Module):
-    def __init__(self, state_dim, action_dim, width=32):
-        super().__init__()
-        self.transition = nn.Sequential(
-            nn.Linear(state_dim + action_dim, width), nn.Tanh(),
-            nn.Linear(width, 2 * state_dim))
-        self.outcome = nn.Sequential(
-            nn.Linear(2 * state_dim + action_dim, width), nn.Tanh(),
-            nn.Linear(width, 3))
-
-    def forward(self, s, a, next_state=None):
-        delta, raw_var = self.transition(torch.cat((s, a), -1)).chunk(2, -1)
-        mean = s + delta
-        variance = F.softplus(raw_var) + 1e-6
-        sp = mean if next_state is None else next_state
-        reward, raw_reward_var, done_logit = self.outcome(
-            torch.cat((s, a, sp), -1)).unbind(-1)
-        return mean, variance, reward, F.softplus(raw_reward_var) + 1e-6, done_logit
-
-    def loss(self, s, a, sp, reward, terminated, stochastic=True):
-        ## Train outcome heads on the observed next state, not a free-running prediction.
-        mean, var, rmean, rvar, logit = self(s, a, sp)
-        state_error, reward_error = (sp - mean).square(), (reward - rmean).square()
-        if stochastic:
-            state_loss = 0.5 * (state_error / var + var.log()).sum(-1)
-            reward_loss = 0.5 * (reward_error / rvar + rvar.log())
-        else:
-            state_loss, reward_loss = state_error.sum(-1), reward_error
-        return (state_loss + reward_loss).mean() + F.binary_cross_entropy_with_logits(
-            logit, terminated.float())
-
-    @torch.no_grad()
-    def sample(self, s, a, stochastic=True):
-        mean, var, *_ = self(s, a)
-        sp = mean + var.sqrt() * torch.randn_like(mean) if stochastic else mean
-        _, _, rmean, rvar, logit = self(s, a, sp)
-        reward = rmean + rvar.sqrt() * torch.randn_like(rmean) if stochastic else rmean
-        done = torch.bernoulli(logit.sigmoid()).bool()
-        return sp, reward, done
-
-## Example: batches (m, state_dim), (m, action_dim); scalar targets (m,).
-model = EnvironmentModel(2, 1)
-s, a = torch.zeros(2, 2), torch.ones(2, 1)
-loss = model.loss(s, a, s + 0.1, torch.ones(2), torch.tensor([False, True]))
-loss.backward()
-assert model.sample(s, a)[0].shape == (2, 2)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *When is deterministic regression wrong?*
@@ -426,40 +370,6 @@ $$
 - **TS∞** propagation: 1 ensemble member per particle for the whole rollout; fresh transition noise each step.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import random
-from statistics import mean
-
-class ParticleReturns:
-    def __init__(self, models, particles, gamma, seed=0, leaf=lambda s: 0.0):
-        self.models, self.particles, self.gamma = tuple(models), particles, gamma
-        self.rng, self.leaf = random.Random(seed), leaf
-        if not self.models or particles < 1 or not 0 <= gamma < 1:
-            raise ValueError("Need models, positive particles and 0 <= gamma < 1")
-
-    def __call__(self, state, actions):
-        returns = []
-        for _ in range(self.particles):
-            ## One persistent dynamics hypothesis per trajectory; fresh outcome noise per step.
-            model = self.rng.choice(self.models)
-            s, total, discount, done = state, 0.0, 1.0, False
-            for action in actions:
-                s, reward, done = model(s, action)
-                total += discount * reward
-                discount *= self.gamma
-                if done:
-                    break
-            returns.append(total + (0.0 if done else discount * self.leaf(s)))
-        return mean(returns)
-
-## Example: callbacks return (next_state, reward, true_termination) & never mutate state.
-score = ParticleReturns([lambda s, a: (s + a, a, False)], particles=2, gamma=0.9)
-assert abs(score(0, [1, 1]) - 1.9) < 1e-12
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Does particle sampling make control risk-averse?*
@@ -509,49 +419,6 @@ $$
 - Artificial simulation cutoff alone → keep the bootstrap.
 - $N_{\text{plan}}$: #simulated backups per real transition.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import random
-from collections import defaultdict
-
-class DynaQ:
-    def __init__(self, n_actions, gamma=0.9, alpha=0.5, seed=0):
-        self.n_actions, self.gamma, self.alpha = n_actions, gamma, alpha
-        self.q = defaultdict(lambda: [0.0] * n_actions)
-        self.model, self.rng = {}, random.Random(seed)
-
-    def act(self, s, epsilon=0.1):
-        if self.rng.random() < epsilon:
-            return self.rng.randrange(self.n_actions)
-        best = max(self.q[s])
-        return self.rng.choice([a for a, q in enumerate(self.q[s]) if q == best])
-
-    def target(self, outcome):
-        sp, reward, terminated = outcome
-        return reward if terminated else reward + self.gamma * max(self.q[sp])
-
-    def backup(self, key, outcome):
-        s, a = key
-        self.q[s][a] += self.alpha * (self.target(outcome) - self.q[s][a])
-
-    def observe(self, s, a, reward, sp, terminated, planning_steps=10):
-        key, outcome = (s, a), (sp, reward, terminated)
-        self.backup(key, outcome)
-        ## Deterministic tabular model: overwrite the last observed outcome.
-        self.model[key] = outcome
-        for _ in range(planning_steps):
-            imagined = self.rng.choice(tuple(self.model))
-            self.backup(imagined, self.model[imagined])
-
-## Example: reward at state 1 propagates back to state 0 through planning.
-agent = DynaQ(n_actions=1, alpha=1.0)
-agent.observe(0, 0, 0.0, 1, False, planning_steps=0)
-agent.observe(1, 0, 1.0, 2, True, planning_steps=20)
-assert abs(agent.q[0][0] - 0.9) < 1e-12
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -608,56 +475,6 @@ $$
 - Stochastic models → expected backups or suitable estimates.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import heapq
-from collections import defaultdict
-from itertools import count
-## Reuses DynaQ from this page.
-
-class PrioritizedSweeping(DynaQ):
-    def __init__(self, n_actions, gamma=0.9, threshold=1e-8):
-        super().__init__(n_actions, gamma=gamma, alpha=1.0)
-        self.predecessors = defaultdict(set)
-        self.heap, self.serial, self.threshold = [], count(), threshold
-
-    def enqueue(self, key):
-        s, a = key
-        priority = abs(self.target(self.model[key]) - self.q[s][a])
-        if priority > self.threshold:
-            heapq.heappush(self.heap, (-priority, next(self.serial), key))
-
-    def observe(self, s, a, reward, sp, terminated, planning_steps=10):
-        key = (s, a)
-        if key in self.model:
-            old_sp, _, old_done = self.model[key]
-            if not old_done:
-                self.predecessors[old_sp].discard(key)
-        self.model[key] = (sp, reward, terminated)
-        if not terminated:
-            self.predecessors[sp].add(key)
-        self.enqueue(key)
-        for _ in range(planning_steps):
-            if not self.heap:
-                break
-            _, _, key = heapq.heappop(self.heap)
-            state, action = key
-            ## Recompute stale priorities' targets; full deterministic backup.
-            if abs(self.target(self.model[key]) - self.q[state][action]) <= self.threshold:
-                continue
-            self.backup(key, self.model[key])
-            for predecessor in self.predecessors[state]:
-                self.enqueue(predecessor)
-
-## Example: terminal reward → predecessor update, without uniform sampling.
-agent = PrioritizedSweeping(n_actions=1)
-agent.observe(0, 0, 0.0, 1, False)
-agent.observe(1, 0, 1.0, 2, True)
-assert abs(agent.q[0][0] - 0.9) < 1e-12
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Prioritized sweeping vs prioritized replay?*
@@ -700,41 +517,6 @@ $$
 - End on $d_h=1$ or at horizon $H$. Horizon end → $c_h=1$, $d_h=0$.
 - Nonterminal model cutoff → critic targets keep their next-state bootstrap.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import random
-
-class BranchedRollouts:
-    def __init__(self, models, policy, horizon, seed=0):
-        self.models, self.policy, self.horizon = tuple(models), policy, horizon
-        self.rng = random.Random(seed)
-        if not self.models or horizon < 1:
-            raise ValueError("Need models and a positive rollout horizon")
-
-    def __call__(self, real_states, branches):
-        data = []
-        for _ in range(branches):
-            s = self.rng.choice(real_states)  ## Nonterminal source states from real replay.
-            for h in range(self.horizon):
-                a = self.policy(s)
-                model = self.rng.choice(self.models)
-                sp, reward, terminated = model(s, a)
-                boundary = terminated or h + 1 == self.horizon
-                data.append((s, a, reward, sp, terminated, boundary))
-                if terminated:
-                    break
-                s = sp
-        return data
-
-## Example: 1-step branch → collection ends, task does not.
-rollout = BranchedRollouts([lambda s, a: (s + a, 1.0, False)],
-                          policy=lambda s: 1, horizon=1)
-sample = rollout([0, 4], branches=1)[0]
-assert sample[-2:] == (False, True)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -845,63 +627,6 @@ $$
 - Actor grad flows through $\hat r$, $v_\phi$ & $\hat p_\psi$ via reparameterized actions & latents. Only $\theta$ updates.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-from torch import nn
-
-class DreamerBehavior(nn.Module):
-    def __init__(self, latent_dim, action_dim, horizon, gamma, lam):
-        super().__init__()
-        ## World-model parts: trained by J_WM elsewhere, frozen during behavior learning.
-        self.dynamics = nn.Linear(latent_dim + action_dim, latent_dim)  ## deterministic stand-in for RSSM
-        self.reward = nn.Linear(latent_dim, 1)
-        self.dynamics.requires_grad_(False)
-        self.reward.requires_grad_(False)
-        self.actor = nn.Linear(latent_dim, 2 * action_dim)
-        self.critic = nn.Linear(latent_dim, 1)
-        self.horizon, self.gamma, self.lam = horizon, gamma, lam
-
-    def imagine(self, z):
-        latents, rewards = [z], []
-        for _ in range(self.horizon):
-            mean, log_std = self.actor(z).chunk(2, -1)
-            ## Reparameterized tanh-Gaussian -> action stays differentiable w.r.t. actor params.
-            a = torch.tanh(mean + log_std.exp() * torch.randn_like(mean))
-            z = self.dynamics(torch.cat((z, a), -1)).tanh()
-            latents.append(z)
-            rewards.append(self.reward(z).squeeze(-1))  ## r_{h+1} from z_{h+1}
-        return torch.stack(latents, 1), torch.stack(rewards, 1)
-
-    def lambda_returns(self, rewards, values):
-        ## Backward recursion; bootstrap from the critic at the horizon.
-        g = values[:, -1]
-        returns = [g]
-        for h in reversed(range(self.horizon)):
-            g = rewards[:, h] + self.gamma * ((1 - self.lam) * values[:, h + 1] + self.lam * g)
-            returns.append(g)
-        return torch.stack(returns[::-1], 1)
-
-    def forward(self, z0):
-        latents, rewards = self.imagine(z0)
-        returns = self.lambda_returns(rewards, self.critic(latents).squeeze(-1))
-        actor_loss = -returns.sum(1).mean()
-        ## Critic sees detached latents & targets -> its graph is independent of the actor's.
-        values = self.critic(latents.detach()).squeeze(-1)
-        critic_loss = 0.5 * (values - returns.detach()).square().sum(1).mean()
-        return actor_loss, critic_loss
-
-## Example
-agent = DreamerBehavior(latent_dim=4, action_dim=2, horizon=3, gamma=0.9, lam=0.95)
-actor_loss, critic_loss = agent(torch.randn(5, 4))  ## 5 posterior start latents
-actor_loss.backward(inputs=list(agent.actor.parameters()))  ## actor update ignores critic grads
-critic_loss.backward()
-print(agent.actor.weight.grad.shape, agent.critic.weight.grad.shape)  ## torch.Size([4, 4]) torch.Size([1, 4])
-print(agent.dynamics.weight.grad)  ## None
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Dreamer vs MBPO?*
@@ -980,43 +705,6 @@ $$
 - Learned dynamics → add model error.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-class Expectimax:
-    def __init__(self, actions, outcomes, gamma, leaf=lambda s: 0.0):
-        self.actions, self.outcomes, self.gamma, self.leaf = actions, outcomes, gamma, leaf
-
-    def value(self, s, depth):
-        legal = tuple(self.actions(s))
-        if not legal:
-            return 0.0
-        if depth == 0:
-            return self.leaf(s)
-        return max(self.q(s, a, depth) for a in legal)
-
-    def q(self, s, a, depth):
-        return sum(prob * (reward + (0.0 if done else
-                    self.gamma * self.value(sp, depth - 1)))
-                   for prob, sp, reward, done in self.outcomes(s, a))
-
-    def act(self, s, depth):
-        legal = tuple(self.actions(s))
-        if depth < 1 or not legal:
-            raise ValueError("Need positive depth and a nonterminal state")
-        return max(legal, key=lambda a: self.q(s, a, depth))
-
-## Example: expectation over outcomes → "safe" wins; max over outcomes would pick "risky".
-outcomes = {
-    "safe": [(1.0, "end", 0.6, True)],
-    "risky": [(0.5, "end", 1.0, True), (0.5, "end", 0.0, True)]
-}
-planner = Expectimax(lambda s: () if s == "end" else outcomes,
-                    lambda s, a: outcomes[a], gamma=0.9)
-assert planner.act("start", depth=2) == "safe"
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why max over actions but avg over outcomes?*
@@ -1082,84 +770,6 @@ $$
 - Tree: decision node → action edge → sampled chance outcome → next decision node.
 - 1 action can reach many outcome children. Simulator sampling → respects outcome probabilities.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import random
-
-class UCT:
-    def __init__(self, actions, sample, horizon, gamma, exploration=1.0,
-                 leaf=lambda s: 0.0, seed=0):
-        self.actions, self.sample = actions, sample
-        self.horizon, self.gamma, self.exploration = horizon, gamma, exploration
-        self.leaf, self.rng = leaf, random.Random(seed)
-        if horizon < 1 or not 0 <= gamma < 1 or exploration <= 0:
-            raise ValueError("Need positive horizon/exploration and 0 <= gamma < 1")
-
-    def rollout(self, s, depth):
-        total, discount = 0.0, 1.0
-        for _ in range(depth):
-            legal = tuple(self.actions(s))
-            if not legal:
-                return total
-            s, reward, done = self.sample(s, self.rng.choice(legal))
-            total += discount * reward
-            if done:
-                return total
-            discount *= self.gamma
-        return total + discount * self.leaf(s)
-
-    def simulate(self, node, s, depth):
-        legal = tuple(self.actions(s))
-        if not legal:
-            return 0.0
-        if depth == 0:
-            return self.leaf(s)
-        if not node:
-            node.update(visits=0, edges={a: [0, 0.0, {}] for a in legal})
-        edges = node["edges"]
-        unvisited = [a for a in legal if edges[a][0] == 0]
-        if unvisited:
-            action = self.rng.choice(unvisited)
-        else:
-            action = max(legal, key=lambda a: edges[a][1] + self.exploration *
-                         math.sqrt(math.log(node["visits"]) / edges[a][0]))
-        count, average, outcomes = edges[action]
-        ## Chance is sampled, never selected by UCT; resample on every traversal.
-        sp, reward, done = self.sample(s, action)
-        if done:
-            continuation = 0.0
-        elif sp not in outcomes:
-            outcomes[sp] = {}
-            continuation = self.rollout(sp, depth - 1)
-        else:
-            continuation = self.simulate(outcomes[sp], sp, depth - 1)
-        result = reward + self.gamma * continuation
-        edges[action][0] = count + 1
-        edges[action][1] = average + (result - average) / (count + 1)
-        node["visits"] += 1
-        return result
-
-    def act(self, s, simulations):
-        if simulations < 1 or not tuple(self.actions(s)):
-            raise ValueError("Need simulations and a nonterminal root")
-        self.root = {}  ## Fresh search avoids stale estimates after model updates.
-        for _ in range(simulations):
-            self.simulate(self.root, s, self.horizon)
-        return max(self.root["edges"],
-                   key=lambda a: tuple(self.root["edges"][a][:2]))
-
-## Example: independent stochastic terminal rewards; ❌adversarial sign flip.
-rng = random.Random(1)
-planner = UCT(
-    actions=lambda s: ("safe", "risky"),
-    sample=lambda s, a: ("end", 0.6 if a == "safe" else float(rng.random() < 0.5), True),
-    horizon=2, gamma=0.9, seed=1)
-assert planner.act("start", simulations=2000) == "safe"
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1310,65 +920,6 @@ $$
 - Clip bounded actions → match moments = practical heuristic, ❌exact truncated-Gaussian maximum likelihood.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import random
-from statistics import mean, pvariance
-## Reuses ParticleReturns from this page for model-based sequence scoring.
-
-class CEMMPC:
-    def __init__(self, score, horizon, low, high, population, elites, iterations,
-                 min_std=0.01, seed=0):
-        if not (horizon >= 1 and low < high and 1 <= elites <= population
-                and iterations >= 1 and min_std > 0):
-            raise ValueError("Invalid horizon, bounds or search budget")
-        self.score, self.horizon, self.low, self.high = score, horizon, low, high
-        self.population, self.elites, self.iterations = population, elites, iterations
-        self.min_std, self.rng = min_std, random.Random(seed)
-        self.mean = [(low + high) / 2] * horizon
-
-    def act(self, state):
-        center = self.mean[:]
-        scale = [(self.high - self.low) / 2] * self.horizon
-        best, best_score = None, -math.inf
-        for _ in range(self.iterations):
-            candidates = [[min(self.high, max(self.low, self.rng.gauss(m, sd)))
-                           for m, sd in zip(center, scale)]
-                          for _ in range(self.population)]
-            scored = [(self.score(state, seq), seq) for seq in candidates]
-            if any(not math.isfinite(value) for value, _ in scored):
-                raise ValueError("Non-finite model score; do not execute an unchecked action")
-            scored.sort(key=lambda pair: pair[0], reverse=True)
-            if scored[0][0] > best_score:
-                best_score, best = scored[0]
-            elite = [seq for _, seq in scored[:self.elites]]
-            coordinates = list(zip(*elite))
-            center = [mean(values) for values in coordinates]
-            scale = [max(self.min_std, math.sqrt(pvariance(values))) for values in coordinates]
-        self.mean = center[1:] + [(self.low + self.high) / 2]
-        return best[0]  ## Execute ONE scalar action, never the entire optimized sequence.
-
-## Example: scalar-action control; budgets are illustrative, ❌recommended defaults.
-def physics(s, a):
-    sp = s + a
-    return sp, -sp * sp, False
-
-score = ParticleReturns([physics], particles=1, gamma=0.9)
-controller = CEMMPC(score, horizon=3, low=-1.0, high=1.0,
-                    population=64, elites=8, iterations=4)
-state = 2.0
-for _ in range(2):
-    action = controller.act(state)  ## Replan from the newly observed state each time.
-    assert -1.0 <= action <= 1.0
-    state, reward, terminated = physics(state, action)
-    if terminated:
-        break
-print(round(state, 2))
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Random shooting vs CEM?*
@@ -1425,43 +976,6 @@ $$
 - $\lambda$: Weight-decay coeff.
 - Board-game outcome prediction = episodic & undiscounted. ≠ discounted leaf targets elsewhere on this page.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-from torch import nn
-from torch.nn import functional as F
-
-class SearchDistillation(nn.Module):
-    def __init__(self, feature_dim, n_actions):
-        super().__init__()
-        self.policy = nn.Linear(feature_dim, n_actions)
-        self.value = nn.Linear(feature_dim, 1)
-
-    def forward(self, features):
-        return self.policy(features), self.value(features).squeeze(-1).tanh()
-
-    def loss(self, features, visits, outcome, legal, l2=0.0):
-        ## Search has already produced legal root counts; fit its distribution, not one argmax.
-        counts = visits.masked_fill(~legal, 0)
-        if (counts.sum(-1) <= 0).any():
-            raise ValueError("Every target needs positive legal visit mass")
-        target = (counts / counts.sum(-1, keepdim=True)).detach()
-        logits, value = self(features)
-        logp = F.log_softmax(logits.masked_fill(~legal, -torch.inf), dim=-1)
-        policy_loss = -(target * logp.masked_fill(~legal, 0)).sum(-1).mean()
-        penalty = l2 * sum(p.square().sum() for p in self.parameters())
-        return policy_loss + F.mse_loss(value, outcome.detach()) + penalty
-
-## Example: distillation loss only; game simulation & prior-guided search are separate.
-learner = SearchDistillation(feature_dim=2, n_actions=3)
-loss = learner.loss(torch.zeros(1, 2), torch.tensor([[3., 1., 0.]]),
-                    torch.tensor([1.]), torch.tensor([[True, True, False]]))
-loss.backward()
-assert torch.isfinite(loss)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1546,44 +1060,6 @@ $$
 - $\lambda$: Regularization coeff.
 - Past true termination → stop/mask targets or use absorbing-state conventions.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-from torch import nn
-
-class LatentModel(nn.Module):
-    def __init__(self, observation_dim, latent_dim, n_actions):
-        super().__init__()
-        self.n_actions = n_actions
-        self.encoder = nn.Linear(observation_dim, latent_dim)
-        self.dynamics = nn.Linear(latent_dim + n_actions, latent_dim)
-        self.reward = nn.Linear(latent_dim + n_actions, 1)
-        self.policy = nn.Linear(latent_dim, n_actions)
-        self.value = nn.Linear(latent_dim, 1)
-
-    def forward(self, history_features, actions):
-        z = self.encoder(history_features).tanh()
-        policies, values, rewards = [], [], []
-        for j in range(actions.shape[1] + 1):
-            policies.append(self.policy(z))
-            values.append(self.value(z).squeeze(-1))
-            if j < actions.shape[1]:
-                action = torch.nn.functional.one_hot(actions[:, j], self.n_actions).to(z)
-                za = torch.cat((z, action), dim=-1)
-                rewards.append(self.reward(za).squeeze(-1))
-                z = self.dynamics(za).tanh()
-        reward_seq = torch.stack(rewards, 1) if rewards else z.new_empty((z.shape[0], 0))
-        return torch.stack(policies, 1), torch.stack(values, 1), reward_seq
-
-## Example: recurrent prediction core only; ❌full agent, ❌observation decoder.
-model = LatentModel(observation_dim=4, latent_dim=8, n_actions=3)
-logits, values, rewards = model(torch.zeros(2, 4), torch.tensor([[0, 1], [1, 2]]))
-assert logits.shape == (2, 3, 3)
-assert values.shape == (2, 3) and rewards.shape == (2, 2)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

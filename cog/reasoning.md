@@ -592,43 +592,6 @@ $$
 - $\neg p$ card: $P(q\mid\neg p)=b$ under both models → gain $=0$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class OptimalDataSelection:
-    def __init__(self, a, b, prior_md=0.5):
-        self.a, self.b, self.prior = a, b, prior_md  ## a=P(p), b=P(q|not-p)
-
-    @staticmethod
-    def H(p):
-        p = np.clip(p, 1e-12, 1 - 1e-12)
-        return -(p * np.log2(p) + (1 - p) * np.log2(1 - p))
-
-    def __call__(self, card):
-        a, b, pri = self.a, self.b, self.prior
-        ## P(hidden face is positive | visible face, model) as (M_D, M_I)
-        lik = {"p":     (1.0, b),                    ## hidden face: q?
-               "not-p": (b, b),                      ## hidden face: q? same under both -> no info
-               "q":     (a / (a + (1 - a) * b), a),  ## hidden face: p?
-               "not-q": (0.0, a)}[card]              ## hidden face: p? M_D forbids p & not-q
-        post_h = 0.0
-        for hidden in (1, 0):
-            l_md = lik[0] if hidden else 1 - lik[0]
-            l_mi = lik[1] if hidden else 1 - lik[1]
-            pz = pri * l_md + (1 - pri) * l_mi       ## predictive prob. of this hidden face
-            if pz > 0:
-                post_h += pz * self.H(pri * l_md / pz)
-        return self.H(pri) - post_h                  ## expected information gain (bits)
-
-## Example: rarity, P(p)=P(q|not-p)=0.1
-ods = OptimalDataSelection(a=0.1, b=0.1)
-print({c: round(float(ods(c)), 3) for c in ["p", "q", "not-q", "not-p"]})
-## {'p': 0.758, 'q': 0.163, 'not-q': 0.052, 'not-p': 0.0}
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What happens w/o rarity?*
@@ -911,34 +874,6 @@ $$
 4. → $q_c=\Delta P/(1-P(e\mid\neg c))$: $c$ can show its power only on trials where alternatives did not already produce $e$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class CausalInduction:
-    def __init__(self, n_ce, n_c, n_e0, n_0):
-        ## n_ce: effect w/ cause, n_c: trials w/ cause, n_e0: effect w/o cause, n_0: trials w/o cause
-        self.n = (n_ce, n_c, n_e0, n_0)
-        self.p1 = n_ce / n_c   ## P(e|c)
-        self.p0 = n_e0 / n_0   ## P(e|not c)
-
-    def delta_p(self):
-        return self.p1 - self.p0
-
-    def power(self):
-        ## noisy-OR: c acts only on trials where background did not already cause e
-        return self.delta_p() / (1 - self.p0)
-
-## Example: same ΔP, different base rate -> different power
-for counts in [(16, 20, 12, 20), (4, 20, 0, 20)]:
-    ci = CausalInduction(*counts)
-    print(round(ci.delta_p(), 2), round(ci.power(), 2))
-## 0.2 0.5
-## 0.2 0.2
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Do people follow power or ΔP?*
@@ -1042,36 +977,6 @@ $$
 
 - $P(\mathcal{D}\mid\mathcal{G}_1)=\int_0^1\!\!\int_0^1 P(\mathcal{D}\mid w_0,w_1,\mathcal{G}_1)\,dw_0\,dw_1$; $P(\mathcal{D}\mid\mathcal{G}_0)=\int_0^1 P(\mathcal{D}\mid w_0,\mathcal{G}_0)\,dw_0$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-## Reuses CausalInduction from the Causal Power block above
-
-def log_mean_exp(x):
-    m = x.max()
-    return m + np.log(np.mean(np.exp(x - m)))
-
-class CausalSupport(CausalInduction):
-    def __call__(self, grid=200):
-        n_ce, n_c, n_e0, n_0 = self.n
-        w = (np.arange(grid) + 0.5) / grid                  ## midpoint grid on (0,1): uniform prior
-        ## G0: only background -> e, same P(e)=w0 w/ & w/o c
-        ll0 = (n_ce + n_e0) * np.log(w) + (n_c - n_ce + n_0 - n_e0) * np.log(1 - w)
-        ## G1: background -> e <- c, noisy-OR
-        w0, w1 = np.meshgrid(w, w, indexing="ij")
-        pc = 1 - (1 - w0) * (1 - w1)
-        ll1 = (n_ce * np.log(pc) + (n_c - n_ce) * np.log(1 - pc)
-               + n_e0 * np.log(w0) + (n_0 - n_e0) * np.log(1 - w0))
-        ## marginal likelihood = prior mean of likelihood (strengths integrated out)
-        return log_mean_exp(ll1.ravel()) - log_mean_exp(ll0)
-
-## Example: same ΔP=0.25 & power=1, twice the data -> more support for a link
-print(round(float(CausalSupport(8, 8, 6, 8)()), 2))     ## 1.17
-print(round(float(CausalSupport(16, 16, 12, 16)()), 2)) ## 2.22
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

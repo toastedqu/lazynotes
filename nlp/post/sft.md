@@ -59,38 +59,6 @@ $$
 6. → SFT averages the demonstrations; it cannot prefer among them. Preference optimization & RL fill that gap.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SFTLoss(nn.Module):
-    def __init__(self, ignore=-100):
-        super().__init__()
-        self.ignore = ignore  ## label for prompt & pad tokens -> excluded from the loss
-
-    def seq_logp(self, logits, labels):
-        ## logits at position t predict token t+1 -> shift by one
-        logits, labels = logits[:, :-1], labels[:, 1:]
-        keep = labels != self.ignore
-        lp = F.log_softmax(logits.float(), -1)
-        lp = lp.gather(-1, labels.masked_fill(~keep, 0).unsqueeze(-1)).squeeze(-1)
-        return (lp * keep).sum(-1)  ## (B,) = log pi(y|x), response tokens only
-
-    def forward(self, logits, labels):
-        ## sum over tokens (= Math), mean over samples
-        return -self.seq_logp(logits, labels).mean()
-
-## Example
-logits = torch.randn(2, 5, 7)            ## (B, L, |V|)
-labels = torch.randint(0, 7, (2, 5))
-labels[:, :2] = -100                     ## first 2 tokens = prompt -> masked
-print(SFTLoss()(logits, labels).shape)   ## torch.Size([]): scalar loss
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -272,34 +240,6 @@ $$
 4. The published recipe breaks both assumptions ($T=0.7$, then dedup) → idealization, ❌identity.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import random
-
-class RFT:
-    def __init__(self, generate, verify, key=lambda y: y, K=8):
-        ## key: reasoning-path identity; Yuan et al. use the list of equations in y
-        self.generate, self.verify, self.key, self.K = generate, verify, key, K
-
-    def __call__(self, prompts):
-        data = []
-        for x in prompts:
-            seen = set()
-            for _ in range(self.K):
-                y = self.generate(x)                              ## sample at T>0 -> diverse paths
-                if self.verify(x, y) and self.key(y) not in seen: ## filter, then dedup by path
-                    seen.add(self.key(y))
-                    data.append((x, y))
-        return data   ## -> plain SFT on D+ (SFTLoss above)
-
-## Example: toy "policy" that sometimes reasons correctly
-gen = lambda x: random.choice(["2+3=5", "3+2=5", "2+3=6"])
-ver = lambda x, y: y.split("=")[1] == "5"
-print(RFT(gen, ver, K=8)(["2+3"]))  ## <= 2 pairs: distinct correct paths only
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *So is this RL?*
@@ -434,30 +374,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class Adapter(nn.Module):
-    def __init__(self, d, b):
-        super().__init__()
-        self.D = nn.Linear(d, b, bias=False)   ## down-project to bottleneck b << d
-        self.U = nn.Linear(b, d, bias=False)   ## up-project back to d
-        nn.init.zeros_(self.U.weight)          ## U=0 -> exact identity at step 0; D random keeps U's grad nonzero
-
-    def forward(self, h):
-        ## residual around a nonlinear bottleneck -> sequential, cannot fold into W0
-        return h + self.U(torch.relu(self.D(h)))
-
-## Example
-h = torch.randn(2, 8)
-ad = Adapter(d=8, b=2)
-print(torch.allclose(ad(h), h))   ## True: no-op before training
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why near-identity init?*
@@ -516,42 +432,6 @@ $$
 - $W_0$: Frozen → ❌grad, ❌optimizer state.
 - #Trainable params: $r(d_\text{in}+d_\text{out})$ vs $d_\text{in}d_\text{out}$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class LoRALinear(nn.Module):
-    def __init__(self, base: nn.Linear, r=8, alpha=16):
-        super().__init__()
-        self.base = base
-        for p in self.base.parameters():
-            p.requires_grad = False               ## W0 is frozen, forever
-        d_out, d_in = base.weight.shape
-        self.A = nn.Parameter(torch.randn(r, d_in) * 0.01)   ## random -> nonzero grad path
-        self.B = nn.Parameter(torch.zeros(d_out, r))         ## zero -> delta W = 0 at step 0
-        self.scale = alpha / r                    ## decouples update size from r
-
-    def forward(self, x):
-        ## parallel branch: the base output is never modified in place -> mergeable later
-        return self.base(x) + self.scale * (x @ self.A.T) @ self.B.T
-
-    @torch.no_grad()
-    def merge(self):
-        ## fold into W0 -> zero added latency at inference
-        self.base.weight += self.scale * (self.B @ self.A)
-        self.B.zero_()   ## the branch is now INSIDE W0; leaving B would double-count it
-        return self.base
-
-## Example
-layer = LoRALinear(nn.Linear(4, 6), r=2, alpha=4)
-x = torch.randn(2, 4)
-print(torch.allclose(layer(x), layer.base(x)))    ## True: identical before training
-print(sum(p.numel() for p in layer.parameters() if p.requires_grad))  ## 20 vs 24 base weights
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -661,35 +541,6 @@ $$
 - ⚠️ HF PEFT normalizes each output row of the $(d_\text{out},d_\text{in})$ weight instead → $\mathbf{m}\in\mathbb{R}^{d_\text{out}}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class DoRALinear(nn.Module):
-    def __init__(self, base: nn.Linear, r=8):
-        super().__init__()
-        self.register_buffer("W0", base.weight.detach().clone())   ## (d_out, d_in), frozen
-        self.register_buffer("b0", None if base.bias is None else base.bias.detach().clone())
-        d_out, d_in = self.W0.shape
-        self.m = nn.Parameter(self.W0.norm(dim=0, keepdim=True))  ## (1, d_in): column norms (paper)
-        self.A = nn.Parameter(torch.randn(r, d_in) * 0.01)
-        self.B = nn.Parameter(torch.zeros(d_out, r))               ## B=0 -> W' = W0 at step 0
-
-    def forward(self, x):
-        V = self.W0 + self.B @ self.A                ## LoRA acts on the direction carrier
-        W = self.m * V / V.norm(dim=0, keepdim=True) ## unit columns, rescaled by magnitude
-        return F.linear(x, W, self.b0)
-
-## Example
-base = nn.Linear(4, 6)
-x = torch.randn(2, 4)
-print(torch.allclose(DoRALinear(base, r=2)(x), base(x), atol=1e-6))  ## True: W' = W0 at init
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does decoupling help?*
@@ -739,39 +590,6 @@ $$
 - $L$: Sequence length.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class PrefixAttention(nn.Module):
-    def __init__(self, d, p):
-        super().__init__()
-        self.q, self.k, self.v = (nn.Linear(d, d) for _ in range(3))
-        self.requires_grad_(False)                       ## freeze the pretrained projections
-        self.Pk = nn.Parameter(torch.randn(p, d) * 0.02) ## the ONLY trainable params
-        self.Pv = nn.Parameter(torch.randn(p, d) * 0.02)
-        ## MLP reparameterization omitted: it only exists during training
-
-    def forward(self, x):                                ## x: (B, L, d)
-        B, L, _ = x.shape
-        p = self.Pk.size(0)
-        k = torch.cat([self.Pk.expand(B, -1, -1), self.k(x)], 1)   ## (B, p+L, d)
-        v = torch.cat([self.Pv.expand(B, -1, -1), self.v(x)], 1)
-        ## prefix always visible; sequence keys stay causal
-        mask = torch.cat([torch.ones(L, p, dtype=torch.bool),
-                          torch.ones(L, L, dtype=torch.bool).tril()], 1)  ## (L, p+L)
-        return F.scaled_dot_product_attention(self.q(x), k, v, attn_mask=mask)  ## (B, L, d)
-
-## Example
-attn = PrefixAttention(d=4, p=2)
-print(attn(torch.randn(2, 3, 4)).shape)                          ## torch.Size([2, 3, 4])
-print([n for n, t in attn.named_parameters() if t.requires_grad]) ## ['Pk', 'Pv']
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why the MLP reparameterization?*
@@ -794,31 +612,6 @@ print([n for n, t in attn.named_parameters() if t.requires_grad]) ## ['Pk', 'Pv'
 - **What**: Trainable soft prompt at the input embedding layer only. {cite:p}`lester2021power`
 - **Why**: Prefix tuning injects at every layer → more params & more plumbing than the effect requires.
 - **How**: Prepend $p$ trainable embedding vectors to the input embeddings; freeze everything else, incl. all attention layers.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class PromptTuning(nn.Module):
-    def __init__(self, embed: nn.Embedding, p):
-        super().__init__()
-        self.embed = embed.requires_grad_(False)
-        ## init from real token embeddings -> converges better than random
-        idx = torch.randint(0, embed.num_embeddings, (p,))
-        self.P = nn.Parameter(embed.weight[idx].detach().clone())   ## (p, d)
-
-    def forward(self, ids):                                ## ids: (B, L)
-        e = self.embed(ids)                                ## (B, L, d)
-        ## soft prompt goes in front; the frozen LM consumes (B, p+L, d)
-        return torch.cat([self.P.expand(ids.size(0), -1, -1), e], 1)
-
-## Example
-pt = PromptTuning(nn.Embedding(10, 4), p=3)
-print(pt(torch.randint(0, 10, (2, 5))).shape)   ## torch.Size([2, 8, 4])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -961,35 +754,6 @@ $$
 → The LM is the reward model: any $\pi_\theta$ implicitly defines a reward, & fitting the preferences fits the policy directly.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class DPOLoss(nn.Module):
-    def __init__(self, beta=0.1):
-        super().__init__()
-        self.beta = beta
-
-    def forward(self, pol_w, pol_l, ref_w, ref_l):
-        ## inputs: (B,) log pi(y|x) from SFTLoss.seq_logp (SFT section); ref_* from the FROZEN model
-        r_w = self.beta * (pol_w - ref_w)        ## implicit rewards
-        r_l = self.beta * (pol_l - ref_l)
-        loss = -F.logsigmoid(r_w - r_l).mean()
-        ## diagnostics: accuracy should rise; both rewards typically FALL
-        acc = (r_w > r_l).float().mean()
-        return loss, acc, r_w.mean(), r_l.mean()
-
-## Example
-pw, pl = torch.tensor([-13.0, -21.0]), torch.tensor([-17.0, -24.0])   ## policy log pi(y|x)
-rw, rl = torch.tensor([-12.0, -20.0]), torch.tensor([-14.0, -20.0])   ## frozen reference
-print([round(t.item(), 4) for t in DPOLoss()(pw, pl, rw, rl)])
-## [0.5762, 1.0, -0.1, -0.35] -> perfect accuracy, yet BOTH rewards are negative
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1055,29 +819,6 @@ $$
 - $h_\pi(y_w,y_l,x)=\log\frac{\pi_\theta(y_w|x)\,\pi_\text{ref}(y_l|x)}{\pi_\theta(y_l|x)\,\pi_\text{ref}(y_w|x)}$: Log-ratio margin.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class IPOLoss(nn.Module):
-    def __init__(self, tau=0.1):
-        super().__init__()
-        self.target = 1 / (2 * tau)   ## finite target margin
-
-    def forward(self, pol_w, pol_l, ref_w, ref_l):
-        ## same inputs as DPOLoss: (B,) seq log-probs
-        h = (pol_w - ref_w) - (pol_l - ref_l)          ## log-ratio margin
-        return ((h - self.target) ** 2).mean()         ## pulled TO the target, penalized past it
-
-## Example (same tensors as DPOLoss)
-pw, pl = torch.tensor([-13.0, -21.0]), torch.tensor([-17.0, -24.0])
-rw, rl = torch.tensor([-12.0, -20.0]), torch.tensor([-14.0, -20.0])
-print(IPOLoss(tau=0.1)(pw, pl, rw, rl).item())   ## 6.5: margins (2, 3) vs target 5
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does a squared loss fix the overfitting?*
@@ -1139,37 +880,6 @@ $$
     - Clamped at 0. ❌Backprop through it.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class KTOLoss(nn.Module):
-    def __init__(self, beta=0.1, lam_d=1.0, lam_u=1.0):
-        super().__init__()
-        self.beta, self.lam_d, self.lam_u = beta, lam_d, lam_u
-
-    def forward(self, pol, ref, desirable, pol_mis, ref_mis):
-        ## pol, ref: (B,) log pi(y|x); desirable: (B,) bool label per response
-        ## pol_mis, ref_mis: (B,) log pi(y'|x) on MISMATCHED pairs -> KL estimate
-        r = pol - ref
-        z0 = (pol_mis - ref_mis).mean().clamp(min=0).detach()   ## reference point, no grad
-        v = torch.where(desirable,
-                        self.lam_d * torch.sigmoid(self.beta * (r - z0)),
-                        self.lam_u * torch.sigmoid(self.beta * (z0 - r)))
-        d = desirable.float()
-        lam = self.lam_d * d + self.lam_u * (1 - d)
-        return (lam - v).mean()
-
-## Example
-pol, ref = torch.tensor([-10.0, -12.0]), torch.tensor([-11.0, -11.0])   ## r = (1, -1)
-desirable = torch.tensor([True, False])
-pol_mis, ref_mis = torch.tensor([-30.0, -28.0]), torch.tensor([-31.0, -29.0])   ## z0 = 1
-print(round(KTOLoss()(pol, ref, desirable, pol_mis, ref_mis).item(), 4))   ## 0.4751
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why a reference point at all?*
@@ -1228,36 +938,6 @@ $$
 - $\log P_\theta(y|x)=\frac{1}{|y|}\sum_{t=1}^{|y|}\log\pi_\theta(y_t|x,y_{<t})$: Length-normalized log-likelihood.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class ORPOLoss(nn.Module):
-    def __init__(self, lam=0.1):
-        super().__init__()
-        self.lam = lam
-
-    @staticmethod
-    def log_odds(logp):
-        ## log P/(1-P) from log P; log1p keeps it stable when P is tiny
-        return logp - torch.log1p(-torch.exp(logp))
-
-    def forward(self, avg_w, avg_l):
-        ## avg_*: (B,) length-normalized log P(y|x) = SFTLoss.seq_logp / |y|
-        l_or = -F.logsigmoid(self.log_odds(avg_w) - self.log_odds(avg_l)).mean()
-        l_sft = -avg_w.mean()                  ## NLL on the chosen response -> absolute anchor
-        return l_sft + self.lam * l_or         ## 1 model, no pi_ref
-
-## Example: P(y_w)=0.5 -> odds 1; P(y_l)=0.2 -> odds 0.25
-avg_w, avg_l = torch.tensor([math.log(0.5)]), torch.tensor([math.log(0.2)])
-print(round(ORPOLoss()(avg_w, avg_l).item(), 4))   ## 0.7155 = 0.6931 + 0.1 * 0.2231
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why odds instead of the plain probability ratio?*
@@ -1310,31 +990,6 @@ $$
 $$
 - $\hat{r}_\text{SimPO}(x,y)=\frac{\beta}{|y|}\log\pi_\theta(y|x)=\frac{\beta}{|y|}\sum_{t=1}^{|y|}\log\pi_\theta(y_t|x,y_{<t})$: Implicit reward.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SimPOLoss(nn.Module):
-    def __init__(self, beta=2.0, gamma=1.0):
-        super().__init__()
-        self.beta, self.gamma = beta, gamma
-
-    def forward(self, logp_w, logp_l, len_w, len_l):
-        ## logp_*: (B,) SFTLoss.seq_logp; len_*: (B,) #response tokens
-        r_w = self.beta * logp_w / len_w      ## avg log-prob = length-normalized generation metric
-        r_l = self.beta * logp_l / len_l      ## no pi_ref -> 1 model in memory
-        return -F.logsigmoid(r_w - r_l - self.gamma).mean()   ## must win by >= gamma
-
-## Example: avg log-probs -2 vs -3 -> rewards -4 vs -6 -> margin 2, minus gamma 1
-logp_w, logp_l = torch.tensor([-6.0]), torch.tensor([-12.0])
-len_w, len_l = torch.tensor([3.0]), torch.tensor([4.0])
-print(round(SimPOLoss()(logp_w, logp_l, len_w, len_l).item(), 4))   ## 0.3133 = -log sigmoid(1)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

@@ -84,37 +84,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class CategoricalPolicy(nn.Module):
-    def __init__(self, state_dim, actions):
-        super().__init__()
-        self.logits = nn.Linear(state_dim, actions)
-
-    def forward(self, state, valid=None):
-        logits = self.logits(state)
-        if valid is not None:
-            ## mask BEFORE softmax -> invalid actions get exactly 0 prob; needs >=1 valid action
-            logits = logits.masked_fill(~valid, -torch.inf)
-        return logits.log_softmax(dim=-1)
-
-    def sample(self, state, valid=None):
-        logp = self(state, valid)
-        action = torch.multinomial(logp.exp(), 1)
-        ## keep the SAMPLED action's log-prob -> score-function gradient
-        return action.squeeze(-1), logp.gather(-1, action).squeeze(-1)
-
-## Example
-policy = CategoricalPolicy(3, 2)
-action, logp = policy.sample(torch.zeros(2, 3))
-print(action.shape, logp.shape)  ## torch.Size([2]) torch.Size([2])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why not backprop through the sampled action?*
@@ -180,45 +149,6 @@ $$
 =\frac{a_j-m_{\theta,j}(s)}{\sigma_{\theta,j}(s)^2}
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-
-class GaussianPolicy(nn.Module):
-    def __init__(self, state_dim, action_dim):
-        super().__init__()
-        self.mean = nn.Linear(state_dim, action_dim)
-        ## state-independent log-std: unconstrained param -> std = exp(.) > 0
-        self.log_std = nn.Parameter(torch.zeros(action_dim))
-
-    def forward(self, state):
-        mean = self.mean(state)
-        return mean, self.log_std.expand_as(mean)
-
-    def log_prob(self, state, action):
-        mean, log_std = self(state)
-        standardized = (action - mean) * (-log_std).exp()
-        ## SUM over action coords = joint density of a diagonal Gaussian
-        return (-0.5 * standardized.square() - log_std
-                - 0.5 * math.log(2 * math.pi)).sum(dim=-1)
-
-    def sample(self, state, reparameterize=False):
-        mean, log_std = self(state)
-        action = mean + log_std.exp() * torch.randn_like(mean)
-        if not reparameterize:
-            action = action.detach()  ## score gradient holds the action fixed
-        return action, self.log_prob(state, action)
-
-## Example
-policy = GaussianPolicy(3, 2)
-action, logp = policy.sample(torch.zeros(2, 3))
-print(action.shape, logp.shape)  ## torch.Size([2, 2]) torch.Size([2])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -287,46 +217,6 @@ $$
 3. Log-determinant = sum of coordinate log-scales → subtract it from the Gaussian log-density.
 4. Store $u$ at sampling time → ❌unstable $\operatorname{atanh}$ near the action bounds.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn.functional as F
-## Reuses GaussianPolicy from rl/policy.md
-
-class SquashedGaussian(GaussianPolicy):
-    def __init__(self, state_dim, action_dim, low, high):
-        super().__init__(state_dim, action_dim)
-        low = torch.tensor(low, dtype=torch.float32)
-        high = torch.tensor(high, dtype=torch.float32)
-        self.register_buffer("center", (high + low) / 2)
-        self.register_buffer("scale", (high - low) / 2)
-
-    def log_prob(self, state, latent):
-        base_logp = super().log_prob(state, latent)
-        ## log|da/du| per coord, via the softplus identity -> no log(0) at saturation
-        log_jacobian = self.scale.log() + 2 * (
-            math.log(2) - latent - F.softplus(-2 * latent)
-        )
-        return base_logp - log_jacobian.sum(dim=-1)
-
-    def sample(self, state, reparameterize=False):
-        mean, log_std = self(state)
-        latent = mean + log_std.exp() * torch.randn_like(mean)
-        if not reparameterize:
-            latent = latent.detach()
-        action = self.center + self.scale * latent.tanh()
-        ## return the latent too: later log-probs reuse it instead of atanh(action)
-        return action, self.log_prob(state, latent), latent
-
-## Example
-policy = SquashedGaussian(3, 2, [-2, -1], [2, 3])
-action, logp, latent = policy.sample(torch.zeros(2, 3))
-print(action.shape, logp.shape)  ## torch.Size([2, 2]) torch.Size([2])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -529,34 +419,6 @@ $$
 4. $V^\pi(s)$ is a good baseline, but ≠ $v^*$ in general ← score norms weight actions differently.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class ReinforceLoss:
-    def __init__(self, gamma):
-        self.gamma = gamma
-
-    def __call__(self, logp, returns, baseline, valid):
-        ## padded complete episodes: all inputs [time, episodes]
-        time = torch.arange(logp.shape[0], device=logp.device)
-        weight = logp.new_tensor(self.gamma).pow(time)[:, None]  ## exact gamma^t weight
-        ## detach: the baseline must not receive actor gradient
-        advantage = (returns - baseline).detach()
-        terms = torch.where(valid, weight * logp * advantage, 0.0)
-        return -terms.sum(dim=0).mean()  ## average episodes, not lengths
-
-## Example
-logp = torch.tensor([[-0.7], [-0.4]], requires_grad=True)
-returns = torch.tensor([[2.0], [2.0]])  ## rewards [1, 2], gamma=0.5
-loss = ReinforceLoss(0.5)(logp, returns, torch.zeros_like(logp),
-                          torch.ones_like(logp, dtype=torch.bool))
-loss.backward()
-print(logp.grad.flatten())  ## tensor([-2., -1.])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why must the baseline be action-independent?*
@@ -626,35 +488,6 @@ $$
 - Empirical average = batch surrogate. Exact episodic normalization follows REINFORCE.
 - Critic update = semi-gradient: ❌differentiate its bootstrap target.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class ActorCriticLoss:
-    def __init__(self, gamma):
-        self.gamma = gamma
-
-    def __call__(self, logp, value, next_value, reward, terminated, weight):
-        ## all inputs [batch]; true termination -> no bootstrap
-        bootstrap = torch.where(terminated, 0.0, next_value.detach())
-        target = (reward + self.gamma * bootstrap).detach()  ## semi-gradient target
-        advantage = (target - value).detach()  ## actor must not train the critic
-        actor = -(weight.detach() * logp * advantage).mean()
-        critic = 0.5 * (value - target).square().mean()
-        return actor, critic
-
-## Example
-logp = torch.tensor([-0.7, -0.4], requires_grad=True)
-value = torch.tensor([1.0, 1.0], requires_grad=True)
-actor, critic = ActorCriticLoss(0.5)(
-    logp, value, torch.tensor([4.0, 99.0]), torch.tensor([1.0, 2.0]),
-    torch.tensor([False, True]), torch.ones(2)
-)
-print(actor.item(), critic.item())  ## targets [3, 2] -> advantages [2, 1]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -775,46 +608,6 @@ $$
 - Same return as [n-step value learning](value.md#n-step-returns). Subtracting $V_\phi(s_t)$ → advantage.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class NStepAdvantage:
-    def __init__(self, gamma, horizon):
-        self.gamma, self.horizon = gamma, horizon
-
-    @torch.no_grad()
-    def __call__(self, reward, value, next_value, terminated, boundary):
-        ## all inputs [time, envs]; next_value = V(final obs of each transition), not the reset obs
-        targets = torch.zeros_like(reward)
-        length = reward.shape[0]
-        for t in range(length):
-            discount = torch.ones_like(reward[t])
-            for offset in range(min(self.horizon, length - t)):
-                end = t + offset
-                ## stop at a segment boundary, the horizon, or the end of the rollout
-                stop = (boundary[end] | (offset == self.horizon - 1)
-                        | (end == length - 1))
-                ## bootstrap only at the stopping step & only if not truly terminal
-                boot = torch.where(terminated[end], 0.0, next_value[end])
-                targets[t] += discount * (
-                    reward[end] + self.gamma * stop * boot
-                )
-                discount = discount * self.gamma * (~stop)  ## 0 after stop -> no more terms
-        return targets - value, targets
-
-## Example
-r = torch.tensor([[1.0], [2.0], [100.0]])
-v = torch.tensor([[4.0], [5.0], [8.0]])
-nv = torch.tensor([[5.0], [6.0], [0.0]])
-terminal = torch.tensor([[False], [False], [True]])
-boundary = torch.tensor([[False], [True], [True]])  ## time-limit cut after t=1
-adv, target = NStepAdvantage(0.5, 2)(r, v, nv, terminal, boundary)
-print(target.flatten())  ## tensor([  3.5000,   5.0000, 100.0000])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Termination vs truncation?*
@@ -902,43 +695,6 @@ $$
 4. Factor out the first residual → backward recurrence. $1-c_t$ stops it at the endpoint.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class GAE:
-    def __init__(self, gamma, trace_decay):
-        self.gamma, self.trace_decay = gamma, trace_decay
-
-    @torch.no_grad()
-    def __call__(self, reward, value, next_value, terminated, boundary):
-        ## all inputs [time, envs]
-        ## residual uses d_t: time-limit cuts still bootstrap
-        bootstrap = torch.where(terminated, 0.0, next_value)
-        residual = reward + self.gamma * bootstrap - value
-        advantage = torch.empty_like(residual)
-        carry = torch.zeros_like(residual[0])
-        for t in reversed(range(reward.shape[0])):
-            ## recurrence uses c_t: never mix residuals across segments
-            carry = residual[t] + self.gamma * self.trace_decay * (
-                ~boundary[t]
-            ) * carry
-            advantage[t] = carry
-        return advantage, advantage + value  ## (advantage, lambda-return target)
-
-## Example
-r = torch.tensor([[1.0], [2.0], [100.0]])
-v = torch.tensor([[4.0], [5.0], [8.0]])
-nv = torch.tensor([[5.0], [6.0], [0.0]])
-terminal = torch.tensor([[False], [False], [True]])
-boundary = torch.tensor([[False], [True], [True]])
-adv, target = GAE(0.5, 1.0)(r, v, nv, terminal, boundary)
-print(adv.flatten(), target.flatten())
-## tensor([-0.5000,  0.0000, 92.0000]) tensor([  3.5000,   5.0000, 100.0000])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Limiting cases?*
@@ -1017,34 +773,6 @@ $$
 3. → $\Delta\theta=\nu^{-1}F^{-1}g$. Direction = $F^{-1}g$; $\nu$ only sets the length.
 4. Plain gradient = same problem w/ the Euclidean metric $\tfrac12\|\Delta\theta\|^2$ instead of KL.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class NaturalPolicyGradient:
-    def __init__(self, lr, damping=1e-3):
-        self.lr, self.damping = lr, damping
-
-    def direction(self, scores, gradient):
-        ## scores: [samples, params] = per-sample grad log pi; gradient: [params]
-        fisher = scores.T @ scores / scores.shape[0]  ## empirical E[z z^T]
-        ## damping -> invertible F (rank <= #samples)
-        fisher = fisher + self.damping * torch.eye(
-            gradient.numel(), device=gradient.device, dtype=gradient.dtype
-        )
-        return torch.linalg.solve(fisher, gradient)  ## F^-1 g w/o forming the inverse
-
-    def __call__(self, scores, gradient):
-        return self.lr * self.direction(scores, gradient)
-
-## Example
-scores = torch.tensor([[1.0, 0.0], [0.0, 2.0], [-1.0, 0.0], [0.0, -2.0]])  ## F = diag(0.5, 2)
-step = NaturalPolicyGradient(0.1, damping=0.0)(scores, torch.tensor([1.0, 1.0]))
-print(step)  ## tensor([0.2000, 0.0500]): low-curvature coord gets the bigger step
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1155,33 +883,6 @@ $$
 6. Pick the length so that $\tfrac12\Delta\theta^\top F\Delta\theta=\varepsilon_{\mathrm{KL}}$ → the scale factor above.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-## Reuses NaturalPolicyGradient from rl/policy.md
-
-class TrustRegionStep:
-    def __init__(self, radius, damping=1e-3):
-        self.radius = radius
-        self.npg = NaturalPolicyGradient(lr=1.0, damping=damping)
-
-    def __call__(self, scores, gradient):
-        direction = self.npg.direction(scores, gradient)  ## F^-1 g
-        curvature = gradient @ direction  ## g^T F^-1 g
-        if curvature <= 0:
-            return torch.zeros_like(gradient)  ## zero gradient -> no step
-        ## scale so 0.5 d^T F d = radius under the DAMPED F; true KL model < radius if damping > 0
-        return (2 * self.radius / curvature).sqrt() * direction
-
-## Example
-scores = torch.tensor([[1.0, 0.0], [0.0, 2.0], [-1.0, 0.0], [0.0, -2.0]])
-step = TrustRegionStep(0.01, damping=0.0)(scores, torch.tensor([1.0, 1.0]))
-fisher = scores.T @ scores / 4
-print(step, 0.5 * step @ fisher @ step)  ## tensor([0.1789, 0.0447]) tensor(0.0100)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Does practical TRPO guarantee monotonic improvement?*
@@ -1291,41 +992,6 @@ $$
     - $\widehat A=-1,\ \varrho=0.5$ → clipped contribution $-0.8$.
     - $\widehat A=-1,\ \varrho=1.5$ → contribution $-1.5$ → harmful increase stays penalized.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PPOClipLoss:
-    def __init__(self, epsilon, value_weight, entropy_weight):
-        self.epsilon = epsilon
-        self.value_weight, self.entropy_weight = value_weight, entropy_weight
-
-    def __call__(self, logp, old_logp, advantage, value, target,
-                 entropy, weight):
-        ## all inputs [batch]: one scalar per sample -> no (m,1) vs (m,) broadcast
-        ## ratio via log-probs; old_logp frozen = the reference being constrained
-        ratio = (logp - old_logp.detach()).exp()
-        advantage, weight = advantage.detach(), weight.detach()
-        raw = ratio * advantage
-        clipped = ratio.clamp(1 - self.epsilon, 1 + self.epsilon) * advantage
-        ## pessimistic branch: min over raw & clipped
-        actor = -(weight * torch.minimum(raw, clipped)).mean()
-        critic = 0.5 * (value - target.detach()).square().mean()
-        bonus = (weight * entropy).mean()
-        return actor + self.value_weight * critic - self.entropy_weight * bonus
-
-## Example
-logp = torch.tensor([0.6, 0.2]).log().requires_grad_()
-old_logp = torch.tensor([0.5, 0.4]).log()
-loss = PPOClipLoss(0.2, 1.0, 0.0)(
-    logp, old_logp, torch.tensor([1.0, -1.0]), torch.zeros(2),
-    torch.tensor([1.0, -1.0]), torch.zeros(2), torch.ones(2)
-)
-print(loss.item())  ## ratios [1.2, 0.5] -> actor -(1.2 - 0.8)/2 = -0.2; critic 0.5
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1507,53 +1173,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-from copy import deepcopy
-import torch
-import torch.nn as nn
-
-class DDPGKernel:
-    def __init__(self, gamma, tau):
-        self.gamma, self.tau = gamma, tau
-
-    @staticmethod
-    def q(network, state, action):
-        return network(torch.cat((state, action), dim=-1)).squeeze(-1)
-
-    def __call__(self, actor, critic, target_actor, target_critic,
-                 state, action, reward, next_state, terminated):
-        ## target from TARGET actor & critic; no gradient through the bootstrap
-        with torch.no_grad():
-            next_q = self.q(target_critic, next_state, target_actor(next_state))
-            target = reward + self.gamma * torch.where(terminated, 0.0, next_q)
-        ## critic regresses on the REPLAYED action
-        critic_loss = 0.5 * (self.q(critic, state, action) - target).square().mean()
-        ## actor uses its CURRENT action; freeze critic params, keep d Q / d action
-        critic.requires_grad_(False)
-        actor_loss = -self.q(critic, state, actor(state)).mean()
-        critic.requires_grad_(True)
-        return actor_loss, critic_loss
-
-    @torch.no_grad()
-    def update_target(self, target, online):
-        ## Polyak averaging: target <- (1 - tau) target + tau online
-        for target_param, param in zip(target.parameters(), online.parameters()):
-            target_param.lerp_(param, self.tau)
-
-## Example
-actor = nn.Sequential(nn.Linear(3, 1), nn.Tanh())
-critic = nn.Linear(4, 1)
-target_actor, target_critic = deepcopy(actor), deepcopy(critic)
-kernel = DDPGKernel(0.9, 0.1)
-actor_loss, critic_loss = kernel(actor, critic, target_actor, target_critic,
-                                 torch.zeros(2, 3), torch.zeros(2, 1), torch.ones(2),
-                                 torch.zeros(2, 3), torch.tensor([False, True]))
-print(actor_loss.shape, critic_loss.shape)  ## torch.Size([]) torch.Size([])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Which action trains which network?*
@@ -1641,62 +1260,6 @@ $$
 - Original TD3 actor uses the first online critic, not the min.
 - Update actor & all targets once per $k$ critic updates (paper: $k=2$).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-from copy import deepcopy
-import torch
-import torch.nn as nn
-## Reuses DDPGKernel from rl/policy.md
-
-class TD3Kernel(DDPGKernel):
-    def __init__(self, gamma, tau, noise_std, noise_clip,
-                 low, high, policy_delay):
-        super().__init__(gamma, tau)
-        self.noise_std, self.noise_clip = noise_std, noise_clip
-        self.low, self.high, self.policy_delay = low, high, policy_delay
-
-    def __call__(self, update_index, actor, critics, target_actor,
-                 target_critics, state, action, reward, next_state, terminated):
-        with torch.no_grad():
-            next_action = target_actor(next_state)
-            ## target smoothing: clipped noise, then clip back into the action box
-            noise = (self.noise_std * torch.randn_like(next_action)).clamp(
-                -self.noise_clip, self.noise_clip
-            )
-            low = torch.as_tensor(self.low, device=next_action.device)
-            high = torch.as_tensor(self.high, device=next_action.device)
-            next_action = (next_action + noise).clamp(low, high)
-            ## twin min -> pessimistic target vs overestimation
-            next_q = torch.minimum(
-                self.q(target_critics[0], next_state, next_action),
-                self.q(target_critics[1], next_state, next_action)
-            )
-            target = reward + self.gamma * torch.where(terminated, 0.0, next_q)
-        critic_loss = 0.5 * sum(
-            (self.q(q, state, action) - target).square().mean() for q in critics
-        )
-        actor_loss = None
-        ## delayed actor: only every policy_delay critic steps; uses critic 1, not the min
-        if update_index % self.policy_delay == 0:
-            critics[0].requires_grad_(False)
-            actor_loss = -self.q(critics[0], state, actor(state)).mean()
-            critics[0].requires_grad_(True)
-        return actor_loss, critic_loss
-
-## Example
-actor = nn.Sequential(nn.Linear(3, 1), nn.Tanh())
-critics = [nn.Linear(4, 1), nn.Linear(4, 1)]
-kernel = TD3Kernel(0.9, 0.1, 0.2, 0.5, [-1.0], [1.0], 2)
-actor_loss, critic_loss = kernel(
-    1, actor, critics, deepcopy(actor), deepcopy(critics),
-    torch.zeros(2, 3), torch.zeros(2, 1), torch.ones(2),
-    torch.zeros(2, 3), torch.tensor([False, True])
-)
-print(actor_loss, critic_loss.shape)  ## None torch.Size([]) -> step 1 skips the actor
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1802,30 +1365,6 @@ $$
 4. Substitute back → log-sum-exp value.
 5. Finite actions, $\beta\to0^+$ → greedy max. Ties can keep a mixture.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class SoftPolicyImprovement:
-    def __init__(self, temperature):
-        self.temperature = temperature
-
-    def __call__(self, action_values):
-        logits = action_values / self.temperature
-        ## logsumexp = numerically stable log-normalizer
-        log_normalizer = logits.logsumexp(dim=-1, keepdim=True)
-        probabilities = (logits - log_normalizer).exp()  ## Boltzmann policy
-        soft_value = self.temperature * log_normalizer.squeeze(-1)  ## V = beta * logsumexp(Q / beta)
-        return probabilities, soft_value
-
-## Example
-q = torch.tensor([[0.0, 1.0]])
-probability, value = SoftPolicyImprovement(0.5)(q)
-print(probability, value)  ## tensor([[0.1192, 0.8808]]) tensor([1.0635])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -2038,67 +1577,6 @@ $$
 4. Entropy < target → negative derivative → gradient descent raises $\eta$ & $\beta$.
 5. Entropy > target → positive derivative → lower $\beta$. Constraint is on the average, not a per-state equality.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-from copy import deepcopy
-import torch
-import torch.nn as nn
-## Reuses DDPGKernel & SquashedGaussian from rl/policy.md
-
-class SACKernel(DDPGKernel):
-    def __init__(self, gamma, tau, target_entropy):
-        super().__init__(gamma, tau)
-        self.target_entropy = target_entropy
-
-    def __call__(self, actor, critics, target_critics, log_temperature,
-                 state, action, reward, next_state, terminated):
-        temperature = log_temperature.exp()
-        with torch.no_grad():
-            ## next action from the CURRENT actor -> no target actor needed
-            next_action, next_logp, _ = actor.sample(
-                next_state, reparameterize=True
-            )
-            next_q = torch.minimum(
-                self.q(target_critics[0], next_state, next_action),
-                self.q(target_critics[1], next_state, next_action)
-            )
-            ## soft value = min Q - beta * log pi -> future entropy enters the target
-            soft_next = next_q - temperature * next_logp
-            target = reward + self.gamma * torch.where(terminated, 0.0, soft_next)
-        critic_loss = 0.5 * sum(
-            (self.q(q, state, action) - target).square().mean() for q in critics
-        )
-        ## fresh reparameterized action: gradient flows actor -> action -> critic
-        sampled_action, logp, _ = actor.sample(state, reparameterize=True)
-        for critic in critics:
-            critic.requires_grad_(False)
-        q_min = torch.minimum(
-            self.q(critics[0], state, sampled_action),
-            self.q(critics[1], state, sampled_action)
-        )
-        actor_loss = (temperature.detach() * logp - q_min).mean()
-        for critic in critics:
-            critic.requires_grad_(True)
-        ## exact log-parameterized dual loss; logp detached -> no actor gradient
-        temperature_loss = -(
-            temperature * (logp.detach() + self.target_entropy)
-        ).mean()
-        return actor_loss, critic_loss, temperature_loss
-
-## Example
-actor = SquashedGaussian(3, 1, [-1.0], [1.0])
-critics = [nn.Linear(4, 1), nn.Linear(4, 1)]
-log_temperature = torch.tensor(0.0, requires_grad=True)
-losses = SACKernel(0.9, 0.1, -1.0)(
-    actor, critics, deepcopy(critics), log_temperature,
-    torch.zeros(2, 3), torch.zeros(2, 1), torch.ones(2),
-    torch.zeros(2, 3), torch.tensor([False, True])
-)
-print([loss.shape for loss in losses])  ## 3x torch.Size([]): actor, critic, temperature
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

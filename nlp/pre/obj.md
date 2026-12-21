@@ -82,37 +82,6 @@ $$
 → Chain rule + MLE force CE. ❌Heuristic.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class CLMLoss(nn.Module):
-    def __init__(self, ignore_index=-100):
-        super().__init__()
-        self.ignore_index = ignore_index  ## padding / cross-doc targets
-
-    def forward(self, logits, tokens):
-        ## logits[:, i] predicts tokens[:, i+1]
-        ## -> drop last logit (no target) & first token (never a target)
-        logits, targets = logits[:, :-1], tokens[:, 1:]
-        return F.cross_entropy(
-            logits.reshape(-1, logits.size(-1)).float(),  ## fp32: logsumexp is precision-sensitive
-            targets.reshape(-1),
-            ignore_index=self.ignore_index,
-        )
-
-## Example: uniform logits -> PPL = |V| exactly
-B, L, V = 2, 5, 16
-tokens = torch.randint(0, V, (B, L))
-loss = CLMLoss()(torch.zeros(B, L, V), tokens)  ## zero logits -> softmax = 1/V
-print(loss.shape)                               ## torch.Size([])
-print(round(torch.exp(loss).item(), 2))         ## 16.0 -> PPL = branching factor
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -179,34 +148,6 @@ $$
 
 - $|\mathcal{M}|\approx0.15L$ → loss on ~15% of positions per forward pass.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class MLMMasker:
-    def __init__(self, vocab_size, mask_id, rate=0.15, ignore_index=-100):
-        self.V, self.mask_id, self.rate, self.ignore = vocab_size, mask_id, rate, ignore_index
-
-    def __call__(self, tokens):
-        sel = torch.rand(tokens.shape) < self.rate          ## positions that carry loss
-        labels = tokens.masked_fill(~sel, self.ignore)      ## CE skips the other ~85%
-        u = torch.rand(tokens.shape)
-        x = tokens.clone()
-        x[sel & (u < 0.8)] = self.mask_id                   ## 80% -> [MASK]
-        rand = sel & (u >= 0.8) & (u < 0.9)                 ## 10% -> random token
-        x[rand] = torch.randint(self.V, tokens.shape)[rand]
-        ## last 10%: input unchanged, still predicted
-        return x, labels
-
-## Example
-tokens = torch.randint(5, 100, (2, 8))
-x, labels = MLMMasker(vocab_size=100, mask_id=0)(tokens)
-print(x.shape, labels.shape)  ## torch.Size([2, 8]) torch.Size([2, 8])
-## loss = F.cross_entropy(logits.flatten(0, 1), labels.flatten(), ignore_index=-100)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -280,41 +221,6 @@ $$
 - ❌Backprop through sampling → generator trained by MLE, ❌adversarially.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class RTD(nn.Module):
-    def __init__(self, generator, discriminator, mask_id, lam=50.0):
-        super().__init__()
-        self.G, self.D, self.mask_id, self.lam = generator, discriminator, mask_id, lam
-
-    def forward(self, tokens, masked):
-        ## generator = plain MLM on the masked positions
-        gen_logits = self.G(tokens.masked_fill(masked, self.mask_id))      ## (B,L,V)
-        mlm = F.cross_entropy(gen_logits[masked], tokens[masked])
-        with torch.no_grad():                                              ## ❌grad through sampling
-            fill = torch.distributions.Categorical(logits=gen_logits).sample()
-        corrupted = torch.where(masked, fill, tokens)
-        is_orig = (corrupted == tokens).float()   ## correct guess counts as original
-        ## discriminator: binary label at ALL L positions
-        disc = F.binary_cross_entropy_with_logits(self.D(corrupted), is_orig)
-        return mlm + self.lam * disc
-
-## Example: tiny stand-in nets
-V, d = 20, 8
-G = nn.Sequential(nn.Embedding(V, d), nn.Linear(d, V))
-D = nn.Sequential(nn.Embedding(V, d), nn.Linear(d, 1), nn.Flatten(-2))  ## (B,L)
-tokens = torch.randint(1, V, (2, 6))
-masked = torch.rand(2, 6) < 0.25
-masked[:, 0] = True                       ## >=1 masked position per row
-print(RTD(G, D, mask_id=0)(tokens, masked).shape)  ## torch.Size([])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why more sample-efficient than MLM?*
@@ -380,46 +286,6 @@ $$
 | Input $\tilde{x}$ | `Thank you <X> me to your party <Y> week` |
 | Target $y$ | `<X> for inviting <Y> last <Z>` |
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class SpanCorruption:
-    def __init__(self, rate=0.15, mean_span=3.0):
-        self.rate, self.mean_span = rate, mean_span
-
-    def _segments(self, total, n, rng):
-        ## random split of `total` tokens into n non-empty segments
-        cuts = np.sort(rng.choice(np.arange(1, total), n - 1, replace=False))
-        return np.diff(np.concatenate([[0], cuts, [total]])).tolist()
-
-    def __call__(self, tokens, rng):
-        L = len(tokens)
-        n_noise = max(1, round(L * self.rate))
-        n_spans = max(1, round(n_noise / self.mean_span))
-        noise = self._segments(n_noise, n_spans, rng)
-        keep = self._segments(L - n_noise, n_spans, rng)
-        inp, tgt, pos = [], [], 0
-        ## alternate: kept segment -> corrupted span
-        for k, (a, b) in enumerate(zip(keep, noise)):
-            s = f"<X{k}>"                                ## unique sentinel per span
-            inp += tokens[pos:pos + a] + [s]             ## whole span -> 1 sentinel
-            tgt += [s] + tokens[pos + a:pos + a + b]     ## target = only the span
-            pos += a + b
-        tgt.append(f"<X{n_spans}>")                      ## closing sentinel
-        return inp, tgt
-
-## Example
-toks = "Thank you for inviting me to your party last week".split()
-inp, tgt = SpanCorruption(rate=0.3, mean_span=1.5)(toks, np.random.default_rng(0))
-print(inp)  ## e.g. ['Thank', 'you', '<X0>', 'me', 'to', 'your', 'party', 'last', '<X1>']
-print(tgt)  ## e.g. ['<X0>', 'for', 'inviting', '<X1>', 'week', '<X2>']
-n = sum(t.startswith("<") for t in inp)
-assert len(inp) + len(tgt) == len(toks) + 2 * n + 1  ## each sentinel twice + closing one
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -528,29 +394,6 @@ $$
 - $L-P$ supervised positions vs $L$ for CLM.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PrefixLMMask:
-    def __call__(self, L, P):
-        i = torch.arange(L)[:, None]  ## query position (0-indexed)
-        j = torch.arange(L)[None, :]  ## key position
-        ## True = may attend: any prefix key, or any key at/before self
-        return (j < P) | (j <= i)
-
-## Example: L=5, prefix = first 2 tokens
-print(PrefixLMMask()(5, 2).int())
-## tensor([[1, 1, 0, 0, 0],
-##         [1, 1, 0, 0, 0],   <- prefix rows: see each other
-##         [1, 1, 1, 0, 0],
-##         [1, 1, 1, 1, 0],
-##         [1, 1, 1, 1, 1]])  <- target rows: causal
-## loss: only on targets x[P:]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is almost every LLM causal, ❌prefix-LM?*
@@ -584,36 +427,6 @@ print(PrefixLMMask()(5, 2).int())
     2. Draw each example's config from 7 denoisers in 3 groups: R / S / X.
     3. Prepend a **mode token** `[R]` / `[S]` / `[X]` that names the group.
     4. At finetune/inference: pick the mode token that fits the task → **mode switching**.
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-## Reuses SpanCorruption from Span Corruption above
-class MoD:
-    def __init__(self):
-        R = [SpanCorruption(0.15, 3), SpanCorruption(0.15, 8)]
-        X = [SpanCorruption(0.5, 3), SpanCorruption(0.5, 8),
-             SpanCorruption(0.15, 64), SpanCorruption(0.5, 64)]
-        self.denoisers = [("[R]", d) for d in R] + [("[X]", d) for d in X] + [("[S]", None)]
-
-    def __call__(self, tokens, rng):
-        ## mixing weights here: uniform, for illustration only
-        mode, d = self.denoisers[rng.integers(len(self.denoisers))]
-        if d is None:
-            ## S: prefix-LM split, target = last L/4 tokens
-            P = len(tokens) - len(tokens) // 4
-            return [mode] + tokens[:P], tokens[P:]
-        inp, tgt = d(tokens, rng)
-        return [mode] + inp, tgt  ## mode token tells the model which task it faces
-
-## Example
-toks = [f"w{i}" for i in range(512)]
-inp, tgt = MoD()(toks, np.random.default_rng(0))
-print(inp[0], len(inp), len(tgt))  ## mode token, input length, target length
-```
-````
 
 ````{dropdown} Table: The Mixture & What It Subsumes
 | Denoiser | Config $(\mu,r,n)$ | Character |
@@ -713,31 +526,6 @@ $$
 - Prediction reads the query stream $g$ → knows the target position, ❌its content.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PermutationMask:
-    def __init__(self, L):
-        self.L = L
-
-    def __call__(self, gen=None):
-        z = torch.randperm(self.L, generator=gen)   ## factorization order
-        rank = torch.empty(self.L, dtype=torch.long)
-        rank[z] = torch.arange(self.L)              ## rank[i] = step at which x_i is predicted
-        ## mask[i, j] = True -> position i may attend to position j
-        content = rank[None, :] <= rank[:, None]    ## h: sees x_{z<=t}, incl. itself
-        query = rank[None, :] < rank[:, None]       ## g: sees x_{z<t} only -> ❌own content
-        return z, content, query
-
-## Example: input order untouched, only the masks change
-z, content, query = PermutationMask(4)(torch.Generator().manual_seed(0))
-print(z)            ## factorization order, e.g. tensor([2, 0, 3, 1])
-print(query.int())  ## row z[0] is all 0: first in order -> sees nothing
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why permute the factorization order, ❌the input?*
@@ -808,43 +596,6 @@ $$
 - `<EOT>` ends the middle → model learns when to stop infilling.
 - ⚠️ SPM opens w/ `<PRE>` directly followed by `<SUF>` → ❌plain suffix-first reordering.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-PRE, SUF, MID, EOT = "<PRE>", "<SUF>", "<MID>", "<EOT>"
-
-class FIM:
-    def __init__(self, fim_rate=0.5, spm_rate=0.5):
-        self.fim_rate, self.spm_rate = fim_rate, spm_rate
-
-    def __call__(self, text, tok, rng):
-        ## leave a fraction of chunks as plain left-to-right
-        if rng.random() >= self.fim_rate:
-            return tok(text)
-        ## cut at CHARACTER offsets, ❌token boundaries
-        ## -> a mid-token cursor ("foo_ba|r") stays in-distribution at inference
-        i, j = sorted(rng.integers(0, len(text) + 1, size=2))
-        ## tokenize each piece SEPARATELY, after the split
-        p, m, s = tok(text[:i]), tok(text[i:j]), tok(text[j:])
-        if rng.random() < self.spm_rate:
-            ## SPM: <PRE> directly followed by <SUF>
-            return tok(PRE) + tok(SUF) + s + tok(MID) + p + m + tok(EOT)
-        ## PSM
-        return tok(PRE) + p + tok(SUF) + s + tok(MID) + m + tok(EOT)
-
-## Example (stand-in tokenizer: 1 token per char, each sentinel 1 token)
-tok = lambda t: [t] if t.startswith("<") else list(t)
-out = FIM(fim_rate=1.0, spm_rate=1.0)("abcdef", tok, np.random.default_rng(0))
-print(out)
-## SPM layout: ['<PRE>', '<SUF>', *suffix, '<MID>', *prefix, *middle, '<EOT>']
-## invariants for ANY split, in either format:
-assert [c for c in out if c.startswith("<")] == [PRE, SUF, MID, EOT]     ## sentinel order
-assert sorted(c for c in out if not c.startswith("<")) == list("abcdef")  ## nothing lost
-```
-````
 
 ````{dropdown} Table: The 4 FIM Choices
 | Choice | Options | Default | Why |
@@ -949,34 +700,6 @@ $$
 ````
 `````
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class MTPHeads(nn.Module):
-    ## parallel variant; Gloeckle's heads are transformer layers + shared unembedding
-    ## Linear here for brevity
-    def __init__(self, d, V, n):
-        super().__init__()
-        self.heads = nn.ModuleList(nn.Linear(d, V) for _ in range(n))  ## head k -> x_{i+k}
-
-    def forward(self, h, tokens):
-        ## h: (B,L,d) trunk output; tokens: (B,L)
-        L, loss = tokens.size(1), 0.0
-        for k, head in enumerate(self.heads, start=1):
-            logits = head(h[:, :L - k])  ## only positions w/ a target k steps ahead
-            loss = loss + F.cross_entropy(logits.flatten(0, 1), tokens[:, k:].flatten())
-        return loss  ## k=1 term = ordinary CLM loss
-
-## Example
-h, tokens = torch.randn(2, 6, 8), torch.randint(0, 16, (2, 6))
-print(MTPHeads(d=8, V=16, n=3)(h, tokens).shape)  ## torch.Size([])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1050,36 +773,6 @@ $$
 
 - $\frac{1}{t}$: weight from the variational bound. Small $t$ → few masked tokens → each gets more weight. Drop it → ❌bound.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class MaskedDiffusionLoss(nn.Module):
-    def __init__(self, model, mask_id, eps=1e-3):
-        super().__init__()
-        self.model, self.mask_id, self.eps = model, mask_id, eps
-
-    def forward(self, x0):
-        B, L = x0.shape
-        t = (1 - self.eps) * torch.rand(B, 1) + self.eps  ## t ~ U(eps, 1]: avoids 1/0
-        masked = torch.rand(B, L) < t                     ## each token masked w/ prob t
-        xt = x0.masked_fill(masked, self.mask_id)
-        logits = self.model(xt)                           ## (B,L,V), bidirectional
-        nll = F.cross_entropy(logits.transpose(1, 2), x0, reduction="none")  ## (B,L)
-        ## loss only on masked tokens, reweighted by 1/t
-        ## / L: constant rescale, as in LLaDA's reference code
-        return (nll * masked / t).sum() / (B * L)
-
-## Example: stand-in "bidirectional model"; mask_id = V (extra embedding row)
-V, d = 10, 8
-model = nn.Sequential(nn.Embedding(V + 1, d), nn.Linear(d, V))
-print(MaskedDiffusionLoss(model, mask_id=V)(torch.randint(0, V, (2, 6))).shape)  ## torch.Size([])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1165,30 +858,6 @@ $$
 - $\mathcal{L}_B$: balance loss, incl. its coeff $\alpha$ ([Router Balancing](#router-balancing)).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class ZLoss(nn.Module):
-    def __init__(self, coef=1e-4):
-        super().__init__()
-        self.coef = coef
-
-    def forward(self, logits):
-        log_z = torch.logsumexp(logits.float(), dim=-1)  ## log Z per position
-        return self.coef * log_z.pow(2).mean()
-
-## Example: shift all logits by +30
-logits, tgt = torch.randn(2, 5, 16), torch.randint(0, 16, (2, 5))
-ce = lambda z: F.cross_entropy(z.flatten(0, 1), tgt.flatten())
-print(torch.allclose(ce(logits), ce(logits + 30), atol=1e-4))  ## True: CE blind to the shift
-print(ZLoss()(logits) < ZLoss()(logits + 30))                  ## tensor(True): z-loss is not
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why $\log^2 Z$, ❌a norm penalty on the logits?*
@@ -1248,34 +917,6 @@ $$
 - Switch: $\alpha=10^{-2}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SwitchBalanceLoss(nn.Module):
-    def __init__(self, n_experts, alpha=1e-2):
-        super().__init__()
-        self.N, self.alpha = n_experts, alpha
-
-    def forward(self, router_logits):
-        ## router_logits: (T, N)
-        p = router_logits.softmax(dim=-1)
-        f = F.one_hot(p.argmax(dim=-1), self.N).float().mean(dim=0)  ## dispatch fraction: ❌grad
-        P = p.mean(dim=0)                                            ## prob mass: carries grad
-        return self.alpha * self.N * (f * P).sum()
-
-## Example: 8 tokens, 4 experts
-balanced = 5 * torch.eye(4).repeat(2, 1)              ## each expert wins 2 tokens
-collapsed = torch.tensor([[5., 0, 0, 0]]).repeat(8, 1)  ## expert 0 wins all
-loss = SwitchBalanceLoss(4)
-print(round(loss(balanced).item(), 4))   ## 0.01 = alpha at perfect balance
-print(round(loss(collapsed).item(), 4))  ## 0.0392 -> ~4x
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is the auxiliary loss a problem?*
@@ -1329,35 +970,6 @@ $$
 - DeepSeek-V3 keeps a sequence-wise balance loss at $\alpha=10^{-4}$ against extreme within-seq imbalance.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class BiasRouter:
-    def __init__(self, n_experts, k, gamma=1e-3):
-        self.b = torch.zeros(n_experts)  ## ❌param: ❌grad, updated by rule
-        self.k, self.gamma = k, gamma
-
-    def __call__(self, s):
-        ## s: (T, N) affinities (sigmoid scores in DeepSeek-V3)
-        idx = (s + self.b).topk(self.k, dim=-1).indices               ## bias picks experts only
-        g = torch.zeros_like(s).scatter(-1, idx, s.gather(-1, idx))
-        return g / g.sum(dim=-1, keepdim=True), idx                   ## gate from s, ❌s+b
-
-    def update(self, idx):
-        load = torch.bincount(idx.flatten(), minlength=self.b.numel()).float()
-        self.b -= self.gamma * torch.sign(load - load.mean())        ## overloaded -> b down
-
-## Example
-router = BiasRouter(n_experts=4, k=2)
-g, idx = router(torch.rand(6, 4))
-router.update(idx)
-print(g.sum(dim=-1))  ## all 1: gates normalized over the 2 chosen experts
-print(router.b)       ## each entry in {-0.001, 0, 0.001}
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why better than the auxiliary loss?*
@@ -1410,39 +1022,6 @@ $$
 - Equal only if all $L_b$ are equal.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class TokenLevelLoss(nn.Module):
-    def __init__(self, ignore_index=-100):
-        super().__init__()
-        self.ignore_index = ignore_index
-
-    def forward(self, logits, targets, n_tok_step):
-        ## SUM over this micro-batch, divide by the token count of the WHOLE step
-        ## -> backward() per micro-batch; grads add up to the large-batch grad
-        s = F.cross_entropy(logits.flatten(0, 1), targets.flatten(),
-                            ignore_index=self.ignore_index, reduction="sum")
-        return s / n_tok_step
-
-## Example: 2 micro-batches w/ unequal #supervised tokens (4 vs 1)
-V = 8
-mbs = [(torch.randn(1, 4, V), torch.tensor([[1, 2, 3, 4]])),
-       (torch.randn(1, 4, V), torch.tensor([[5, -100, -100, -100]]))]
-n_tok = sum((t != -100).sum() for _, t in mbs)  ## 5
-ok = sum(TokenLevelLoss()(l, t, n_tok) for l, t in mbs)
-full = F.cross_entropy(torch.cat([l for l, _ in mbs]).flatten(0, 1),
-                       torch.cat([t for _, t in mbs]).flatten())  ## 1 big batch
-bug = sum(F.cross_entropy(l.flatten(0, 1), t.flatten()) for l, t in mbs) / len(mbs)
-print(torch.allclose(ok, full))   ## True
-print(torch.allclose(bug, full))  ## False in general: mean of micro-batch means
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does this bite w/ gradient accumulation?*
@@ -1472,34 +1051,6 @@ print(torch.allclose(bug, full))  ## False in general: mean of micro-batch means
     1. Greedily concatenate docs up to the context length. Separate w/ `<eos>`.
     2. Apply a **block-diagonal** causal mask → each doc attends only within itself.
     3. Exclude cross-boundary targets from the loss.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class DocumentPacking:
-    def __init__(self, eos_id, ignore_index=-100):
-        self.eos_id, self.ignore = eos_id, ignore_index
-
-    def __call__(self, docs):
-        tokens = torch.cat([torch.cat([d, torch.tensor([self.eos_id])]) for d in docs])
-        doc_ids = torch.cat([torch.full((len(d) + 1,), k) for k, d in enumerate(docs)])
-        L = len(tokens)
-        causal = torch.arange(L)[:, None] >= torch.arange(L)[None, :]
-        mask = causal & (doc_ids[:, None] == doc_ids[None, :])  ## block-diagonal causal
-        ## target of position i = token i+1; ignore it if it crosses into the next doc
-        labels = tokens[1:].clone()
-        labels[doc_ids[1:] != doc_ids[:-1]] = self.ignore
-        return tokens, mask, labels
-
-## Example: 2 docs, eos = 0
-tokens, mask, labels = DocumentPacking(eos_id=0)([torch.tensor([5, 6, 7]), torch.tensor([8, 9])])
-print(tokens.tolist())  ## [5, 6, 7, 0, 8, 9, 0]
-print(labels.tolist())  ## [6, 7, 0, -100, 9, 0]: <eos> of doc 0 does not predict doc 1
-print(mask[4].int())    ## tensor([0, 0, 0, 0, 1, 0, 0]): token 8 sees only itself
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

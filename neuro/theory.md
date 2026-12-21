@@ -98,23 +98,6 @@ $$
 4. Mean: set derivative to 0 → $\sum_i\frac{s-x_i}{\sigma_i^2}=0$ → $\hat s=\frac{\sum_ix_i/\sigma_i^2}{\sum_i1/\sigma_i^2}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class CueCombination:
-    def __call__(self, means, variances):
-        precision = 1 / variances
-        w = precision / precision.sum()          ## reliable cue → large weight
-        return (w * means).sum(), 1 / precision.sum()
-
-## Example: vision says 10 (sigma = 1), touch says 12 (sigma = 2)
-s_hat, var = CueCombination()(torch.tensor([10.0, 12.0]), torch.tensor([1.0, 4.0]))
-print(s_hat, var)  ## tensor(10.4) (weights 0.8 / 0.2), tensor(0.8) < min(1, 4)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Evidence?*
@@ -250,44 +233,6 @@ $$
 - = error × presynaptic cause → local & Hebbian-like.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class HierarchicalPC:
-    def __init__(self, sizes=(16, 8, 4), kappa=0.05, lr=0.01):
-        self.U1 = F.normalize(torch.randn(sizes[0], sizes[1]), dim=0)   ## level 1 → input
-        self.U2 = F.normalize(torch.randn(sizes[1], sizes[2]), dim=0)   ## level 2 → level 1
-        self.sizes, self.kappa, self.lr = sizes, kappa, lr
-
-    def infer(self, x, n_steps=100):
-        r1, r2 = torch.zeros(self.sizes[1]), torch.zeros(self.sizes[2])
-        for _ in range(n_steps):
-            e0 = x - self.U1 @ r1              ## bottom-up error
-            e1 = r1 - self.U2 @ r2             ## mismatch w/ top-down prediction
-            r1 = r1 + self.kappa * (self.U1.T @ e0 - e1)
-            r2 = r2 + self.kappa * (self.U2.T @ e1)
-        ## errors at the final state → learning uses 1 consistent state
-        return r1, r2, x - self.U1 @ r1, r1 - self.U2 @ r2
-
-    def learn(self, x):
-        r1, r2, e0, e1 = self.infer(x)
-        ## local learning: error x cause; renormalize columns (scale is otherwise free)
-        self.U1 = F.normalize(self.U1 + self.lr * torch.outer(e0, r1), dim=0)
-        self.U2 = F.normalize(self.U2 + self.lr * torch.outer(e1, r2), dim=0)
-        return e0.pow(2).sum()
-
-## Example: inputs generated from 4 hidden causes
-torch.manual_seed(0)
-A = torch.randn(16, 4) / 2
-pc = HierarchicalPC()
-errs = torch.stack([pc.learn(A @ torch.randn(4)) for _ in range(3000)])
-print(errs[:200].mean(), errs[-200:].mean())  ## input error typically drops as U1 learns span(A)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Evidence?*
@@ -422,37 +367,6 @@ $$
 Score on held-out stimuli: $R^2$ (or correlation) between $\Phi_\ell^\text{test}\hat{\mathbf{w}}_a+\hat b_a$ & $\mathbf{y}_a^\text{test}$, often divided by the neuron's noise ceiling.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class NeuralPredictivity:
-    def __init__(self, ridge=1.0):
-        self.ridge = ridge
-
-    def __call__(self, F, R, n_train):
-        ## F: (stimuli, features) from 1 model layer; R: (stimuli, neurons) recordings
-        Ftr, Fte, Rtr, Rte = F[:n_train], F[n_train:], R[:n_train], R[n_train:]
-        mF, mR = Ftr.mean(0), Rtr.mean(0)
-        A = (Ftr - mF).T @ (Ftr - mF) + self.ridge * torch.eye(F.shape[1])
-        W = torch.linalg.solve(A, (Ftr - mF).T @ (Rtr - mR))     ## ridge: features → neurons
-        pred = (Fte - mF) @ W + mR
-        ## held-out R^2 per neuron
-        return 1 - ((Rte - pred) ** 2).sum(0) / ((Rte - Rte.mean(0)) ** 2).sum(0)
-
-## Example: "neurons" = noisy linear readout of layer 2 of a toy 2-layer net
-torch.manual_seed(0)
-S = torch.randn(600, 10)                                          ## stimuli
-layer1 = torch.tanh(S @ torch.randn(10, 50))
-layer2 = torch.relu(layer1 @ torch.randn(50, 50) / 50 ** 0.5)
-R = layer2 @ torch.randn(50, 20) + 0.5 * torch.randn(600, 20)
-for name, Fl in [("layer1", layer1), ("layer2", layer2)]:
-    print(name, NeuralPredictivity()(Fl, R, n_train=400).median())
-## layer2 → high (near the noise ceiling); layer1 → lower ← R is nonlinear in layer1
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -519,51 +433,6 @@ $$
 
 - True derivative = Dirac delta → 0 almost everywhere.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class SurrogateSpike(torch.autograd.Function):
-    @staticmethod
-    def forward(ctx, v, beta=10.0):                  ## v = u - threshold
-        ctx.save_for_backward(v)
-        ctx.beta = beta
-        return (v > 0).float()                       ## forward: true binary spikes
-
-    @staticmethod
-    def backward(ctx, grad_out):
-        (v,) = ctx.saved_tensors
-        ## backward: smooth stand-in for the Dirac delta (fast-sigmoid derivative)
-        return grad_out / (1 + ctx.beta * v.abs()) ** 2, None
-
-class SpikingLayer(nn.Module):
-    def __init__(self, n_in, n_out, decay=0.9, threshold=1.0):
-        super().__init__()
-        self.fc = nn.Linear(n_in, n_out, bias=False) ## synaptic weights W (scaffolding)
-        self.decay, self.threshold = decay, threshold
-
-    def forward(self, x):                            ## x: (T, B, n_in)
-        u = torch.zeros(x.shape[1], self.fc.out_features)
-        spikes = []
-        for x_t in x:
-            u = self.decay * u + self.fc(x_t)        ## leaky integration
-            y = SurrogateSpike.apply(u - self.threshold)
-            u = u - self.threshold * y               ## soft reset (leak applies next step)
-            spikes.append(y)
-        return torch.stack(spikes)                   ## (T, B, n_out)
-
-## Example: T = 20 steps, batch 2, 4 inputs → 3 spiking units
-torch.manual_seed(0)
-layer = SpikingLayer(4, 3)
-y = layer(torch.rand(20, 2, 4))
-y.sum().backward()
-print(y.shape, y.unique(), layer.fc.weight.grad.abs().sum() > 0)
-## torch.Size([20, 2, 3]), values ⊆ {0., 1.}, tensor(True) ← surrogate passes gradient
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

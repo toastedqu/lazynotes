@@ -707,30 +707,6 @@ $$
 - No $i$ qualifies → lower $\alpha$ & search again.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class Satisficer:
-    def __init__(self, aspiration):
-        self.aspiration = aspiration
-
-    def __call__(self, utilities):
-        ## inspect in search order; stop at the first "good enough" option
-        for i, u in enumerate(utilities):
-            if u >= self.aspiration:
-                return i, i + 1  ## (chosen index, #options inspected)
-        ## nothing meets the bar -> no choice; caller lowers the aspiration & searches again
-        return None, len(utilities)
-
-## Example
-u = np.array([3.0, 7.0, 5.0, 9.0])
-print(Satisficer(aspiration=6.0)(u))  ## (1, 2): takes 7 after 2 looks
-print(int(np.argmax(u)), len(u))      ## 3 4: maximizer takes 9 after 4 looks
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Satisficing vs optimal stopping?*

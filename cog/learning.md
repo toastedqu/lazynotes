@@ -290,35 +290,6 @@ Asymptotes of classic designs:
 - **Contingency**: context = a cue present on every trial → USs w/o the CS condition the context → context blocks the CS.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class RescorlaWagner:
-    def __init__(self, n_cues, alpha, beta=1.0):
-        self.V = np.zeros(n_cues)                           ## associative strength per cue
-        self.alpha = np.full(n_cues, alpha, dtype=float)    ## CS salience (scalar or per cue)
-        self.beta = beta                                    ## US learning rate
-
-    def step(self, x, lam):
-        ## x: 0/1 cue-presence vector; lam: US magnitude (0 = no US)
-        delta = lam - self.V @ x                            ## ONE shared error from the summed prediction
-        self.V += self.alpha * self.beta * delta * x        ## absent cues (x=0) do not change
-        return delta
-
-## Example: blocking (A+ then AB+) vs control (AB+ only)
-blk, ctl = RescorlaWagner(2, 0.3), RescorlaWagner(2, 0.3)
-A, AB = np.array([1, 0]), np.array([1, 1])
-for _ in range(20):
-    blk.step(A, 1.0)                                        ## phase 1: A alone predicts the US
-for _ in range(20):
-    blk.step(AB, 1.0)
-    ctl.step(AB, 1.0)
-print(blk.V.round(2), ctl.V.round(2))                       ## [1. 0.] [0.5 0.5]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why the summed error, not each cue's own error?*
@@ -872,46 +843,6 @@ Saffran, Aslin & Newport (1996):
 - Within a word: TP = 1.0 (*bi* → *da* always). Between words: TP ≈ 0.33 (*ku* → 1 of 3 next words).
 - Test: words vs nonwords/part-words → infants listen longer to the novel items → they segmented the stream.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-from collections import Counter
-
-class TPSegmenter:
-    def fit(self, syll):
-        self.uni = Counter(syll[:-1])                       ## freq(a) as a left member of a pair
-        self.bi = Counter(zip(syll[:-1], syll[1:]))         ## freq(ab)
-        return self
-
-    def tp(self, a, b):
-        return self.bi[(a, b)] / self.uni[a]                ## forward TP(b | a)
-
-    def segment(self, syll, thresh=0.5):
-        words, cur = [], [syll[0]]
-        for a, b in zip(syll[:-1], syll[1:]):
-            if self.tp(a, b) < thresh:                      ## TP dip -> word boundary
-                words.append("".join(cur))
-                cur = []
-            cur.append(b)
-        words.append("".join(cur))
-        return words
-
-## Example: Saffran-style stream, 4 words in random order, no immediate repeats
-rng = np.random.default_rng(0)
-lex = [["tu", "pi", "ro"], ["go", "la", "bu"], ["bi", "da", "ku"], ["pa", "do", "ti"]]
-order, prev = [], None
-for _ in range(300):
-    w = rng.choice([i for i in range(4) if i != prev])
-    order.append(w)
-    prev = w
-stream = [s for w in order for s in lex[w]]
-seg = TPSegmenter().fit(stream)
-print(seg.tp("bi", "da"), round(seg.tp("ku", "pa"), 2))     ## 1.0 vs ~0.33
-print(sorted(set(seg.segment(stream))))                     ## ['bidaku', 'golabu', 'padoti', 'tupiro']
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

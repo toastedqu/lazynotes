@@ -89,59 +89,6 @@ $$
 2. $\det(AB)=\det A\det B$ → $\log|\det|$ of a product = sum of $\log|\det|$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-
-class NormalizingFlow(nn.Module):
-    def __init__(self, layers):
-        super().__init__()
-        self.layers = nn.ModuleList(layers)    ## each: forward(x) -> (z, log|det|), inverse(z) -> x
-
-    def forward(self, x):                      ## x -> z, summed log|det J_f|
-        logdet = torch.zeros(x.shape[:-1])
-        for f in self.layers:
-            x, ld = f(x)
-            logdet = logdet + ld
-        return x, logdet
-
-    def log_prob(self, x):
-        z, logdet = self(x)
-        ## change of variables: log p_X(x) = log N(f(x); 0, I) + log|det J_f(x)|
-        log_pz = -0.5 * (z ** 2).sum(-1) - 0.5 * z.shape[-1] * math.log(2 * math.pi)
-        return log_pz + logdet
-
-    @torch.no_grad()
-    def sample(self, n, d):
-        z = torch.randn(n, d)
-        for f in reversed(self.layers):        ## generator g = inverse layers in reverse order
-            z = f.inverse(z)
-        return z
-
-## Example: 1 elementwise affine layer z = (x - mu) / sigma -> model = diagonal Gaussian
-class Affine(nn.Module):
-    def __init__(self, mu, log_sigma):
-        super().__init__()
-        self.mu, self.log_sigma = mu, log_sigma
-
-    def forward(self, x):
-        return (x - self.mu) * (-self.log_sigma).exp(), (-self.log_sigma.sum()).expand(x.shape[:-1])
-
-    def inverse(self, z):
-        return z * self.log_sigma.exp() + self.mu
-
-mu, log_sigma = torch.tensor([1.0, -2.0]), torch.tensor([0.5, 0.0])
-flow = NormalizingFlow([Affine(mu, log_sigma)])
-x = torch.randn(3, 2)
-ref = torch.distributions.Normal(mu, log_sigma.exp()).log_prob(x).sum(-1)
-print(torch.allclose(flow.log_prob(x), ref, atol=1e-6))   ## True
-print(flow.sample(4, 2).shape)                             ## torch.Size([4, 2])
-```
-````
-
 ```{dropdown} Table: Flow Families
 | Family | Example | Jacobian | log-det cost | Density | Sampling |
 |:--|:--|:--|:--|:--|:--|
@@ -263,50 +210,6 @@ $$
 4. $\partial z_B/\partial x_A$ (the complex part, through the NNs) never enters the det.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class AffineCoupling(nn.Module):
-    def __init__(self, dim, hidden=64, flip=False):     ## dim must be even
-        super().__init__()
-        self.flip = flip
-        ## s, t: any NN; never inverted -> no architectural constraint
-        self.net = nn.Sequential(nn.Linear(dim // 2, hidden), nn.ReLU(), nn.Linear(hidden, dim))
-
-    def _split(self, x):
-        a, b = x.chunk(2, dim=-1)
-        return (b, a) if self.flip else (a, b)           ## flip -> other half is copied
-
-    def _merge(self, xa, xb):
-        return torch.cat((xb, xa) if self.flip else (xa, xb), dim=-1)
-
-    def _st(self, xa):
-        s, t = self.net(xa).chunk(2, dim=-1)
-        return torch.tanh(s), t                          ## bounded log-scale -> stable training
-
-    def forward(self, x):                                ## x -> z
-        xa, xb = self._split(x)
-        s, t = self._st(xa)
-        return self._merge(xa, xb * s.exp() + t), s.sum(-1)   ## log|det| = sum of log-scales
-
-    def inverse(self, z):                                ## z -> x: same nets, no NN inversion
-        za, zb = self._split(z)
-        s, t = self._st(za)
-        return self._merge(za, (zb - t) * (-s).exp())
-
-## Example
-layer = AffineCoupling(4)
-x = torch.randn(4)
-z, logdet = layer(x)
-J = torch.autograd.functional.jacobian(lambda v: layer(v)[0], x)   ## (4, 4), block lower triangular
-print(torch.allclose(torch.linalg.slogdet(J)[1], logdet, atol=1e-5))   ## True: matches sum(s)
-print(torch.allclose(layer.inverse(z), x, atol=1e-5))                  ## True: exact inverse
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why "non-volume preserving"?*
@@ -388,51 +291,6 @@ $$
 - $\mathbf{s}_M\in\mathbb{R}^c$: Diagonal entries. log-det → $O(c)$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class ActNorm(nn.Module):
-    def __init__(self, c):
-        super().__init__()
-        self.loc = nn.Parameter(torch.zeros(1, c, 1, 1))
-        self.log_scale = nn.Parameter(torch.zeros(1, c, 1, 1))
-        self.initialized = False
-
-    def forward(self, x):                                ## x: (B, C, H, W)
-        if not self.initialized:                         ## data-dependent init on the 1st batch only
-            with torch.no_grad():
-                self.loc.copy_(-x.mean((0, 2, 3), keepdim=True))
-                self.log_scale.copy_(-x.std((0, 2, 3), keepdim=True).log())
-            self.initialized = True
-        z = (x + self.loc) * self.log_scale.exp()        ## after init: plain affine, no batch stats
-        return z, (x.shape[2] * x.shape[3] * self.log_scale.sum()).expand(x.shape[0])
-
-class InvConv1x1(nn.Module):
-    def __init__(self, c):
-        super().__init__()
-        self.M = nn.Parameter(torch.linalg.qr(torch.randn(c, c))[0])   ## random rotation -> log|det| = 0 at init
-
-    def forward(self, x):
-        z = torch.einsum('ij,bjhw->bihw', self.M, x)     ## same C x C mix at every pixel
-        logdet = x.shape[2] * x.shape[3] * torch.linalg.slogdet(self.M)[1]
-        return z, logdet.expand(x.shape[0])
-
-    def inverse(self, z):
-        return torch.einsum('ij,bjhw->bihw', torch.linalg.inv(self.M), z)
-
-## Example: 1 Glow step = ActNorm -> InvConv1x1 -> AffineCoupling on channel halves (coupling omitted)
-x = 3 * torch.randn(2, 4, 8, 8) + 1
-z, _ = ActNorm(4)(x)
-print(z.mean((0, 2, 3)), z.std((0, 2, 3)))          ## ≈ [0, 0, 0, 0], ≈ [1, 1, 1, 1]
-conv = InvConv1x1(4)
-y, logdet = conv(z)
-print(torch.allclose(conv.inverse(y), z, atol=1e-5), logdet)   ## True, ≈ [0, 0] (orthogonal init)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why a learned 1×1 conv, ❌a fixed permutation?*
@@ -503,48 +361,6 @@ $$
 3. Triangular det = product of diagonal → $\log|\det|=-\sum_j\alpha_j$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class MaskedAffine(nn.Module):
-    ## 1-layer stand-in for MADE: strictly lower-triangular weights -> output j sees inputs < j only
-    def __init__(self, d):
-        super().__init__()
-        self.W_mu = nn.Parameter(0.1 * torch.randn(d, d))
-        self.W_alpha = nn.Parameter(0.1 * torch.randn(d, d))
-        self.register_buffer('mask', torch.tril(torch.ones(d, d), diagonal=-1))
-
-    def forward(self, h):
-        return h @ (self.W_mu * self.mask).T, h @ (self.W_alpha * self.mask).T
-
-class MAF(nn.Module):
-    def __init__(self, d):
-        super().__init__()
-        self.cond = MaskedAffine(d)
-
-    def forward(self, x):                      ## density x -> u: 1 parallel pass
-        mu, alpha = self.cond(x)               ## conditions on x_{<j}, all known
-        return (x - mu) * (-alpha).exp(), -alpha.sum(-1)
-
-    @torch.no_grad()
-    def inverse(self, u):                      ## sampling u -> x: d sequential passes
-        x = torch.zeros_like(u)
-        for j in range(u.shape[-1]):
-            mu, alpha = self.cond(x)           ## x_{<j} already filled in
-            x[..., j] = u[..., j] * alpha[..., j].exp() + mu[..., j]
-        return x
-
-## Example
-maf = MAF(3)
-x = torch.randn(2, 3)
-u, logdet = maf(x)
-print(torch.allclose(maf.inverse(u), x, atol=1e-5), logdet.shape)   ## True torch.Size([2])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why stack autoregressive models?*
@@ -605,32 +421,6 @@ $$
 - $\boldsymbol{\gamma}\in(0,1)^d$: Gate. log-det $=\sum_j\log\gamma_j$.
 - $\mathbf{m},\mathbf{r}\in\mathbb{R}^d$: Autoregressive NN outputs; entry $j$ depends on $u_{<j}$ only.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-
-## Reuses MaskedAffine from MAF above
-class IAF(nn.Module):
-    def __init__(self, d):
-        super().__init__()
-        self.cond = MaskedAffine(d)
-
-    def sample(self, u):                       ## u -> x: 1 parallel pass
-        mu, alpha = self.cond(u)               ## conditions on u_{<j}, all known up front
-        x = u * alpha.exp() + mu
-        ## density of OWN sample is free: u is cached, no inversion needed
-        log_pu = -0.5 * (u ** 2).sum(-1) - 0.5 * u.shape[-1] * math.log(2 * math.pi)
-        return x, log_pu - alpha.sum(-1)
-
-## Example
-x, log_q = IAF(3).sample(torch.randn(2, 3))
-print(x.shape, log_q.shape)   ## torch.Size([2, 3]) torch.Size([2])
-```
-````
 
 ```{dropdown} Table: MAF vs IAF
 | | MAF | IAF |
@@ -722,57 +512,6 @@ $$\begin{align*}
 3. → $a_\theta(t_0)=\int_{t_0}^{t_1}a\,\partial f/\partial\theta\,dt=\partial\mathcal{L}/\partial\theta$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class NeuralODE(nn.Module):
-    def __init__(self, f, n_steps=1000):
-        super().__init__()
-        self.f, self.n = f, n_steps            ## f(z, t): nn.Module vector field
-
-    def forward(self, z, t0=0.0, t1=1.0):     ## fixed-step Euler; real code: adaptive solver
-        h = (t1 - t0) / self.n
-        for k in range(self.n):
-            z = z + h * self.f(z, t0 + k * h)
-        return z
-
-    def adjoint(self, z1, a1, t0=0.0, t1=1.0):
-        ## integrate [z, a, dL/dtheta] backward t1 -> t0; nothing stored from the forward pass
-        h = (t1 - t0) / self.n
-        z, a, t = z1.detach(), a1, t1
-        g = [torch.zeros_like(p) for p in self.f.parameters()]
-        for _ in range(self.n):
-            with torch.enable_grad():
-                zr = z.requires_grad_(True)
-                fz = self.f(zr, t)
-                ## a df/dz and a df/dtheta in 1 reverse-mode call
-                vjp = torch.autograd.grad(fz, [zr, *self.f.parameters()], a)
-            z = (z - h * fz).detach()                        ## re-solve z backward in time
-            a = a + h * vjp[0]                               ## da/dt = -a df/dz, stepping t -> t - h
-            g = [gi + h * vi for gi, vi in zip(g, vjp[1:])]  ## dL/dtheta = ∫ a df/dtheta dt
-            t = t - h
-        return a, g                                          ## dL/dz(t0), dL/dtheta
-
-## Example: f = theta * z -> z(1) = z0 * exp(theta)
-class Scale(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.theta = nn.Parameter(torch.tensor(0.5))
-
-    def forward(self, z, t):
-        return self.theta * z
-
-ode = NeuralODE(Scale())
-with torch.no_grad():
-    z1 = ode(torch.ones(3))                    ## no graph kept -> O(1) memory in #steps
-a0, (g,) = ode.adjoint(z1, torch.ones(3))     ## L = z1.sum() -> dL/dz1 = 1
-print(a0, g)   ## ≈ [1.649, 1.649, 1.649] = e^0.5, ≈ 4.946 = 3 e^0.5
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -846,43 +585,6 @@ $$
 5. ÷$\varepsilon$, $\varepsilon\to0$ → the ODE above.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-
-class CNF(nn.Module):
-    def __init__(self, f, n_steps=1000):
-        super().__init__()
-        self.f, self.n = f, n_steps            ## f(z, t): vector field, no mixing across the batch
-
-    def div(self, fz, z):                      ## exact trace: d reverse-mode passes
-        return sum(torch.autograd.grad(fz[:, j].sum(), z, create_graph=True)[0][:, j]
-                   for j in range(z.shape[-1]))
-
-    def log_prob(self, x):
-        ## data x at t=1 -> base z at t=0, accumulating the trace integral
-        h = 1.0 / self.n
-        z = x.detach().requires_grad_(True)
-        trace = torch.zeros(x.shape[0])
-        for k in range(self.n):
-            fz = self.f(z, 1.0 - k * h)
-            trace = trace + h * self.div(fz, z)
-            z = z - h * fz                     ## Euler step t -> t - h
-        log_pz = -0.5 * (z ** 2).sum(-1) - 0.5 * z.shape[-1] * math.log(2 * math.pi)
-        return log_pz - trace                  ## log p(x) = log p(z(0)) - ∫ tr(df/dz) dt
-
-## Example: linear field f = A z -> x = exp(A) z(0), exact density known
-A = torch.tensor([[-1.0, 2.0], [0.0, -0.5]])
-x = torch.randn(2, 2)
-z0 = x @ torch.linalg.matrix_exp(-A).T
-exact = -0.5 * (z0 ** 2).sum(-1) - math.log(2 * math.pi) - A.trace()   ## log|det exp(-A)| = -tr(A)
-print(CNF(lambda z, t: z @ A.T).log_prob(x), exact)   ## agree to ~1e-2 (Euler error)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *CNF vs discrete flow?*
@@ -944,31 +646,6 @@ $$
 - Fresh noise inside the solver → stochastic ODE → adaptive step control breaks.
 - Fixed $\epsilon$ → deterministic ODE. Trace integral linear in the integrand → still unbiased.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-
-## Reuses CNF from CNF above
-class FFJORD(CNF):
-    def div(self, fz, z):
-        ## eps^T (df/dz) in 1 reverse-mode pass, then dot with eps -> unbiased trace
-        vjp = torch.autograd.grad(fz, z, self.eps, create_graph=True)[0]
-        return (vjp * self.eps).sum(-1)
-
-    def log_prob(self, x):
-        self.eps = torch.randn_like(x)         ## fixed for the whole solve
-        return super().log_prob(x)
-
-## Example: same linear field as in CNF; tr(A) = -1.5
-A = torch.tensor([[-1.0, 2.0], [0.0, -0.5]])
-x = torch.randn(1000, 2)
-diff = FFJORD(lambda z, t: z @ A.T, n_steps=100).log_prob(x) - CNF(lambda z, t: z @ A.T, n_steps=100).log_prob(x)
-print(diff.mean())   ## ≈ 0: unbiased; per-sample spread ~ std of eps^T A eps
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

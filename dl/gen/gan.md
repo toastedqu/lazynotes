@@ -133,45 +133,6 @@ Process (1 iteration):
 5. Both push $D(\tilde x)$ up → same fixed point, different gradient scale.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class GAN:
-    def __init__(self, G, D, z_dim, lr=2e-4):
-        self.G, self.D, self.z_dim = G, D, z_dim
-        self.opt_g = torch.optim.Adam(G.parameters(), lr=lr, betas=(0.5, 0.999))
-        self.opt_d = torch.optim.Adam(D.parameters(), lr=lr, betas=(0.5, 0.999))
-
-    def step(self, x):
-        m = x.size(0)
-        real, fake = torch.ones(m, 1), torch.zeros(m, 1)
-
-        ## D step (k = 1): BCE w/ real = 1, fake = 0 <=> maximize V(D, G). D outputs logits
-        x_fake = self.G(torch.randn(m, self.z_dim)).detach()  ## detach: D step must not update G
-        loss_d = F.binary_cross_entropy_with_logits(self.D(x), real) \
-               + F.binary_cross_entropy_with_logits(self.D(x_fake), fake)
-        self.opt_d.zero_grad(); loss_d.backward(); self.opt_d.step()
-
-        ## G step, non-saturating: -log D(G(z)) = BCE of fakes against label "real"
-        x_fake = self.G(torch.randn(m, self.z_dim))
-        loss_g = F.binary_cross_entropy_with_logits(self.D(x_fake), real)
-        self.opt_g.zero_grad(); loss_g.backward(); self.opt_g.step()
-        ## loss_g.backward() also fills D's grads; opt_d.zero_grad() clears them next step
-        return loss_d.item(), loss_g.item()
-
-## Example: 2-D toy data
-G = nn.Sequential(nn.Linear(8, 32), nn.ReLU(), nn.Linear(32, 2))
-D = nn.Sequential(nn.Linear(2, 32), nn.LeakyReLU(0.2), nn.Linear(32, 1))
-gan = GAN(G, D, z_dim=8)
-x = torch.randn(16, 2) + 3
-print(gan.step(x))  ## (loss_d, loss_g); loss_d ≈ 2 log 2 ≈ 1.39 at init
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -384,52 +345,6 @@ $$
     - $G$: ReLU, output Tanh (images scaled to $[-1,1]$). $D$: [LReLU](../foundation/activation.md#lrelu), slope 0.2.
     - Adam, LR $2\times10^{-4}$, $\beta_1=0.5$. Init $\mathcal{N}(0,0.02^2)$. Batch 128.
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class DCGANGenerator(nn.Module):
-    def __init__(self, z_dim=100, ch=64, out_ch=3):
-        super().__init__()
-        def up(i, o):  ## fractional-strided conv doubles H, W -> BN -> ReLU
-            return [nn.ConvTranspose2d(i, o, 4, 2, 1, bias=False), nn.BatchNorm2d(o), nn.ReLU(True)]
-        self.net = nn.Sequential(
-            ## project z: 1x1 -> 4x4 (the "FC" layer, written as a conv)
-            nn.ConvTranspose2d(z_dim, ch * 8, 4, 1, 0, bias=False), nn.BatchNorm2d(ch * 8), nn.ReLU(True),
-            *up(ch * 8, ch * 4),  ## 8x8
-            *up(ch * 4, ch * 2),  ## 16x16
-            *up(ch * 2, ch),      ## 32x32
-            ## output layer: no BN, Tanh -> pixels in [-1, 1]
-            nn.ConvTranspose2d(ch, out_ch, 4, 2, 1), nn.Tanh(),  ## 64x64
-        )
-        for mod in self.modules():
-            if isinstance(mod, nn.ConvTranspose2d):
-                nn.init.normal_(mod.weight, 0.0, 0.02)  ## N(0, 0.02^2) init (paper: all weights)
-
-    def forward(self, z):
-        return self.net(z.view(*z.shape, 1, 1))
-
-## Example
-G = DCGANGenerator(z_dim=100, ch=8)
-z = torch.rand(2, 100) * 2 - 1  ## uniform z in [-1, 1]
-print(G(z).shape)  ## torch.Size([2, 3, 64, 64])
-
-## Shallow stand-in D (the real D mirrors all 4 G stages): strided conv, LeakyReLU(0.2),
-## no BN on the input layer, no pooling, no FC hidden layer
-D = nn.Sequential(
-    nn.Conv2d(3, 8, 4, 2, 1), nn.LeakyReLU(0.2, True),                                   ## 32x32
-    nn.Conv2d(8, 16, 4, 2, 1, bias=False), nn.BatchNorm2d(16), nn.LeakyReLU(0.2, True),  ## 16x16
-    nn.Conv2d(16, 1, 16, 1, 0),                                                           ## 1x1 logit
-)
-for mod in D.modules():
-    if isinstance(mod, nn.Conv2d):
-        nn.init.normal_(mod.weight, 0.0, 0.02)  ## same N(0, 0.02^2) init for D
-print(D(G(z)).shape)  ## torch.Size([2, 1, 1, 1])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why strided conv, ❌pooling?*
@@ -480,32 +395,6 @@ $$
 
 - Optimal $D$: $D^*(x,c)=\frac{p_\text{data}(x|c)}{p_\text{data}(x|c)+p_g(x|c)}$ → per-$c$ JSD.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class Conditioned(nn.Module):
-    ## Wraps G or D: concat one-hot condition c to the input
-    def __init__(self, net, n_classes):
-        super().__init__()
-        self.net, self.K = net, n_classes
-
-    def forward(self, inp, c):
-        return self.net(torch.cat([inp, F.one_hot(c, self.K).float()], dim=-1))
-
-## Example: 10 classes, z_dim = 8, 2-D data
-G = Conditioned(nn.Sequential(nn.Linear(8 + 10, 32), nn.ReLU(), nn.Linear(32, 2)), 10)
-D = Conditioned(nn.Sequential(nn.Linear(2 + 10, 32), nn.LeakyReLU(0.2), nn.Linear(32, 1)), 10)
-z, c = torch.randn(4, 8), torch.tensor([0, 3, 3, 9])
-x_fake = G(z, c)
-print(x_fake.shape, D(x_fake, c).shape)  ## torch.Size([4, 2]) torch.Size([4, 1])
-## Training: GAN losses as above; D always sees the same c that G used
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -569,35 +458,6 @@ $$
 - Practice: $\log$ loss → least squares. $G$ minimizes $\mathbb{E}_x\left[(D_\mathcal{Y}(G(x))-1)^2\right]$. $D_\mathcal{Y}$ minimizes $\mathbb{E}_y\left[(D_\mathcal{Y}(y)-1)^2\right]+\mathbb{E}_x\left[D_\mathcal{Y}(G(x))^2\right]$.
 - Optional identity loss: $\mathbb{E}_y\left[\|G(y)-y\|_1\right]+\mathbb{E}_x\left[\|F(x)-x\|_1\right]$, weight $0.5\lambda$ → preserves color (painting → photo).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class CycleGANGenLoss:
-    def __init__(self, lam=10.0, lam_id=0.0):
-        self.lam, self.lam_id = lam, lam_id
-
-    def __call__(self, G, F, D_X, D_Y, x, y):
-        fake_y, fake_x = G(x), F(y)
-        ## least-squares adversarial loss: push D's score on fakes toward 1 ("real")
-        adv = ((D_Y(fake_y) - 1) ** 2).mean() + ((D_X(fake_x) - 1) ** 2).mean()
-        ## cycle consistency (L1): x -> G -> F -> x and y -> F -> G -> y
-        cyc = (F(fake_y) - x).abs().mean() + (G(fake_x) - y).abs().mean()
-        loss = adv + self.lam * cyc
-        if self.lam_id > 0:  ## identity: G(y) ≈ y, F(x) ≈ x -> keeps colors
-            loss = loss + self.lam_id * ((G(y) - y).abs().mean() + (F(x) - x).abs().mean())
-        return loss
-
-## Example: stand-in 1-layer generators & patch discriminators
-G, F = nn.Conv2d(3, 3, 3, padding=1), nn.Conv2d(3, 3, 3, padding=1)
-D_X, D_Y = nn.Conv2d(3, 1, 4, 2, 1), nn.Conv2d(3, 1, 4, 2, 1)  ## 8x8 -> 4x4 patch scores
-x, y = torch.randn(2, 3, 8, 8), torch.randn(2, 3, 8, 8)
-print(CycleGANGenLoss(lam_id=5.0)(G, F, D_X, D_Y, x, y))  ## scalar tensor
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -682,67 +542,6 @@ $$
 
 - $\bar w$: estimated as an EMA of $w$ during training (official code).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class StyleGANGenerator(nn.Module):
-    def __init__(self, z_dim=512, ch=16, n_layers=3, out_ch=3):
-        super().__init__()
-        ## mapping network: 8-layer MLP z -> w (w_dim = z_dim)
-        self.mapping = nn.Sequential(*[mod for _ in range(8) for mod in (nn.Linear(z_dim, z_dim), nn.LeakyReLU(0.2))])
-        ## synthesis starts from a learned constant, not from z
-        self.const = nn.Parameter(torch.ones(1, ch, 4, 4))
-        self.convs = nn.ModuleList(nn.Conv2d(ch, ch, 3, padding=1) for _ in range(n_layers))
-        ## per layer: "A" = affine w -> (scale, bias), "B" = per-channel noise scale
-        self.A = nn.ModuleList(nn.Linear(z_dim, 2 * ch) for _ in range(n_layers))
-        self.B = nn.ParameterList(nn.Parameter(torch.zeros(1, ch, 1, 1)) for _ in range(n_layers))
-        self.to_rgb = nn.Conv2d(ch, out_ch, 1)
-        self.register_buffer("w_avg", torch.zeros(z_dim))  ## EMA of w during training -> truncation center
-
-    def map(self, z):
-        z = z * torch.rsqrt(z.pow(2).mean(dim=1, keepdim=True) + 1e-8)  ## normalize z (RMS = 1)
-        return self.mapping(z)
-
-    @staticmethod
-    def adain(h, s, b, eps=1e-8):
-        ## instance norm: stats per sample & per channel over (H, W) -> erases the old style
-        mu = h.mean(dim=(2, 3), keepdim=True)
-        sd = (h.var(dim=(2, 3), keepdim=True, unbiased=False) + eps).sqrt()
-        ## re-style: new per-channel scale & bias from w
-        return s[:, :, None, None] * (h - mu) / sd + b[:, :, None, None]
-
-    def forward(self, z, z2=None, psi=1.0):
-        L = len(self.convs)
-        ws = [self.map(z)] * L
-        if z2 is not None:  ## style mixing: z drives layers before the crossover, z2 the rest
-            cross = torch.randint(1, L, ()).item()
-            ws = ws[:cross] + [self.map(z2)] * (L - cross)
-        ws = [self.w_avg + psi * (w - self.w_avg) for w in ws]  ## truncation; psi = 1 -> off
-        h = self.const.expand(z.size(0), -1, -1, -1)
-        for l in range(L):
-            if l > 0:
-                h = F.interpolate(h, scale_factor=2)  ## 4 -> 8 -> 16
-            h = self.convs[l](h)
-            ## noise: 1 single-channel image per layer, broadcast w/ learned per-channel scale
-            h = h + self.B[l] * torch.randn(h.size(0), 1, *h.shape[2:])
-            h = F.leaky_relu(h, 0.2)
-            s, b = self.A[l](ws[l]).chunk(2, dim=1)
-            h = self.adain(h, 1 + s, b)  ## scale = 1 + A(w) -> near-identity style at init
-        return self.to_rgb(h)
-
-## Example
-G = StyleGANGenerator(z_dim=32, ch=8, n_layers=3)
-z, z2 = torch.randn(2, 32), torch.randn(2, 32)
-print(G(z).shape)           ## torch.Size([2, 3, 16, 16])
-print(G(z, z2).shape)       ## style mixing, same shape
-print(G(z, psi=0.7).shape)  ## truncation, same shape
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -838,41 +637,6 @@ Parallel lines in $\mathbb{R}^2$:
 - → $\theta_t\to0$ converges under $W_1$, but under neither JSD nor KL.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class WGAN:
-    def __init__(self, G, f, z_dim, lr=5e-5, c=0.01, n_critic=5):
-        self.G, self.f, self.z_dim, self.c, self.n_critic = G, f, z_dim, c, n_critic
-        self.opt_g = torch.optim.RMSprop(G.parameters(), lr=lr)
-        self.opt_f = torch.optim.RMSprop(f.parameters(), lr=lr)
-
-    def step(self, batches):  ## n_critic real minibatches
-        for x in batches:
-            x_fake = self.G(torch.randn(x.size(0), self.z_dim)).detach()
-            ## critic maximizes E f(x) - E f(G(z)) -> minimize the negative
-            loss_f = self.f(x_fake).mean() - self.f(x).mean()
-            self.opt_f.zero_grad(); loss_f.backward(); self.opt_f.step()
-            ## weight clipping: compact param set -> f is K-Lipschitz
-            with torch.no_grad():
-                for p in self.f.parameters():
-                    p.clamp_(-self.c, self.c)
-        loss_g = -self.f(self.G(torch.randn(x.size(0), self.z_dim))).mean()
-        self.opt_g.zero_grad(); loss_g.backward(); self.opt_g.step()
-        return -loss_f.item(), loss_g.item()  ## -loss_f ≈ K * W1 estimate
-
-## Example: 2-D toy data
-G = nn.Sequential(nn.Linear(8, 32), nn.ReLU(), nn.Linear(32, 2))
-f = nn.Sequential(nn.Linear(2, 32), nn.ReLU(), nn.Linear(32, 1))  ## critic: no sigmoid
-wgan = WGAN(G, f, z_dim=8)
-batches = [torch.randn(16, 2) + 3 for _ in range(wgan.n_critic)]
-print(wgan.step(batches))  ## (W1 estimate, G loss)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why "critic", ❌"discriminator"?*
@@ -938,35 +702,6 @@ $$
 - Two-sided: pushes the norm *to* 1, ❌only below 1. Converged slightly faster & to better optima (paper).
 - $G$ loss unchanged: $-\mathbb{E}_z\left[f(G(z))\right]$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class GradientPenalty:
-    def __init__(self, lam=10.0):
-        self.lam = lam
-
-    def __call__(self, f, x, x_fake):
-        ## 1 eps per sample, broadcast over all non-batch dims
-        eps = torch.rand(x.size(0), *([1] * (x.dim() - 1)))
-        x_hat = (eps * x + (1 - eps) * x_fake.detach()).requires_grad_(True)
-        ## sum trick: grad of sum = per-sample grads, valid only if f is per-sample (no BatchNorm)
-        grad, = torch.autograd.grad(f(x_hat).sum(), x_hat, create_graph=True)  ## keep graph -> penalty trains f
-        norm = grad.flatten(1).norm(2, dim=1)
-        return self.lam * ((norm - 1) ** 2).mean()
-
-## Example: critic w/ LayerNorm, no BatchNorm, no sigmoid
-f = nn.Sequential(nn.Linear(2, 32), nn.LayerNorm(32), nn.LeakyReLU(0.2), nn.Linear(32, 1))
-x, x_fake = torch.randn(16, 2), torch.randn(16, 2) + 3
-gp = GradientPenalty()(f, x, x_fake)
-loss_f = f(x_fake).mean() - f(x).mean() + gp
-loss_f.backward()
-print(gp.item())  ## scalar >= 0
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

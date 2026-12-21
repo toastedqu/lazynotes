@@ -225,39 +225,6 @@ $$
 - $\tau_\text{ind}$: Time until significant information exchange w/ the environment.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import itertools
-import torch
-
-class CruelestCutPhi:
-    """Classical Phi for a Gaussian system: MI across the bipartition that minimizes it."""
-    def __call__(self, cov):
-        n = cov.shape[0]
-        best, best_cut = float("inf"), None
-        ## fix unit 0 in part A → each unordered bipartition counted once (2^(n-1) - 1 cuts)
-        for k in range(n - 1):
-            for rest in itertools.combinations(range(1, n), k):
-                a = [0, *rest]
-                b = [j for j in range(n) if j not in a]
-                ## Gaussian MI: 1/2 log2(|Σ_A||Σ_B| / |Σ|)
-                mi = 0.5 * (torch.logdet(cov[a][:, a]) + torch.logdet(cov[b][:, b])
-                            - torch.logdet(cov)) / torch.log(torch.tensor(2.0))
-                if mi.item() < best:
-                    best, best_cut = mi.item(), (a, b)
-        return best, best_cut
-
-## Example: 2 tightly coupled pairs {0,1} & {2,3}, weak link 1–2
-cov = torch.eye(4)
-cov[0, 1] = cov[1, 0] = 0.9
-cov[2, 3] = cov[3, 2] = 0.9
-cov[1, 2] = cov[2, 1] = 0.1
-phi, cut = CruelestCutPhi()(cov)
-print(round(phi, 3), cut)  ## 0.234 ([0, 1], [2, 3]) → the cruelest cut is the weak link
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What is the integration paradox?*
@@ -391,36 +358,6 @@ $$
     - **Audience**: Unconscious specialists → receive the broadcast → respond.
     - Cycle: Specialists compete → winner enters the workspace (= conscious) → broadcast → specialists respond → next competition.
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class GlobalWorkspace(nn.Module):
-    def __init__(self, n_modules, d):
-        super().__init__()
-        ## specialists = scaffolding; the concept is competition + broadcast
-        self.specialists = nn.ModuleList([nn.Linear(d, d) for _ in range(n_modules)])
-        self.salience = nn.Linear(d, 1)
-
-    def forward(self, h):                                   ## h: (n_modules, d) private states
-        proposals = torch.stack([f(x) for f, x in zip(self.specialists, h)])  ## (n_modules, d)
-        scores = self.salience(proposals).squeeze(-1)       ## (n_modules,)
-        ## competition: limited capacity → exactly 1 content wins the stage
-        winner = scores.argmax()
-        content = proposals[winner]                         ## (d,)
-        ## broadcast: every specialist receives the same content
-        h = h + content
-        return h, winner.item()
-
-## Example
-gw = GlobalWorkspace(n_modules=3, d=4)
-h, winner = gw(torch.randn(3, 4))
-print(h.shape, winner)  ## torch.Size([3, 4]) <index of the winning module>
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -504,41 +441,6 @@ print(h.shape, winner)  ## torch.Size([3, 4]) <index of the winning module>
     - **HOPT**: Perception-like (inner sense).
     - **HOTT**: Thought-like.
     - **SRT**: The state represents itself.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class HigherOrderMonitor(nn.Module):
-    """Metacognitive monitoring (Butlin HOT-2) only; no belief/action update from it (HOT-3)."""
-    def __init__(self, d_in, d_hidden, n_classes):
-        super().__init__()
-        ## first-order network: represents the world
-        self.first = nn.Sequential(nn.Linear(d_in, d_hidden), nn.ReLU())
-        self.head = nn.Linear(d_hidden, n_classes)
-        ## higher-order network: input = the first-order REPRESENTATION, not the world
-        self.second = nn.Linear(d_hidden, 1)
-
-    def forward(self, x):
-        h = self.first(x)                                    ## (B, d_hidden) first-order state
-        logits = self.head(h)                                ## (B, n_classes) first-order judgment
-        ## detach: the monitor reads the state but does not reshape it
-        p_reliable = torch.sigmoid(self.second(h.detach())).squeeze(-1)  ## (B,)
-        return logits, p_reliable
-
-## Example
-m = HigherOrderMonitor(d_in=4, d_hidden=8, n_classes=3)
-x, y = torch.randn(2, 4), torch.tensor([0, 2])
-logits, p = m(x)
-## train the monitor to predict whether the first-order judgment is correct (confidence)
-target = (logits.argmax(-1) == y).float()
-loss = F.binary_cross_entropy(p, target)
-print(logits.shape, p.shape)  ## torch.Size([2, 3]) torch.Size([2])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -641,43 +543,6 @@ print(logits.shape, p.shape)  ## torch.Size([2, 3]) torch.Size([2])
     3. **Control**: The schema predicts & steers attention.
     4. **Report**: Cognition & speech read the schema → "I am aware of X".
     5. **Social**: The same machinery models other people's attention → we attribute awareness to them.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class AttentionSchemaAgent(nn.Module):
-    def __init__(self, d, n_items, d_schema=2):
-        super().__init__()
-        self.salience = nn.Linear(d, 1)               ## attention: bottom-up competition
-        ## attention schema: low-dim, lossy model of the attention state
-        self.encode = nn.Linear(n_items, d_schema)
-        self.decode = nn.Linear(d_schema, n_items)
-
-    def forward(self, items, prev_schema=None):       ## items: (n_items, d)
-        logits = self.salience(items).squeeze(-1)     ## (n_items,)
-        if prev_schema is not None:
-            ## control: top-down bias comes from the MODEL of attention
-            logits = logits + prev_schema
-        attn = F.softmax(logits, dim=-1)              ## (n_items,) actual attention
-        schema = self.decode(torch.tanh(self.encode(attn.detach())))  ## (n_items,) simplified description
-        ## report: "I am aware of item k" is read from the schema, NOT from attention itself
-        report = schema.argmax().item()
-        ## train the schema to track attention: KL(attn || softmax(schema))
-        schema_loss = F.kl_div(F.log_softmax(schema, dim=-1), attn.detach(), reduction="sum")
-        return attn, schema, report, schema_loss
-
-## Example: 2 steps; step 2 uses the schema from step 1 for control
-agent = AttentionSchemaAgent(d=4, n_items=3)
-items = torch.randn(3, 4)
-attn, schema, report, loss = agent(items)
-attn, schema, report, loss = agent(items, prev_schema=schema.detach())
-print(attn.shape, report)  ## torch.Size([3]) <index of the reported item>
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -785,47 +650,6 @@ Properties:
 7. Root: $F(\text{root})=\sum_{p'}f(c_{p'})$. ∎
 8. → Leaf placement does not matter. Low-$f$ chunks still have a chance.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class ConsciousTuringMachine:
-    """Probabilistic Up Tree competition + Down Tree broadcast. N = 2^h LTM processors."""
-    def __init__(self, n_processors):
-        assert n_processors > 0 and n_processors & (n_processors - 1) == 0  ## perfect binary Up Tree
-        self.n = n_processors
-
-    def up_tree(self, weight):                          ## weight: (N,) valenced weights
-        idx = torch.arange(self.n)                      ## address of the chunk at each node
-        intensity, mood = weight.abs(), weight.clone()  ## leaf values; f = intensity (additive)
-        while idx.numel() > 1:
-            fl, fr = intensity[0::2], intensity[1::2]
-            denom = fl + fr
-            ## coin-flip neuron: left wins w.p. fl/(fl+fr); 1/2 if both are 0
-            p_left = torch.where(denom > 0, fl / denom.clamp_min(1e-12), torch.full_like(denom, 0.5))
-            left_wins = torch.rand_like(p_left) < p_left
-            idx = torch.where(left_wins, idx[0::2], idx[1::2])
-            ## winner carries the SUM of its children's intensity & mood up the tree
-            intensity, mood = fl + fr, mood[0::2] + mood[1::2]
-        return idx.item(), mood.item()                  ## STM: winning processor, CTM mood
-
-    def __call__(self, gists, weight):
-        winner, mood = self.up_tree(weight)
-        ## Down Tree: broadcast the winning gist to ALL processors in 1 tick
-        return [gists[winner]] * self.n, mood
-
-## Example
-ctm = ConsciousTuringMachine(4)
-weight = torch.tensor([4.0, -2.0, 1.0, 1.0])
-wins = torch.zeros(4)
-for _ in range(10_000):
-    wins[ctm.up_tree(weight)[0]] += 1
-print(wins / 10_000)   ## ≈ |w| / Σ|w| = [0.5, 0.25, 0.125, 0.125]
-print(ctm(["food", "pain", "noise", "itch"], weight))  ## e.g. (['food', 'food', 'food', 'food'], 4.0)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -960,33 +784,6 @@ $$
 \boldsymbol{\mu}^*=\left(\pi_x W^TW+\pi_p I\right)^{-1}\left(\pi_x W^T\mathbf{x}+\pi_p\boldsymbol{\eta}\right)
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PredictiveCoding:
-    """1-level linear-Gaussian predictive coding: infer the hidden cause mu of input x."""
-    def __init__(self, W, eta, pi_x=1.0, pi_p=1.0, kappa=0.1):
-        self.W, self.eta = W, eta                    ## generative model: x ≈ W mu, prior mean eta
-        self.pi_x, self.pi_p, self.kappa = pi_x, pi_p, kappa
-
-    def __call__(self, x, n_steps=100):
-        mu = self.eta.clone()                        ## start from the prior belief
-        for _ in range(n_steps):
-            eps_x = x - self.W @ mu                  ## bottom-up prediction error
-            eps_p = mu - self.eta                    ## pull back toward the prior
-            ## precision-weighted errors drive the belief update (gradient descent on F)
-            mu = mu + self.kappa * (self.pi_x * self.W.T @ eps_x - self.pi_p * eps_p)
-        return mu
-
-## Example: same input, different sensory precision
-W, eta, x = torch.eye(2), torch.zeros(2), torch.tensor([2.0, 0.0])
-print(PredictiveCoding(W, eta, pi_x=1.0)(x))  ## ≈ [1.0, 0.0] → belief halfway between prior & data
-print(PredictiveCoding(W, eta, pi_x=9.0)(x))  ## ≈ [1.8, 0.0] → high precision → belief follows data
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

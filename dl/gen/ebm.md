@@ -81,32 +81,6 @@ $$
 3. $-\log p_\theta(x)=E_\theta(x)+\log Z_\theta$ → differentiate → MLE gradient above.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class EBMLoss(nn.Module):
-    def __init__(self, energy):
-        super().__init__()
-        self.E = energy
-
-    def forward(self, x_data, x_model):
-        ## grad = E_data[dE/dθ] - E_model[dE/dθ]; log Z never computed
-        ## x_model: MCMC samples -> detach, the sampler is not differentiated
-        return self.E(x_data).mean() - self.E(x_model.detach()).mean()
-
-## Example: Gaussian EBM E = theta * x^2 / 2 (precision theta), exact model samples
-theta = torch.tensor(1.0, requires_grad=True)
-E = lambda x: 0.5 * theta * x.pow(2).sum(-1)
-x_data = 2 * torch.randn(100000, 1)                  ## true precision 0.25
-x_model = torch.randn(100000, 1) / theta.sqrt()      ## samples from p_theta
-EBMLoss(E)(x_data, x_model).backward()
-print(theta.grad)   ## ≈ 1.5 = E_data[x^2]/2 - 1/(2 theta) > 0 -> theta ⬇️ -> model widens
-```
-````
-
 ```{dropdown} Table: Training EBMs
 | Method | Avoids $Z$ by | Needs | Weakness |
 |:--|:--|:--|:--|
@@ -214,40 +188,6 @@ $$
 5. Exact constant $0.14$ needs the full statistical-mechanics analysis: errors cascade through the dynamics.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Hopfield:
-    def __init__(self, patterns):                  ## (P, N) in {-1, +1}
-        N = patterns.shape[1]
-        self.W = patterns.T @ patterns / N         ## Hebbian: units that agree -> positive weight
-        self.W.fill_diagonal_(0)                   ## w_ii = 0 -> energy descent guaranteed
-
-    def energy(self, s):
-        return -0.5 * s @ self.W @ s
-
-    def recall(self, s, n_sweeps=5):
-        s = s.clone()
-        for _ in range(n_sweeps):
-            for i in torch.randperm(len(s)):       ## asynchronous: 1 unit at a time
-                h = self.W[i] @ s
-                if h != 0:
-                    s[i] = torch.sign(h)           ## each flip: ΔE <= 0
-        return s
-
-## Example: 3 patterns in 100 units (P/N = 0.03 << 0.14), cue = pattern 0 w/ 8 bits flipped
-torch.manual_seed(0)
-xi = torch.randint(0, 2, (3, 100)).float() * 2 - 1
-net = Hopfield(xi)
-cue = xi[0].clone()
-cue[:8] *= -1
-out = net.recall(cue)
-print((out == xi[0]).all(), net.energy(cue) > net.energy(out))   ## True True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why symmetric $W$ & $w_{ii}=0$?*
@@ -337,36 +277,6 @@ $$
 4. → $\xi^\text{new}=X\,\text{softmax}(\beta X^T\xi)$.
 5. CCCP minimizes a convex upper bound of $E$ that touches $E$ at $\xi$ → $E$ never increases.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses ScaledDotProductAttention from nlp/attn.md
-class ModernHopfield:
-    def __init__(self, X, beta):                   ## X: (P, d) stored patterns as rows
-        self.X, self.beta = X, beta
-
-    def update(self, xi):                          ## xi: (B, d)
-        ## similarity -> softmax over patterns -> weighted average of patterns
-        return torch.softmax(self.beta * xi @ self.X.T, dim=-1) @ self.X
-
-    def energy(self, xi):                          ## constants dropped
-        return -torch.logsumexp(self.beta * xi @ self.X.T, dim=-1) / self.beta + 0.5 * (xi ** 2).sum(-1)
-
-## Example: 8 random patterns in d = 64, noisy query near pattern 2
-torch.manual_seed(0)
-X = torch.randn(8, 64)
-xi = X[2:3] + 0.3 * torch.randn(1, 64)
-net = ModernHopfield(X, beta=2.0)
-out = net.update(xi)
-print(torch.allclose(out, X[2:3], atol=1e-3), net.energy(xi) > net.energy(out))   ## True tensor([True])
-## 1 update w/ beta = 1/sqrt(d) == attention w/ query = xi, keys = values = X
-attn = ScaledDotProductAttention()(xi, X, X)
-print(torch.allclose(ModernHopfield(X, beta=64 ** -0.5).update(xi), attn, atol=1e-6))   ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -527,46 +437,6 @@ $$
 2. $F(v)=-\log\sum_he^{-E(v,h)}$ → $-a^Tv-\sum_j\log(1+e^{c_j})$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class RBM(nn.Module):
-    def __init__(self, d_v, d_h):
-        super().__init__()
-        self.W = nn.Parameter(0.01 * torch.randn(d_v, d_h))
-        self.a = nn.Parameter(torch.zeros(d_v))          ## visible bias
-        self.b = nn.Parameter(torch.zeros(d_h))          ## hidden bias
-
-    def p_h(self, v):                                    ## all h_j independent given v -> 1 matmul
-        return torch.sigmoid(v @ self.W + self.b)
-
-    def p_v(self, h):
-        return torch.sigmoid(h @ self.W.T + self.a)
-
-    def free_energy(self, v):                            ## h summed out analytically
-        return -v @ self.a - F.softplus(v @ self.W + self.b).sum(-1)
-
-    def gibbs(self, v, k):
-        for _ in range(k):                               ## block Gibbs: whole layer at once
-            h = torch.bernoulli(self.p_h(v))
-            v = torch.bernoulli(self.p_v(h))
-        return v
-
-## Example: free energy == -log sum_h exp(-E(v, h)) by brute force over all 2^3 hidden states
-torch.manual_seed(0)
-rbm = RBM(6, 3)
-v = torch.bernoulli(0.5 * torch.ones(4, 6))
-h_all = torch.cartesian_prod(*[torch.tensor([0.0, 1.0])] * 3)            ## (8, 3)
-E = -(v @ rbm.a)[:, None] - (h_all @ rbm.b)[None] - v @ rbm.W @ h_all.T  ## (4, 8)
-print(torch.allclose(rbm.free_energy(v), -torch.logsumexp(-E, dim=1)))   ## True
-print(rbm.gibbs(v, k=1).shape)                                           ## torch.Size([4, 6])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why "restricted"?*
@@ -643,39 +513,6 @@ $$\begin{align*}
 - If $p_\theta=p_\text{data}$: Gibbs from data stays at the data distribution → update = 0.
 - → Data distribution is a fixed point (if the model family contains it). Any 1-step drift away from data = a mismatch signal.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses RBM from RBM above
-class CDk:
-    def __init__(self, rbm, k=1, lr=0.1):
-        self.rbm, self.k = rbm, k
-        self.opt = torch.optim.SGD(rbm.parameters(), lr=lr)
-
-    def loss(self, v0):
-        vk = self.rbm.gibbs(v0, self.k).detach()        ## chain starts AT the data
-        ## grad of F(v0) - F(vk): positive phase - negative phase
-        return self.rbm.free_energy(v0).mean() - self.rbm.free_energy(vk).mean(), vk
-
-    def step(self, v0):
-        loss, _ = self.loss(v0)
-        self.opt.zero_grad()
-        loss.backward()
-        self.opt.step()
-
-## Example: autograd of the loss == classic CD-1 rule  dW ∝ v0 p(h|v0)^T - vk p(h|vk)^T
-torch.manual_seed(0)
-cd = CDk(RBM(6, 3))
-v0 = torch.bernoulli(0.5 * torch.ones(4, 6))
-loss, vk = cd.loss(v0)
-loss.backward()
-rule = (v0.T @ cd.rbm.p_h(v0) - vk.T @ cd.rbm.p_h(vk)) / 4       ## (6, 3), batch-averaged
-print(torch.allclose(-cd.rbm.W.grad, rule, atol=1e-6))           ## True: SGD on the loss = CD-1 update
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -759,28 +596,6 @@ $$
 - Noise ∝ $\eta$ → vanishes faster than the drift as $\eta\to0$ → gradient descent → collapses to the mode.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Langevin:
-    def __init__(self, energy, eta=1e-2, n_steps=2000):
-        self.E, self.eta, self.n = energy, eta, n_steps
-
-    def sample(self, x):
-        for _ in range(self.n):
-            x = x.detach().requires_grad_(True)
-            grad = torch.autograd.grad(self.E(x).sum(), x)[0]    ## ∇E = -score; Z never needed
-            x = x - 0.5 * self.eta * grad + self.eta ** 0.5 * torch.randn_like(x)
-        return x.detach()
-
-## Example: E = ||x - 3||^2 / 2 -> target N(3, I)
-x = Langevin(lambda x: 0.5 * ((x - 3) ** 2).sum(-1)).sample(torch.zeros(5000, 2))
-print(x.mean(0), x.std(0))   ## ≈ [3, 3], ≈ [1, 1] (exact ULA std = 1/sqrt(1 - eta/4) ≈ 1.001)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *ULA vs MALA vs SGLD?*
@@ -857,40 +672,6 @@ $$
 3. → $G(u)=\log p_\text{data}(u)-\log p_n(u)-\log\nu$ → $\log p_\theta=\log p_\text{data}$.
 4. $c$ free → absorbs the normalizer → $c=\log Z_\theta$ (assumes the model family contains $p_\text{data}$).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class NCELoss(nn.Module):
-    def __init__(self, energy, noise, nu=1):
-        super().__init__()
-        self.E, self.noise, self.nu = energy, noise, nu   ## noise: torch.distributions object
-        self.c = nn.Parameter(torch.zeros(()))            ## learned log Z
-
-    def logit(self, u):                                   ## log p_theta - log p_n - log nu
-        return -self.E(u) - self.c - self.noise.log_prob(u) - math.log(self.nu)
-
-    def forward(self, x):
-        x_noise = self.noise.sample((self.nu * x.shape[0],))
-        ## binary logistic regression: data -> 1, noise -> 0; sums / #data match J(θ, c)
-        return -(F.logsigmoid(self.logit(x)).sum() + F.logsigmoid(-self.logit(x_noise)).sum()) / x.shape[0]
-
-## Example: true energy x^2/2 fixed; learn only c -> should reach log Z = log sqrt(2π) ≈ 0.919
-torch.manual_seed(0)
-nce = NCELoss(lambda x: 0.5 * x ** 2, torch.distributions.Normal(0.0, 2.0))
-opt = torch.optim.Adam(nce.parameters(), lr=0.05)
-for _ in range(500):
-    opt.zero_grad()
-    nce(torch.randn(4096)).backward()
-    opt.step()
-print(nce.c.item())   ## ≈ 0.92
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

@@ -320,31 +320,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-def backtracking_line_search(f, x, p, g, c1=1e-4, rho=0.5, alpha=1.0, max_iter=50):
-    ## g^T p < 0 is required, otherwise no alpha can satisfy Armijo
-    slope = g @ p
-    assert slope < 0, "not a descent direction"
-    f0 = f(x)
-    for _ in range(max_iter):
-        ## Armijo: accept only if the drop is >= c1 * (linear model's predicted drop)
-        if f(x + alpha * p) <= f0 + c1 * alpha * slope:
-            return alpha
-        alpha *= rho
-    raise RuntimeError("line search failed")   ## never silently return a step that failed Armijo
-
-## Example
-f = lambda x: (x ** 2).sum()          ## bowl, minimum at 0
-x = torch.tensor([3.0, 4.0])
-g = 2 * x                             ## exact gradient
-print(backtracking_line_search(f, x, -g, g))  ## 0.5 -> alpha=1 lands at the same height, no decrease
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is Armijo alone not enough?*
@@ -500,34 +475,6 @@ $$
 3. Substituting → $\mathbf{x}_{t+1}-\mathbf{x}^*=H_t^{-1}O(||\mathbf{x}_t-\mathbf{x}^*||^2)$.
 4. $H_t^{-1}$ bounded near $\mathbf{x}^*$ → the error squares.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Newton:
-    def __init__(self, f, eps=1e-8):
-        self.f, self.eps = f, eps
-
-    def step(self, x):
-        g = torch.autograd.functional.jacobian(self.f, x)
-        H = torch.autograd.functional.hessian(self.f, x)
-        ## a FIXED shift cannot fix an indefinite H -- the shift must clear -lambda_min
-        lam_min = torch.linalg.eigvalsh(H)[0]
-        tau = max(0.0, self.eps - lam_min.item())
-        H = H + tau * torch.eye(x.numel(), dtype=x.dtype, device=x.device)
-        ## solve, never invert: same O(n^3) but far better conditioned
-        return x + torch.linalg.solve(H, -g)
-
-## Example
-A = torch.tensor([[4.0, 1.0], [1.0, 3.0]])
-b = torch.tensor([1.0, 2.0])
-f = lambda x: 0.5 * x @ A @ x - b @ x   ## quadratic -> minimizer solves A x = b
-print(Newton(f).step(torch.zeros(2)))   ## tensor([0.0909, 0.6364])
-print(torch.linalg.solve(A, b))         ## tensor([0.0909, 0.6364]) -> exact in 1 step
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -873,52 +820,6 @@ Two-loop recursion, returning $\mathbf{q}=M_t\mathbf{g}_t$:
 5. Direction $\mathbf{p}_t=-\mathbf{q}$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-from collections import deque
-
-class LBFGS:
-    def __init__(self, memory=10):
-        self.pairs = deque(maxlen=memory)   ## ring buffer of (s, y); oldest is auto-evicted
-
-    def record(self, s, y):
-        ## only curvature-positive pairs may enter, else the implicit matrix loses PD
-        if s @ y > 1e-10:
-            self.pairs.append((s, y))
-
-    def direction(self, g):
-        q, alphas = g.clone(), []
-        ## loop 1: newest -> oldest
-        for s, y in reversed(self.pairs):
-            a = (s @ q) / (y @ s)
-            q -= a * y
-            alphas.append(a)
-        ## initial inverse-Hessian scale from the most recent pair
-        if self.pairs:
-            s, y = self.pairs[-1]
-            q *= (s @ y) / (y @ y)
-        ## loop 2: oldest -> newest, undoing loop 1's left factors
-        for (s, y), a in zip(self.pairs, reversed(alphas)):
-            b = (y @ q) / (y @ s)
-            q += (a - b) * s
-        return -q
-
-## Example
-A = torch.tensor([[10.0, 0.0], [0.0, 1.0]])     ## kappa = 10
-grad = lambda x: A @ x
-opt, x = LBFGS(memory=5), torch.tensor([1.0, 1.0])
-for _ in range(20):
-    g = grad(x)
-    p = opt.direction(g)
-    x_new = x + p                                ## unit step; a real solver runs a Wolfe search
-    opt.record(x_new - x, grad(x_new) - g)
-    x = x_new
-print(x.norm() < 1e-6)                           ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -995,36 +896,6 @@ $$
 - FR: Fletcher-Reeves.
 - PR: Polak-Ribière.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-def cg(Av, b, x0, tol=1e-10, max_iter=None):
-    ## Av is a callable v -> A @ v: the matrix itself is never stored
-    x = x0.clone()
-    r = Av(x) - b            ## residual == gradient of 0.5 x'Ax - b'x
-    p = -r
-    rs = r @ r
-    for _ in range(max_iter or b.numel()):
-        Ap = Av(p)
-        alpha = rs / (p @ Ap)         ## exact line search along p
-        x += alpha * p
-        r += alpha * Ap
-        rs_new = r @ r
-        if rs_new < tol:
-            break
-        p = -r + (rs_new / rs) * p    ## conjugate correction, NOT plain steepest descent
-        rs = rs_new
-    return x
-
-## Example
-A = torch.tensor([[4.0, 1.0], [1.0, 3.0]])
-b = torch.tensor([1.0, 2.0])
-print(cg(lambda v: A @ v, b, torch.zeros(2)))  ## tensor([0.0909, 0.6364]) -> exact in n=2 steps
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1112,34 +983,6 @@ $$
 
 Guarantee: $g$ convex & differentiable + $h$ separable as above → every limit point is a global minimizer.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class CoordinateDescent:
-    ## exact cyclic minimization of 0.5 x'Ax - b'x, one coordinate at a time
-    def __init__(self, A, b, n_sweeps=100):
-        self.A, self.b, self.n_sweeps = A, b, n_sweeps
-
-    def solve(self, x0):
-        x = x0.clone()
-        n = x.numel()
-        for _ in range(self.n_sweeps):
-            for j in range(n):
-                ## everything except coordinate j is frozen -> a 1-D quadratic -> exact argmin
-                rest = self.A[j] @ x - self.A[j, j] * x[j]
-                x[j] = (self.b[j] - rest) / self.A[j, j]
-        return x
-
-## Example
-A = torch.tensor([[4.0, 1.0], [1.0, 3.0]])
-b = torch.tensor([1.0, 2.0])
-print(CoordinateDescent(A, b).solve(torch.zeros(2)))  ## tensor([0.0909, 0.6364])
-print(torch.linalg.solve(A, b))                       ## same, with no linear solve at all
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1249,33 +1092,6 @@ h=\lambda||\mathbf{x}||_1\Rightarrow S_{\eta\lambda}(\mathbf{x}),\qquad h=\frac{
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-def soft_threshold(v, t):
-    ## prox of t*||.||_1 -- the ONLY nonsmooth-aware part of the whole method
-    return v.sign() * (v.abs() - t).clamp(min=0)
-
-def proximal_gradient(grad_g, prox, x0, eta, n_iter=500):
-    x = x0.clone()
-    for _ in range(n_iter):
-        x = prox(x - eta * grad_g(x), eta)   ## gradient on g, then prox on h
-    return x
-
-## Example: lasso, g = 0.5||y - Xw||^2, h = lam*||w||_1
-## orthogonal design (X^T X = 4I) -> the lasso solution is exactly S(X^T y, lam) / 4
-X = torch.tensor([[1.0, 1.0, 1.0], [1.0, -1.0, 1.0], [1.0, 1.0, -1.0], [1.0, -1.0, -1.0]])
-y = X @ torch.tensor([3.0, 0.0, -2.0])
-lam, L = 2.0, 4.0                            ## L = largest eigenvalue of X^T X -> eta = 1/L
-w = proximal_gradient(lambda w: X.T @ (X @ w - y),
-                      lambda v, e: soft_threshold(v, e * lam),
-                      torch.zeros(3), eta=1.0 / L)
-print(w)                                     ## tensor([ 2.5000,  0.0000, -1.5000]) -> middle weight EXACTLY 0
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is the prox step exact rather than approximate?*
@@ -1328,32 +1144,6 @@ $$
 f(\mathbf{x}_t)-f^*\leq\frac{2L||\mathbf{x}_0-\mathbf{x}^*||_2^2}{(t+1)^2}
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-## Reuses soft_threshold from the Proximal Gradient block above
-
-def fista(grad_g, prox, x0, eta, n_iter=500):
-    x, v, theta = x0.clone(), x0.clone(), 1.0
-    for _ in range(n_iter):
-        x_new = prox(v - eta * grad_g(v), eta)          ## prox step FROM the extrapolated point
-        theta_new = (1 + (1 + 4 * theta ** 2) ** 0.5) / 2
-        ## overshoot past x_new along the last movement -> this is the whole O(1/t) -> O(1/t^2)
-        v = x_new + ((theta - 1) / theta_new) * (x_new - x)
-        x, theta = x_new, theta_new
-    return x
-
-## Example: same lasso as above, reaching the same exact solution
-X = torch.tensor([[1.0, 1.0, 1.0], [1.0, -1.0, 1.0], [1.0, 1.0, -1.0], [1.0, -1.0, -1.0]])
-y = X @ torch.tensor([3.0, 0.0, -2.0])
-w = fista(lambda w: X.T @ (X @ w - y),
-          lambda v, e: soft_threshold(v, e * 2.0),
-          torch.zeros(3), eta=0.25, n_iter=50)
-print(w)                                                ## tensor([ 2.5000,  0.0000, -1.5000])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1778,37 +1568,6 @@ p_T(\mathbf{x})\propto e^{-f(\mathbf{x})/T}
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class SimulatedAnnealing:
-    def __init__(self, f, T0=10.0, alpha=0.999, step=1.0):
-        self.f, self.T0, self.alpha, self.step = f, T0, alpha, step
-
-    def run(self, x0, n_iter=5000):
-        x, fx = x0.clone(), self.f(x0)
-        best, fbest, T = x.clone(), fx, self.T0
-        for _ in range(n_iter):
-            xp = x + self.step * torch.randn_like(x)      ## random neighbor
-            fp = self.f(xp)
-            d = fp - fx
-            ## downhill always accepted; uphill accepted w.p. exp(-d/T) -> shrinks as T falls
-            if d < 0 or torch.rand(1) < torch.exp(-d / T):
-                x, fx = xp, fp
-                if fx < fbest:
-                    best, fbest = x.clone(), fx           ## SA is not monotone -> track the best seen
-            T *= self.alpha
-        return best, fbest
-
-## Example: many local minima; nearest one to x=5 is at 5.64, the global one is at -0.51
-f = lambda x: (x ** 2).sum() + 10 * torch.sin(3 * x).sum()
-best, fbest = SimulatedAnnealing(f).run(torch.tensor([5.0]))
-print(best.round(decimals=1))                             ## tensor([-0.5]) -> global basin, not the nearest one
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1879,31 +1638,6 @@ $$
 
 The general-$\eta$ restatement above is [Hyperband](#hyperband)'s.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-
-def successive_halving(configs, evaluate, r=1, eta=3):
-    ## evaluate(config, budget) -> score (higher is better)
-    survivors, budget = list(configs), r
-    while len(survivors) > 1:
-        scores = [evaluate(c, budget) for c in survivors]
-        keep = max(1, len(survivors) // eta)          ## cull all but the top 1/eta
-        order = sorted(range(len(survivors)), key=lambda i: -scores[i])
-        survivors = [survivors[i] for i in order[:keep]]
-        budget *= eta                                 ## survivors inherit eta x the budget
-    return survivors[0]
-
-## Example: config = a "true quality"; low budget gives a noisy read of it
-import random
-random.seed(0)
-configs = [round(random.random(), 3) for _ in range(27)]
-evaluate = lambda c, b: c + random.gauss(0, 1.0 / b)  ## noise shrinks as budget grows
-print(successive_halving(configs, evaluate), max(configs))  ## 0.983 0.983
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -2123,47 +1857,6 @@ $$
 - Term 2: Complexity penalty.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class GP:
-    ## zero-mean GP with an ARD Matern-5/2 kernel
-    def __init__(self, lengthscale=1.0, outputscale=1.0, noise=1e-4):
-        self.ls, self.os, self.noise = lengthscale, outputscale, noise
-
-    def _kernel(self, A, B):
-        r = torch.cdist(A / self.ls, B / self.ls)
-        s5r = 5 ** 0.5 * r
-        return self.os * (1 + s5r + s5r ** 2 / 3) * torch.exp(-s5r)
-
-    def fit(self, X, y):
-        ## correction=0 so a single observation gives 0, not NaN (clamp cannot repair NaN)
-        self.X, self.y_mean, self.y_std = X, y.mean(), y.std(correction=0).clamp(min=1e-8)
-        self.y = (y - self.y_mean) / self.y_std        ## zero-mean prior needs standardized y
-        K = self._kernel(X, X) + self.noise * torch.eye(len(X))
-        self.L = torch.linalg.cholesky(K)              ## O(t^3) once, O(t^2) per prediction after
-        self.alpha = torch.cholesky_solve(self.y[:, None], self.L)
-        return self
-
-    def predict(self, Xs):
-        Ks = self._kernel(Xs, self.X)
-        mu = (Ks @ self.alpha).squeeze(-1)
-        v = torch.cholesky_solve(Ks.T, self.L)
-        ## for FIXED hyperparams, variance depends only on where you looked, not on what you saw
-        var = (self._kernel(Xs, Xs).diag() - (Ks * v.T).sum(-1)).clamp(min=1e-12)
-        return mu * self.y_std + self.y_mean, var.sqrt() * self.y_std
-
-## Example
-X = torch.tensor([[0.0], [1.0], [3.0]])
-y = torch.tensor([0.0, 1.0, 0.5])
-mu, sd = GP().fit(X, y).predict(torch.tensor([[1.0], [2.0]]))
-print(mu.round(decimals=2))   ## tensor([1.0000, 0.8500]) -> exact at the observed point
-print(sd[0] < sd[1])          ## tensor(True) -> sd ~0 where you looked, larger in the gap
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -2276,33 +1969,6 @@ $$
 6. Sum → $(\mu-f^+)\Phi(z)+\sigma\phi(z)$.
 7. $\sigma\to0$: $\phi(z)\to0$, so the limit is $\max(\mu-f^+,0)$ → exactly $0$ at any noiselessly observed point (where $\mu\leq f^+$) → EI never re-samples a location it already knows.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-## Reuses the GP class from the Gaussian Process block above
-
-def expected_improvement(gp, Xs, best, xi=0.01):
-    mu, sd = gp.predict(Xs)
-    z = (mu - best - xi) / sd
-    normal = torch.distributions.Normal(0.0, 1.0)
-    ## term 1 = exploit (mean gap), term 2 = explore (uncertainty)
-    ei = (mu - best - xi) * normal.cdf(z) + sd * torch.exp(normal.log_prob(z))
-    return ei.clamp(min=0)                    ## sigma -> 0 => EI -> 0
-
-## Example: 1-D BO loop on a black box
-f = lambda x: (-(x - 2.0) ** 2 + 3).squeeze(-1)
-X, y = torch.tensor([[0.0], [1.0], [5.0]]), None
-y = f(X)
-grid = torch.linspace(0, 5, 201)[:, None]
-for _ in range(6):
-    gp = GP(lengthscale=1.0).fit(X, y)
-    x_next = grid[expected_improvement(gp, grid, y.max()).argmax()][None]
-    X, y = torch.cat([X, x_next]), torch.cat([y, f(x_next)])
-print((X[y.argmax()] - 2.0).abs() < 0.1)      ## tensor([True]) -> found in 6 evaluations
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -2583,43 +2249,6 @@ $$
 6. → sample candidates from $l$ (where good points live) and rank them by $\frac{l}{g}$ (down-weighting where bad points also live).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class TPE:
-    def __init__(self, gamma=0.15, bandwidth=0.1, n_candidates=64):
-        self.gamma, self.bw, self.n_cand = gamma, bandwidth, n_candidates
-
-    def _kde(self, points, xs):
-        ## Parzen estimator: one Gaussian bump per observation
-        d = (xs[:, None, :] - points[None, :, :]) / self.bw
-        return torch.exp(-0.5 * (d ** 2).sum(-1)).mean(1) + 1e-12
-
-    def suggest(self, X, y, lo, hi):
-        k = max(1, int(self.gamma * len(y)))
-        idx = y.argsort()                                  ## minimization: small y is "good"
-        good, bad = X[idx[:k]], X[idx[k:]]
-        ## candidates are drawn from l(x) itself -> jitter around known-good points
-        cand = good[torch.randint(len(good), (self.n_cand,))] + self.bw * torch.randn(self.n_cand, X.shape[1])
-        cand = cand.clamp(lo, hi)
-        ratio = self._kde(good, cand) / self._kde(bad, cand)
-        return cand[ratio.argmax()]                        ## argmax l/g == argmax EI
-
-## Example
-f = lambda x: ((x - 0.3) ** 2).sum(-1)
-torch.manual_seed(0)
-X = torch.rand(20, 1)
-y = f(X)
-tpe = TPE()
-for _ in range(40):
-    x_next = tpe.suggest(X, y, 0.0, 1.0)[None]
-    X, y = torch.cat([X, x_next]), torch.cat([y, f(x_next)])
-print((X[y.argmin()] - 0.3).abs() < 0.02)                   ## tensor([True])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -2889,43 +2518,6 @@ o_k\leftarrow o_k+\epsilon,\qquad\epsilon\sim\mathcal{N}(0,\sigma^2)
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class GA:
-    def __init__(self, f, n_dim, mu=50, p_m=None, sigma=0.3, tournament=3, elite=1):
-        self.f, self.n, self.mu = f, n_dim, mu
-        self.p_m = p_m if p_m is not None else 1.0 / n_dim   ## one gene per genome, on average
-        self.sigma, self.k, self.elite = sigma, tournament, elite
-
-    def _select(self, pop, fit):
-        ## tournament: rank-based -> immune to fitness rescaling, unlike roulette
-        idx = torch.randint(len(pop), (self.mu, self.k))
-        return pop[idx[torch.arange(self.mu), fit[idx].argmin(1)]]
-
-    def run(self, n_gen=200):
-        pop = torch.randn(self.mu, self.n)
-        for _ in range(n_gen):
-            fit = self.f(pop)
-            keep = pop[fit.argsort()[:self.elite]]           ## elitism: never lose the best
-            parents = self._select(pop, fit)
-            a = torch.rand(self.mu, 1)
-            pop = a * parents + (1 - a) * parents[torch.randperm(self.mu)]   ## blend crossover
-            mask = torch.rand(self.mu, self.n) < self.p_m
-            pop = pop + mask * self.sigma * torch.randn(self.mu, self.n)     ## mutation
-            pop[:self.elite] = keep
-        fit = self.f(pop)
-        return pop[fit.argmin()], fit.min()
-
-## Example: Rastrigin-like, many local minima, global minimum at 0
-f = lambda X: (X ** 2 - 10 * torch.cos(2 * torch.pi * X) + 10).sum(-1)
-best, fbest = GA(f, n_dim=2).run()
-print(best.round(decimals=2), fbest.round(decimals=2))   ## tensor([0., 0.]) tensor(0.)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -3111,70 +2703,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-
-class CMAES:
-    def __init__(self, f, m, sigma=0.5):
-        self.f, self.m, self.sigma = f, m.clone(), sigma
-        n = self.n = m.numel()
-        ## every constant below is a published default derived from n -- nothing to tune
-        self.lam = 4 + int(3 * math.log(n))
-        self.mu = self.lam // 2
-        w = math.log(self.mu + 0.5) - torch.arange(1, self.mu + 1).float().log()
-        self.w = w / w.sum()                                    ## log-decreasing weights
-        mueff = self.mueff = 1 / (self.w ** 2).sum().item()     ## variance-effective mu
-        self.cs = (mueff + 2) / (n + mueff + 5)                 ## step-size path rate
-        self.ds = 1 + 2 * max(0.0, ((mueff - 1) / (n + 1)) ** 0.5 - 1) + self.cs
-        self.cc = (4 + mueff / n) / (n + 4 + 2 * mueff / n)     ## covariance path rate
-        self.c1 = 2 / ((n + 1.3) ** 2 + mueff)                  ## rank-one rate
-        self.cmu = min(1 - self.c1, 2 * (mueff - 2 + 1 / mueff) / ((n + 2) ** 2 + mueff))
-        self.chiN = n ** 0.5 * (1 - 1 / (4 * n) + 1 / (21 * n ** 2))   ## E||N(0,I)||
-        self.C, self.ps, self.pc, self.t = torch.eye(n), torch.zeros(n), torch.zeros(n), 0
-
-    def step(self):
-        n, self.t = self.n, self.t + 1
-        ## eigendecomposition gives BOTH the sampling factor and the C^{-1/2} metric
-        ev, B = torch.linalg.eigh(self.C)
-        ev = ev.clamp(min=1e-30)
-        A = B @ torch.diag(ev.sqrt())
-        C_invsqrt = B @ torch.diag(ev.rsqrt()) @ B.T
-        Y = torch.randn(self.lam, n) @ A.T                      ## ~ N(0, C)
-        X = self.m + self.sigma * Y
-        order = self.f(X).argsort()[:self.mu]                   ## RANK only -- values unused
-        yw = (self.w[:, None] * Y[order]).sum(0)                ## weighted recombination
-        self.m = self.m + self.sigma * yw
-        ## conjugate path: measured in the C^{-1/2} metric so it is isotropic under randomness
-        self.ps = (1 - self.cs) * self.ps + \
-                  (self.cs * (2 - self.cs) * self.mueff) ** 0.5 * (C_invsqrt @ yw)
-        nps = self.ps.norm()
-        ## longer than a random walk -> steps too short -> grow sigma, and vice versa
-        self.sigma *= math.exp((self.cs / self.ds) * (nps / self.chiN - 1))
-        hs = float(nps / (1 - (1 - self.cs) ** (2 * self.t)) ** 0.5 / self.chiN
-                   < 1.4 + 2 / (n + 1))                         ## stall the path if sigma jumped
-        self.pc = (1 - self.cc) * self.pc + \
-                  hs * (self.cc * (2 - self.cc) * self.mueff) ** 0.5 * yw
-        rank_mu = torch.einsum('i,ij,ik->jk', self.w, Y[order], Y[order])
-        self.C = (1 - self.c1 - self.cmu) * self.C \
-                 + self.c1 * (torch.outer(self.pc, self.pc)
-                              + (1 - hs) * self.cc * (2 - self.cc) * self.C) \
-                 + self.cmu * rank_mu
-        return self.m
-
-## Example: an axis-aligned ellipse with kappa = 100 -- isotropic mutation would crawl
-torch.manual_seed(0)
-D = torch.tensor([1.0, 100.0])
-f = lambda X: (D * X ** 2).sum(-1)
-opt = CMAES(f, torch.tensor([3.0, 3.0]))
-for _ in range(300):
-    opt.step()
-print(opt.m.abs().max() < 1e-6)                                 ## tensor(True)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -3317,43 +2845,6 @@ $$
 \mathbf{x}^{(i)}\leftarrow\begin{cases}\mathbf{u}^{(i)}&f(\mathbf{u}^{(i)})\leq f(\mathbf{x}^{(i)})\\\mathbf{x}^{(i)}&\text{otherwise}\end{cases}
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class DE:
-    def __init__(self, f, n_dim, mu=40, F=0.8, CR=0.9):
-        self.f, self.n, self.mu, self.F, self.CR = f, n_dim, mu, F, CR
-
-    def run(self, n_gen=300, scale=5.0):
-        X = scale * (2 * torch.rand(self.mu, self.n) - 1)
-        fx = self.f(X)
-        for _ in range(n_gen):
-            Xn, fn = X.clone(), fx.clone()             ## generational: donors read the FROZEN X
-            for i in range(self.mu):
-                ## r1, r2, r3 distinct AND different from the target i
-                r = torch.randperm(self.mu - 1)[:3]
-                r = r + (r >= i).long()
-                a, b, c = X[r[0]], X[r[1]], X[r[2]]
-                V = a + self.F * (b - c)               ## step size comes FROM the population
-                mask = torch.rand(self.n) < self.CR
-                mask[torch.randint(self.n, (1,))] = True           ## >=1 gene from the mutant
-                U = torch.where(mask, V, X[i])
-                fu = self.f(U[None])[0]
-                if fu <= fx[i]:                        ## greedy 1-to-1 -> per-slot monotone
-                    Xn[i], fn[i] = U, fu
-            X, fx = Xn, fn
-        return X[fx.argmin()], fx.min()
-
-## Example: Rastrigin, global minimum at 0
-f = lambda X: (X ** 2 - 10 * torch.cos(2 * torch.pi * X) + 10).sum(-1)
-torch.manual_seed(0)
-best, fbest = DE(f, n_dim=2).run()
-print(best.round(decimals=2), fbest.round(decimals=3))     ## tensor([0., 0.]) tensor(0.)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -3574,44 +3065,6 @@ $$
     2. Init: random solutions → evaluate → each occupies its cell if it beats the incumbent elite there.
     3. Loop: pick a **random** elite, mutate it, evaluate, and place it in its (possibly different) cell if it beats that cell's elite.
     4. Return the archive.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class MAPElites:
-    def __init__(self, f, behavior, n_dim, n_cells=20, sigma=0.3):
-        self.f, self.b, self.n = f, behavior, n_dim
-        self.n_cells, self.sigma = n_cells, sigma
-        self.elites = {}                       ## cell index -> (genome, fitness)
-
-    def _cell(self, x):
-        ## discretize the behavior descriptor (assumed in [0,1]) into a grid index
-        return int((self.b(x).clamp(0, 1 - 1e-9) * self.n_cells).item())
-
-    def _add(self, x):
-        c, fx = self._cell(x), self.f(x)
-        if c not in self.elites or fx > self.elites[c][1]:
-            self.elites[c] = (x, fx)           ## per-cell elitism: quality WITHIN a niche
-
-    def run(self, n_init=100, n_iter=5000):
-        for _ in range(n_init):
-            self._add(torch.randn(self.n))
-        for _ in range(n_iter):
-            ## uniform over occupied cells -> implicit diversity pressure, no novelty term needed
-            cells = list(self.elites)
-            parent = self.elites[cells[torch.randint(len(cells), (1,)).item()]][0]
-            self._add(parent + self.sigma * torch.randn(self.n))
-        return self.elites
-
-## Example: quality = closeness to the origin; behavior = first coordinate
-f = lambda x: -(x ** 2).sum()
-behavior = lambda x: (x[0] + 3) / 6
-arch = MAPElites(f, behavior, n_dim=2).run()
-print(len(arch))            ## 20 -> every behavior cell filled, each with its own best genome
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

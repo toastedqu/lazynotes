@@ -50,37 +50,6 @@ $$
 - $c$: Response amplitude (∝ contrast).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class ComplexCell:
-    def __init__(self, size=16, freq=0.25, theta=0.0, sigma=3.0):
-        u = torch.arange(size) - size / 2
-        U1, U2 = torch.meshgrid(u, u, indexing="ij")
-        u_rot = U1 * torch.cos(torch.tensor(theta)) + U2 * torch.sin(torch.tensor(theta))
-        env = torch.exp(-(U1 ** 2 + U2 ** 2) / (2 * sigma ** 2))
-        ## quadrature pair: same orientation & frequency, 90° apart in phase
-        self.k0 = env * torch.cos(2 * torch.pi * freq * u_rot)
-        self.k90 = env * torch.sin(2 * torch.pi * freq * u_rot)
-
-    def __call__(self, img):
-        ## simple cells = linear filters; complex cell = sum of their squares → phase invariant
-        return (self.k0 * img).sum() ** 2 + (self.k90 * img).sum() ** 2
-
-## Example: preferred grating at 4 phases
-cell = ComplexCell()
-u = torch.arange(16) - 8.0
-U1, _ = torch.meshgrid(u, u, indexing="ij")
-for psi in [0.0, 0.5 * torch.pi, torch.pi, 1.5 * torch.pi]:
-    grating = torch.cos(2 * torch.pi * 0.25 * U1 + psi)
-    print(round((cell.k0 * grating).sum().item(), 1), round(cell(grating).item(), 1))
-## 1st col = simple-cell drive k0·s before rectification: ≈ 27.8, 0, -27.8, 0 → depends on phase
-## complex (2nd col): ≈ 771, 776, 771, 776 → ≈ constant
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Where do Gabor-like filters come from?*
@@ -191,28 +160,6 @@ Properties:
 - Attention field small vs stimulus → scales mainly the drive → response-gain change.
 - These are limiting regimes; intermediate sizes mix both.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-## Reuses DivisiveNormalization from neuro/coding.md
-import torch
-
-class NormalizationAttention:
-    def __init__(self, W, sigma=1.0):
-        self.dn = DivisiveNormalization(W, sigma=sigma, q=1.0)
-
-    def __call__(self, E, A):
-        ## attention scales the drive BEFORE normalization → biased competition
-        return self.dn(A * E)
-
-## Example: 2 stimuli share 1 suppressive pool; attend stimulus 0
-att = NormalizationAttention(torch.ones(2, 2))
-E = torch.tensor([4.0, 4.0])
-print(att(E, torch.tensor([1.0, 1.0])))  ## ≈ [0.444, 0.444] = 4/9 each: no attention
-print(att(E, torch.tensor([2.0, 1.0])))  ## ≈ [0.615, 0.308] = 8/13, 4/13: attended ⬆️, competitor ⬇️
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -362,37 +309,6 @@ $$
 4. Stop when the evidence sum hits $\pm B$ ⟺ log-LR hits $\pm\frac{2\mu B}{\varsigma^2}$ → Wald's SPRT → for 2 simple hypotheses w/ i.i.d. samples: minimal expected #samples among tests w/ no larger error rates (Wald–Wolfowitz).
 5. → [Likelihood Ratio Test](../math/prob/stats.md#likelihood-ratio-test) applied sequentially.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class DDM:
-    def __init__(self, v, B, sigma=1.0, dt=1e-3):
-        self.v, self.B, self.sigma, self.dt = v, B, sigma, dt
-
-    def __call__(self, n_trials, max_steps=100_000):
-        x = torch.zeros(n_trials)
-        t = torch.zeros(n_trials)
-        done = torch.zeros(n_trials, dtype=torch.bool)
-        for _ in range(max_steps):
-            ## Euler–Maruyama step; trials that already hit a bound stay frozen
-            dx = self.v * self.dt + self.sigma * self.dt ** 0.5 * torch.randn(n_trials)
-            x = torch.where(done, x, x + dx)
-            t = torch.where(done, t, t + self.dt)
-            done = done | (x.abs() >= self.B)
-            if done.all():
-                break
-        ## max_steps x dt = 100 s ≫ typical T → unfinished trials negligible here
-        return x >= self.B, t   ## (correct choice since v > 0, decision time)
-
-## Example: v = 1, B = 1, sigma = 1
-torch.manual_seed(0)
-correct, T = DDM(v=1.0, B=1.0)(n_trials=5000)
-print(correct.float().mean(), T.mean())  ## ≈ 0.88 & ≈ 0.76 ← continuous-time values 1/(1 + e^-2) & tanh(1); Euler adds small bias
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

@@ -213,35 +213,6 @@ $$
 - Paper ablation ($\ell_2$-norm, batch 4096): $\tau=0.1$ best.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class NTXent:
-    def __init__(self, tau=0.1):
-        self.tau = tau
-
-    def __call__(self, z1, z2):                          ## (B, d) each: view 1 & view 2 of the same B images
-        B = z1.size(0)
-        z = F.normalize(torch.cat([z1, z2]), dim=-1)     ## (2B, d) -> dot product = cosine sim
-        S = z @ z.T / self.tau                           ## (2B, 2B)
-        self_mask = torch.eye(2 * B, dtype=torch.bool, device=z.device)
-        S = S.masked_fill(self_mask, float("-inf"))      ## 1[c != a]: a view is never its own negative
-        ## positive of view a = other view of the same image: a <-> a + B
-        pos = torch.cat([torch.arange(B, 2 * B), torch.arange(0, B)]).to(z.device)
-        return F.cross_entropy(S, pos)                   ## CE over 2B-1 candidates, mean over 2B anchors
-
-## Example: 4 images, 8-dim embeddings
-torch.manual_seed(0)
-z1 = torch.randn(4, 8)
-close = NTXent()(z1, z1 + 0.01 * torch.randn(4, 8))     ## views agree
-far = NTXent()(z1, torch.randn(4, 8))                    ## views unrelated
-print(close.item() < far.item())                         ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why a projection head, then throw it away?*
@@ -325,52 +296,6 @@ $$
 
 - Paper's $\theta_q,\theta_k,m$ → $\theta,\xi,\lambda$ here.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import copy
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class MoCo(nn.Module):
-    def __init__(self, encoder, d=128, K=65536, lam=0.999, tau=0.07):
-        super().__init__()
-        self.enc_q = encoder                                              ## theta: trained by grads
-        self.enc_k = copy.deepcopy(encoder).requires_grad_(False)         ## xi: EMA copy, never backprop
-        self.K, self.lam, self.tau = K, lam, tau
-        self.register_buffer("queue", F.normalize(torch.randn(K, d), dim=-1))   ## random keys at start
-        self.register_buffer("ptr", torch.zeros((), dtype=torch.long))
-
-    @torch.no_grad()
-    def momentum_update(self):
-        for pk, pq in zip(self.enc_k.parameters(), self.enc_q.parameters()):
-            pk.mul_(self.lam).add_((1 - self.lam) * pq)                   ## slow drift -> keys stay consistent
-
-    def forward(self, v1, v2):
-        z = F.normalize(self.enc_q(v1), dim=-1)                           ## (B, d) queries
-        with torch.no_grad():
-            self.momentum_update()
-            k = F.normalize(self.enc_k(v2), dim=-1)                       ## (B, d) positive keys
-        l_pos = (z * k).sum(-1, keepdim=True)                             ## (B, 1)
-        l_neg = z @ self.queue.clone().T                                  ## (B, K); clone: queue is overwritten below
-        logits = torch.cat([l_pos, l_neg], dim=1) / self.tau
-        labels = torch.zeros(len(z), dtype=torch.long, device=z.device)   ## positive sits at index 0
-        loss = F.cross_entropy(logits, labels)
-        ## FIFO: newest keys overwrite the oldest batch (assumes K % B == 0). Shuffling BN omitted (1 device).
-        B, p = len(k), int(self.ptr)
-        self.queue[p:p + B] = k
-        self.ptr.fill_((p + B) % self.K)
-        return loss
-
-## Example: linear stand-in encoder, K = 32, B = 4
-moco = MoCo(nn.Linear(16, 8), d=8, K=32)
-loss = moco(torch.randn(4, 16), torch.randn(4, 16))
-loss.backward()
-print(loss.item() > 0, int(moco.ptr))                                    ## True 4
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -460,51 +385,6 @@ $$
 
 - ❌$\nabla_\xi$ → BYOL does not minimize one loss jointly over $(\theta,\xi)$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import copy
-import math
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class BYOL(nn.Module):
-    def __init__(self, encoder, projector, predictor, lam_base=0.996):
-        super().__init__()
-        self.online = nn.Sequential(encoder, projector)                    ## f_theta -> g_theta
-        self.predictor = predictor                                         ## q_theta: online branch ONLY
-        self.target = copy.deepcopy(self.online).requires_grad_(False)     ## f_xi -> g_xi
-        self.lam_base = lam_base
-
-    @staticmethod
-    def loss_fn(p, z):
-        ## squared L2 between unit vectors = 2 - 2 cos; detach = stop-grad on the target
-        return 2 - 2 * F.cosine_similarity(p, z.detach(), dim=-1)
-
-    def forward(self, v1, v2):
-        p1, p2 = self.predictor(self.online(v1)), self.predictor(self.online(v2))
-        with torch.no_grad():
-            z1, z2 = self.target(v1), self.target(v2)
-        ## symmetrized: each view predicts the target projection of the OTHER view
-        return (self.loss_fn(p1, z2) + self.loss_fn(p2, z1)).mean()
-
-    @torch.no_grad()
-    def update_target(self, k, k_max):
-        lam = 1 - (1 - self.lam_base) * (math.cos(math.pi * k / k_max) + 1) / 2   ## 0.996 -> 1
-        for pt, po in zip(self.target.parameters(), self.online.parameters()):
-            pt.mul_(lam).add_((1 - lam) * po)
-
-## Example: linear stand-in encoder, MLP projector & predictor, d = 4
-mlp = lambda i, o: nn.Sequential(nn.Linear(i, 16), nn.BatchNorm1d(16), nn.ReLU(), nn.Linear(16, o))
-byol = BYOL(nn.Linear(10, 8), mlp(8, 4), mlp(4, 4))
-loss = byol(torch.randn(6, 10), torch.randn(6, 10))
-loss.backward()
-byol.update_target(k=0, k_max=100)
-print(0 <= loss.item() <= 8)                                              ## True: each term in [0, 4]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -597,36 +477,6 @@ $$
 - MSE on $\ell_2$-normalized vectors ≡ cosine loss → same analysis.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SimSiam(nn.Module):
-    def __init__(self, encoder, predictor):
-        super().__init__()
-        self.encoder = encoder                        ## g_theta o f_theta, SHARED by both views
-        self.predictor = predictor                    ## q_theta
-
-    @staticmethod
-    def D(p, z):
-        return -F.cosine_similarity(p, z.detach(), dim=-1).mean()   ## detach = stop-grad
-
-    def forward(self, v1, v2):
-        z1, z2 = self.encoder(v1), self.encoder(v2)
-        p1, p2 = self.predictor(z1), self.predictor(z2)
-        return 0.5 * self.D(p1, z2) + 0.5 * self.D(p2, z1)
-
-## Example: linear stand-ins
-model = SimSiam(nn.Linear(10, 8), nn.Sequential(nn.Linear(8, 4), nn.ReLU(), nn.Linear(4, 8)))
-loss = model(torch.randn(6, 10), torch.randn(6, 10))
-loss.backward()
-print(-1 <= loss.item() <= 1)                         ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What happens w/o stop-grad?*
@@ -692,34 +542,6 @@ $$
 - Mean-centered columns ⊥ $\mathbf{1}$ → $\text{rank}(C)\le\min(B-1,d)$ → $C=I$ reachable only if $B>d$.
 - Constant dim → 0/0. Implementations add $\epsilon$ to the std (or use affine-free BN) → constant dim standardizes to 0 → $C_{jj}=0$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class BarlowTwinsLoss:
-    def __init__(self, alpha_off=5e-3, eps=1e-5):
-        self.alpha_off, self.eps = alpha_off, eps
-
-    def __call__(self, z1, z2):                                   ## (B, d) each
-        B = z1.size(0)
-        ## standardize each dim over the BATCH -> C entries are correlations in [-1, 1]
-        z1 = (z1 - z1.mean(0)) / (z1.std(0, unbiased=False) + self.eps)
-        z2 = (z2 - z2.mean(0)) / (z2.std(0, unbiased=False) + self.eps)
-        C = z1.T @ z2 / B                                         ## (d, d) cross-correlation
-        diag = torch.diagonal(C)
-        on = (1 - diag).pow(2).sum()                              ## invariance: dim j agrees across views
-        off = C.pow(2).sum() - diag.pow(2).sum()                  ## redundancy: dims j != j' decorrelate
-        return on + self.alpha_off * off
-
-## Example
-torch.manual_seed(0)
-crit, z = BarlowTwinsLoss(), torch.randn(16, 8)
-print(crit(z, z).item() < crit(z, torch.randn(16, 8)).item())   ## True: identical views -> diag ~ 1 (eps)
-print(crit(torch.ones(16, 8), torch.ones(16, 8)))               ## tensor(8.) -> complete collapse costs d
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -797,40 +619,6 @@ $$
 \ell(Z,Z')=\alpha_\text{inv}\,s(Z,Z')+\alpha_\text{var}\left[v(Z)+v(Z')\right]+\alpha_\text{cov}\left[c(Z)+c(Z')\right]
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class VICRegLoss:
-    def __init__(self, a_inv=25.0, a_var=25.0, a_cov=1.0, gamma=1.0, eps=1e-4):
-        self.a_inv, self.a_var, self.a_cov, self.gamma, self.eps = a_inv, a_var, a_cov, gamma, eps
-
-    def var(self, z):                                             ## (B, d)
-        std = torch.sqrt(z.var(dim=0) + self.eps)                 ## per-dim std over the batch
-        return F.relu(self.gamma - std).mean()                    ## hinge: only dims w/ std < gamma pay
-
-    def cov(self, z):
-        B, d = z.shape
-        z = z - z.mean(0)
-        C = z.T @ z / (B - 1)                                     ## (d, d) covariance
-        return (C.pow(2).sum() - torch.diagonal(C).pow(2).sum()) / d   ## off-diagonal only
-
-    def __call__(self, z1, z2):
-        inv = F.mse_loss(z1, z2)                                  ## mean over B*d (paper pseudocode)
-        return (self.a_inv * inv
-                + self.a_var * (self.var(z1) + self.var(z2))      ## each branch on its own
-                + self.a_cov * (self.cov(z1) + self.cov(z2)))
-
-## Example: same views, healthy vs collapsed embeddings
-torch.manual_seed(0)
-crit, z = VICRegLoss(), torch.randn(32, 8)
-zero = torch.zeros(32, 8)
-print(crit(z, z).item() < crit(zero, zero).item())                ## True: collapse -> variance hinge ~ 2 * 25 * 0.99
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -986,56 +774,6 @@ $$
 
 - $x$: context block patches.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import copy
-import torch
-import torch.nn as nn
-
-class IJEPA(nn.Module):
-    def __init__(self, N=16, D=32, D_pred=16, heads=4, L=2, L_pred=1):
-        super().__init__()
-        layer = lambda d: nn.TransformerEncoderLayer(d, heads, 4 * d, batch_first=True, norm_first=True)
-        ## FIXED positions (official: 2D sin-cos, requires_grad=False) -> target input changes only via EMA
-        self.pos = nn.Parameter(torch.randn(1, N, D) * 0.02, requires_grad=False)
-        self.context_enc = nn.TransformerEncoder(layer(D), L)                        ## f_theta
-        self.target_enc = copy.deepcopy(self.context_enc).requires_grad_(False)     ## f_xi: EMA only
-        self.to_pred, self.from_pred = nn.Linear(D, D_pred), nn.Linear(D_pred, D)
-        self.mask_token = nn.Parameter(torch.zeros(1, 1, D_pred))                    ## 1 shared vector
-        self.pred_pos = nn.Parameter(torch.randn(1, N, D_pred) * 0.02)
-        self.predictor = nn.TransformerEncoder(layer(D_pred), L_pred)                ## q_phi: NARROW
-
-    def forward(self, tokens, ctx, targets):
-        ## tokens: (B, N, D) patch embeddings; ctx: context idx; targets: list of target-block idx
-        x = tokens + self.pos
-        with torch.no_grad():
-            s_y = self.target_enc(x)                                     ## FULL image, then mask the OUTPUT
-        s_x = self.to_pred(self.context_enc(x[:, ctx]))                  ## encoder sees context patches only
-        loss = 0.0
-        for t in targets:                                                ## 1 predictor pass per target block
-            m = (self.mask_token + self.pred_pos[:, t]).expand(len(x), -1, -1)   ## "predict at these positions"
-            h = self.predictor(torch.cat([s_x + self.pred_pos[:, ctx], m], dim=1))
-            pred = self.from_pred(h[:, len(ctx):])                       ## outputs at the mask tokens
-            loss = loss + (pred - s_y[:, t]).pow(2).sum(dim=(1, 2)).mean()   ## sum over block, mean over batch
-        return loss / len(targets)
-
-    @torch.no_grad()
-    def update_target(self, lam=0.996):
-        for pt, pc in zip(self.target_enc.parameters(), self.context_enc.parameters()):
-            pt.mul_(lam).add_((1 - lam) * pc)
-
-## Example: 4x4 patch grid (N = 16); 2 target blocks; context = remaining patches
-model = IJEPA()
-targets = [torch.tensor([0, 1, 4, 5]), torch.tensor([10, 11, 14, 15])]
-ctx = torch.tensor([2, 3, 6, 7, 8, 9, 12, 13])
-loss = model(torch.randn(2, 16, 32), ctx, targets)
-loss.backward()
-model.update_target()
-print(loss.item() > 0)                                                   ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

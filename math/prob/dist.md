@@ -971,41 +971,6 @@ $$
 5. Take $E_P$ of step 1 & substitute → formula.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class MVN:
-    def __init__(self, mu, Sigma):
-        self.mu, self.Sigma = mu, Sigma                ## mu: (d,), Sigma: (d, d)
-        self.L = torch.linalg.cholesky(Sigma)          ## Sigma = L L^T; fails if Sigma not PD
-
-    def sample(self, m):
-        z = torch.randn(m, self.mu.shape[0])           ## Z ~ N(0, I_d), shape (m, d)
-        return self.mu + z @ self.L.T                  ## row-wise x = mu + L z -> Cov = L L^T = Sigma
-
-    def condition(self, idx1, idx2, x2):
-        ## X_1 | X_2 = x2 via the Schur complement
-        S11 = self.Sigma[idx1][:, idx1]
-        S12 = self.Sigma[idx1][:, idx2]
-        S22 = self.Sigma[idx2][:, idx2]
-        K = torch.linalg.solve(S22, S12.T).T          ## K = S12 S22^{-1}; solve avoids an explicit inverse
-        mu_c = self.mu[idx1] + K @ (x2 - self.mu[idx2])
-        Sigma_c = S11 - K @ S12.T                      ## S12^T = S21
-        return MVN(mu_c, Sigma_c)
-
-## Example
-mu = torch.tensor([0.0, 1.0])
-Sigma = torch.tensor([[2.0, 0.8],
-                      [0.8, 1.0]])
-p = MVN(mu, Sigma)
-print(p.sample(5).shape)                               ## torch.Size([5, 2])
-c = p.condition([0], [1], torch.tensor([2.0]))
-print(c.mu, c.Sigma)                                   ## mean 0 + 0.8*(2-1) = 0.8; var 2 - 0.8^2 = 1.36
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why must $\Sigma$ be PSD?*
@@ -1686,36 +1651,6 @@ $$
 2. Dirichlet prior kernel: $\prod_kp_k^{\alpha_k-1}$.
 3. Multiply → $\prod_kp_k^{\alpha_k+c_k-1}$ → $\text{Dir}(\boldsymbol\alpha+\mathbf{c})$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Dirichlet:
-    def __init__(self, alpha):
-        self.alpha = alpha                                  ## (K,), all > 0
-
-    def sample(self, m):
-        ## independent G_k ~ Gamma(alpha_k, rate=1)
-        g = torch.distributions.Gamma(self.alpha, torch.ones_like(self.alpha)).sample((m,))
-        return g / g.sum(dim=-1, keepdim=True)              ## normalize -> point on the simplex
-
-    def update(self, counts):
-        ## conjugacy: Dir(alpha) prior + Multinomial counts -> Dir(alpha + counts)
-        return Dirichlet(self.alpha + counts)
-
-    def mean(self):
-        return self.alpha / self.alpha.sum()
-
-## Example
-prior = Dirichlet(torch.tensor([1.0, 1.0, 1.0]))           ## uniform on the 2-simplex
-x = prior.sample(4)
-print(x.shape)                                              ## torch.Size([4, 3]); each row sums to 1
-post = prior.update(torch.tensor([5.0, 0.0, 2.0]))
-print(post.mean())                                          ## tensor([0.6000, 0.1000, 0.3000])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

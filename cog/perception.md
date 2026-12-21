@@ -342,34 +342,6 @@ $$
 | Signal absent | False alarm ($F$) | Correct rejection ($1-F$) |
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-from statistics import NormalDist
-
-class SDT:
-    def __init__(self, hits, misses, fas, crs, correct=True):
-        ## log-linear correction: +0.5 per count keeps rates off 0 & 1 -> finite z
-        a = 0.5 if correct else 0.0
-        self.H = (hits + a) / (hits + misses + 2 * a)
-        self.F = (fas + a) / (fas + crs + 2 * a)
-
-    def __call__(self):
-        z = NormalDist().inv_cdf
-        zH, zF = z(self.H), z(self.F)
-        d = zH - zF                              ## mean separation in noise-SD units
-        c = -(zH + zF) / 2                       ## criterion vs midpoint; > 0 = conservative
-        beta = math.exp(c * d)                   ## likelihood ratio at the criterion
-        auc = NormalDist().cdf(d / math.sqrt(2)) ## = unbiased 2AFC accuracy
-        return d, c, beta, auc
-
-## Example: H = 0.9, F = 0.3 -> good sensitivity, liberal bias
-d, c, beta, auc = SDT(90, 10, 30, 70, correct=False)()
-print(round(d, 2), round(c, 2), round(beta, 2), round(auc, 2))  ## 1.81 -0.38 0.5 0.9
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why not use percent correct?*
@@ -654,28 +626,6 @@ Ernst & Banks: judge the height of a bar that is seen (stereo) & felt (haptics).
 3. Conflict trials (seen height ≠ felt height) → weight shifts from vision to touch as visual noise ⬆️.
 4. Weights & combined thresholds ≈ the inverse-variance prediction.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class CueCombiner:
-    def __init__(self, sigmas):
-        ## reliability = inverse variance
-        self.r = 1 / np.asarray(sigmas, float) ** 2
-
-    def __call__(self, estimates):
-        w = self.r / self.r.sum()                 ## weights sum to 1, favor reliable cues
-        s_hat = w @ np.asarray(estimates, float)
-        sigma = np.sqrt(1 / self.r.sum())         ## combined SD < smallest single-cue SD
-        return s_hat, sigma, w
-
-## Example: vision (sigma=1) says 10 cm, touch (sigma=2) says 12 cm
-s_hat, sigma, w = CueCombiner([1.0, 2.0])([10.0, 12.0])
-print(round(s_hat, 2), round(sigma, 3), w)  ## 10.4 0.894 [0.8 0.2]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

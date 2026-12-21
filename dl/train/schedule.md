@@ -388,37 +388,6 @@ $$\begin{align*}
 - MiniCPM used an exponential decay.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-
-class WSD:
-    def __init__(self, lr_max, T_warmup, T_stable, T_total, lr_min=0.0, shape="1-sqrt"):
-        self.lr_max, self.lr_min, self.shape = lr_max, lr_min, shape
-        self.T_warmup, self.T_stable, self.T_total = T_warmup, T_stable, T_total
-
-    def __call__(self, t):
-        if t < self.T_warmup:
-            return self.lr_max * t / self.T_warmup
-        if t < self.T_stable:
-            return self.lr_max  ## independent of T_total -> reusable checkpoints
-        tau = min(1.0, (t - self.T_stable) / (self.T_total - self.T_stable))
-        f = {"linear": 1 - tau,
-             "cosine": 0.5 * (1 + math.cos(math.pi * tau)),
-             "1-sqrt": 1 - math.sqrt(tau)}[self.shape]
-        return self.lr_min + (self.lr_max - self.lr_min) * f
-
-## Example: 100 steps, 10 warmup, decay over the last 20
-sched = WSD(lr_max=1e-3, T_warmup=10, T_stable=80, T_total=100)
-print([round(sched(t), 6) for t in (5, 50, 80, 95, 100)])
-## [0.0005, 0.001, 0.001, 0.000134, 0.0]
-
-## Plug into torch: LambdaLR multiplies the optimizer's base LR (set it to lr_max)
-## torch.optim.lr_scheduler.LambdaLR(opt, lambda t: sched(t) / sched.lr_max)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *WSD vs cosine?*

@@ -1377,49 +1377,6 @@ $$
 - $c=0$ → constant decay $a$ → plain base-level learning.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class BaseLevel:
-    def __init__(self, d=0.5, c=0.0, tau=-5.0, s=0.4):
-        self.d = d      ## decay intercept; ACT-R default 0.5
-        self.c = c      ## c > 0 -> Pavlik & Anderson activation-dependent decay
-        self.tau = tau  ## retrieval threshold
-        self.s = s      ## activation noise scale
-
-    def _m(self, times, decays, now):
-        ## each past trace decays as a power fn of its age; log of summed strengths
-        ages = now - np.asarray(times, dtype=float)
-        return np.log(np.sum(ages ** -np.asarray(decays)))
-
-    def activation(self, times, now):
-        decays = []
-        for j, tj in enumerate(times):
-            ## activation just before study j sets that trace's decay; exp(-inf) = 0 for the 1st study
-            m_prev = self._m(times[:j], decays, tj) if j else -np.inf
-            decays.append(self.c * np.exp(m_prev) + self.d)
-        return self._m(times, decays, now)
-
-    def p_recall(self, times, now):
-        ## noisy activation must exceed the threshold -> logistic
-        return 1 / (1 + np.exp(-(self.activation(times, now) - self.tau) / self.s))
-
-## Example: 3 studies (times in s), test 1 day after the LAST study
-plain = BaseLevel(c=0.0)
-varied = BaseLevel(c=0.25)  ## illustrative c, not a fitted value
-for name, times in [("massed", [0, 10, 20]), ("spaced", [0, 600, 1200])]:
-    now = times[-1] + 86400
-    print(name, round(plain.activation(times, now), 2), round(varied.activation(times, now), 2))
-## massed -4.58 -5.18
-## spaced -4.59 -4.69
-## plain: no spacing benefit; activation-dependent decay: spacing wins
-print(round(varied.p_recall([0, 10, 20], 86420), 2), round(varied.p_recall([0, 600, 1200], 87600), 2))
-## 0.39 0.69
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why a log of summed power terms?*
@@ -1474,36 +1431,6 @@ $$
 
 - Orthogonal inputs → $\rho=\sqrt{1-\beta^2}$ → $\mathbf{c}_i\cdot\mathbf{c}_j=\rho^{|i-j|}$ → context similarity decays geometrically w/ lag.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class TemporalContext:
-    def __init__(self, c0, beta=0.5):
-        self.c = c0 / np.linalg.norm(c0)  ## unit-length start context
-        self.beta = beta                  ## drift rate: share of new input per item
-
-    def step(self, c_in):
-        c_in = c_in / np.linalg.norm(c_in)
-        dot = self.c @ c_in
-        ## rho shrinks the old context just enough to keep ||c|| = 1
-        rho = np.sqrt(1 + self.beta**2 * (dot**2 - 1)) - self.beta * dot
-        self.c = rho * self.c + self.beta * c_in
-        return self.c
-
-## Example: 6 study items w/ orthogonal context inputs
-I = np.eye(8)
-tcm = TemporalContext(c0=I[7], beta=0.5)
-ctx = [tcm.c.copy()] + [tcm.step(I[k]).copy() for k in range(6)]  ## ctx[k] = context after item k
-enc = np.stack(ctx[:6])  ## item k (1..6) was encoded in context ctx[k-1]
-## recalling item 3 reinstates its study context + its own input ~ ctx[3]
-cue = ctx[3]
-print(np.round(enc @ cue, 2))  ## [0.65 0.75 0.87 1.   0.87 0.75]
-## item 4 (lag +1) = 1.0 > item 2 (lag -1) = 0.75 -> contiguity w/ forward asymmetry
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

@@ -516,36 +516,6 @@ $$
 - Mode of $X$ = 0, but mode of $Y$ = $e^{-1}\neq e^0$ ← the $\frac{1}{y}$ Jacobian factor.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-from torch.autograd.functional import jacobian
-from torch.distributions import MultivariateNormal
-
-class TransformedDensity:
-    def __init__(self, base, g, g_inv):
-        ## base: distribution of X; Y = g(X), g bijective
-        self.base, self.g, self.g_inv = base, g, g_inv
-
-    def log_prob(self, y):
-        ## y: (n,) one point; pull back to its unique preimage
-        x = self.g_inv(y)
-        J = jacobian(self.g, x)                          ## (n, n) = dg/dx at x
-        ## mass conservation: divide density by local volume stretch |det J|
-        return self.base.log_prob(x) - torch.linalg.slogdet(J).logabsdet
-
-## Example: X ~ N(0, I), Y = W X + b  ->  Y ~ N(b, W W^T); det W = 2
-W = torch.tensor([[2.0, 0.0], [1.0, 1.0]])
-b = torch.tensor([1.0, -1.0])
-base = MultivariateNormal(torch.zeros(2), torch.eye(2))
-T = TransformedDensity(base, lambda x: W @ x + b, lambda y: torch.linalg.solve(W, y - b))
-y = torch.tensor([0.3, 0.7])
-print(T.log_prob(y))                                 ## tensor(-4.6935)
-print(MultivariateNormal(b, W @ W.T).log_prob(y))    ## tensor(-4.6935), same
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why $|\det J|$, not $\det J$?*
@@ -731,32 +701,6 @@ $$
 - $P(Y=0\mid X=0)=1\neq P(Y=0)=\frac{1}{3}$ → dependent. $Y$ is even a function of $X$.
 - Same w/ $X\sim\mathcal{N}(0,1)$: $Cov[X,X^2]=E[X^3]=0$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class Covariance:
-    def __call__(self, X):
-        ## X: (m, n) samples; center each feature, then average outer products
-        Xc = X - X.mean(axis=0)
-        return Xc.T @ Xc / (len(X) - 1)        ## (n, n); m-1 -> unbiased (mean is estimated)
-
-    def corr(self, X):
-        S = self(X)
-        s = np.sqrt(np.diag(S))
-        return S / np.outer(s, s)              ## rho_jj' = Sigma_jj' / (sigma_j sigma_j')
-
-## Example: x^2 is a function of x, yet uncorrelated w/ x
-rng = np.random.default_rng(0)
-x = rng.standard_normal(100_000)
-X = np.stack([x, x**2, 2 * x + 1], axis=1)     ## (m, 3)
-print(Covariance().corr(X).round(2))           ## [0,1] ~ 0; [0,2] = 1
-## PSD; col 3 is linear in col 1 -> min eigenvalue ~ 0 (singular)
-print(np.linalg.eigvalsh(Covariance()(X)).min() > -1e-9)   ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

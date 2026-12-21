@@ -486,37 +486,6 @@ Finite class $\mathcal{H}$, all $h$ at once:
 - → Cost of $|\mathcal{H}|$ is only logarithmic.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-
-class BernoulliTails:
-    ## Upper tail P(X̄_n - p >= eps) for i.i.d. Bernoulli(p): exact value vs bounds
-    def __init__(self, n, p):
-        self.n, self.p = n, p
-
-    def __call__(self, eps):
-        n, p, q = self.n, self.p, self.p + eps
-        ## smallest count k with k/n >= q; tolerance absorbs float error
-        k0 = math.ceil(n * q - 1e-9)
-        exact = sum(math.comb(n, k) * p**k * (1 - p)**(n - k) for k in range(k0, n + 1))
-        kl = q * math.log(q / p) + (1 - q) * math.log((1 - q) / (1 - p))
-        return {
-            "exact": exact,
-            "chebyshev": p * (1 - p) / (n * eps**2),  ## two-sided bound, polynomial in n
-            "hoeffding": math.exp(-2 * n * eps**2),   ## uses range [0,1] only
-            "chernoff_kl": math.exp(-n * kl),         ## optimal exponential rate
-        }
-
-## Example
-print(BernoulliTails(100, 0.5)(0.1))
-## exact≈0.028, chebyshev=0.25, hoeffding≈0.135, chernoff_kl≈0.134 -> max variance: Hoeffding ≈ KL
-print(BernoulliTails(1000, 0.1)(0.05))
-## exact≈4.5e-07, chebyshev=0.036, hoeffding≈6.7e-03, chernoff_kl≈4.9e-06 -> small variance: Hoeffding loose
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*

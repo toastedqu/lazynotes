@@ -608,33 +608,6 @@ $$
 - Gain in softmax form: $a_ie^{z_i}=e^{z_i+\ln a_i}$ → attention gain = additive logit bias.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class NormalizationModel:
-    def __init__(self, W, sigma=1.0):
-        self.W = W          ## (N, N) suppressive pool weights
-        self.sigma = sigma  ## semi-saturation: total response is NOT conserved
-
-    def __call__(self, e, a):
-        drive = a * e  ## attention multiplies drive BEFORE normalization
-        ## divide by pooled (attention-weighted) drive -> rivals compete
-        return drive / (self.sigma + self.W @ drive)
-
-## Example: 2 stimuli in 1 pool; attend stimulus 0
-nm = NormalizationModel(np.ones((2, 2)), sigma=0.5)
-e = np.array([1.0, 1.0])
-print(nm(e, np.array([1.0, 1.0])))  ## [0.4 0.4]
-print(nm(e, np.array([2.0, 1.0])))  ## ~[0.571 0.286] -> attended up, rival suppressed
-
-## Softmax as special case: drive = exp(logits), sigma = 0, uniform pool
-z = np.array([2.0, 1.0])
-print(NormalizationModel(np.ones((2, 2)), sigma=0.0)(np.exp(z), np.ones(2)))  ## ~[0.731 0.269]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does $\sigma$ matter?*
@@ -794,43 +767,6 @@ Flanking-digits task:
     3. Attention visits items in descending priority. Each visit → bind & identify → target? → stop.
     4. Strong guidance → target visited early → shallow slope. Noise → some distractors first → nonzero slope.
     - Guided Search 6.0: 5 guidance sources: top-down features, bottom-up features, selection history (priming), reward, scene syntax & semantics {cite:p}`wolfe2021guided`.
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class GuidedSearch:
-    def __init__(self, w_bu=1.0, w_td=1.0, noise=0.5, t_item=0.05, base=0.4, seed=0):
-        self.w_bu, self.w_td, self.noise = w_bu, w_td, noise
-        self.t_item, self.base = t_item, base  ## sec per inspected item; non-search time
-        self.rng = np.random.default_rng(seed)
-
-    def priority(self, feats, template):
-        ## feats: (N, F) binary features; template: (F,) target features
-        bu = np.abs(feats - feats.mean(axis=0)).sum(axis=1)  ## bottom-up: deviation from display average
-        td = -np.abs(feats - template).sum(axis=1)           ## top-down: match to target template
-        return self.w_bu * bu + self.w_td * td + self.noise * self.rng.standard_normal(len(feats))
-
-    def __call__(self, feats, template, target_idx):
-        ## serial, self-terminating inspection in descending priority (target-present trials)
-        order = np.argsort(-self.priority(feats, template))
-        n_inspected = int(np.flatnonzero(order == target_idx)[0]) + 1
-        return self.base + self.t_item * n_inspected
-
-## Example: conjunction search, target = red(1) & vertical(1)
-rng = np.random.default_rng(1)
-def display(N):
-    ## distractors: red-horizontal [1,0] or green-vertical [0,1]; target at index 0
-    return np.vstack([[1, 1], np.array([[1, 0], [0, 1]])[rng.integers(0, 2, N - 1)]])
-
-template = np.array([1, 1])
-for name, gs in [("unguided", GuidedSearch(w_bu=0.0, w_td=0.0)), ("guided", GuidedSearch())]:
-    rt = {N: np.mean([gs(display(N), template, 0) for _ in range(2000)]) for N in (8, 32)}
-    print(name, round(1000 * (rt[32] - rt[8]) / 24, 1), "ms/item")
-## unguided -> ~25 ms/item (= t_item/2, random order); guided -> a few ms/item
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

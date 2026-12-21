@@ -601,40 +601,6 @@ $$
 - Variant: Gaussian gradient $s=e^{-c\,d^2}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class GCM:
-    def __init__(self, w, c=1.0, r=1, bias=None):
-        self.w = np.asarray(w, float)  ## attention weights over dims, sum to 1
-        self.c, self.r, self.bias = c, r, bias
-
-    def fit(self, X, y):
-        ## "training" = store every exemplar w/ its label; no abstraction
-        self.X, self.y = np.asarray(X, float), np.asarray(y)
-        self.classes = np.unique(self.y)
-        return self
-
-    def predict_proba(self, x):
-        ## attention-weighted Minkowski distance to every stored exemplar
-        d = (self.w * np.abs(self.X - x) ** self.r).sum(axis=1) ** (1 / self.r)
-        s = np.exp(-self.c * d)  ## exponential similarity gradient
-        ## summed similarity per category -> biased choice rule
-        S = np.array([s[self.y == k].sum() for k in self.classes])
-        b = np.ones(len(self.classes)) if self.bias is None else np.asarray(self.bias, float)
-        return b * S / (b * S).sum()
-
-## Example
-X = [[0, 0], [0, 1], [3, 3], [3, 2]]
-y = [0, 0, 1, 1]
-x = np.array([1, 1])
-print(GCM(w=[0.5, 0.5], c=1).fit(X, y).predict_proba(x))  ## ≈ [0.73 0.27]
-print(GCM(w=[0.5, 0.5], c=2).fit(X, y).predict_proba(x))  ## ≈ [0.88 0.12]: steeper gradient -> closer exemplars dominate
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why attention weights?*
@@ -912,41 +878,6 @@ Number game (integers 1–100):
 - $X=\{16,8,2,64\}$ → "powers of 2" (6 numbers: 2…64) vs "even" (50 numbers):
     - Likelihood ratio $=(50/6)^4\approx 4800$ → "powers of 2" dominates → rule-like generalization ($P(32)\approx 1$, $P(36)\approx 0$).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-class NumberGame:
-    def __init__(self, hypotheses, prior=None):
-        self.H = {name: set(ext) for name, ext in hypotheses.items()}
-        self.prior = prior or {name: 1 / len(self.H) for name in self.H}
-
-    def posterior(self, X):
-        ## size principle: m draws from h -> (1/|h|)^m; 0 if any example falls outside h
-        unnorm = {h: self.prior[h] * (len(ext) ** -len(X) if set(X) <= ext else 0.0)
-                  for h, ext in self.H.items()}
-        Z = sum(unnorm.values())
-        return {h: p / Z for h, p in unnorm.items()}
-
-    def generalize(self, X, y):
-        ## hypothesis averaging: sum posterior mass of hypotheses that contain y
-        return sum(p for h, p in self.posterior(X).items() if y in self.H[h])
-
-## Example
-R = range(1, 101)
-H = {
-    "even": [x for x in R if x % 2 == 0],
-    "odd": [x for x in R if x % 2 == 1],
-    "squares": [x for x in R if int(x ** 0.5) ** 2 == x],
-    "powers of 2": [2, 4, 8, 16, 32, 64],
-    "multiples of 4": [x for x in R if x % 4 == 0],
-    "multiples of 10": [x for x in R if x % 10 == 0],
-}
-g = NumberGame(H)
-print(round(g.generalize([16], 32), 2), round(g.generalize([16], 36), 2))                ## 0.69 0.49
-print(round(g.generalize([16, 8, 2, 64], 32), 2), round(g.generalize([16, 8, 2, 64], 36), 2))  ## 1.0 0.0
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

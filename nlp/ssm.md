@@ -142,36 +142,6 @@ $$
 3. Multiply by $\left(I-\frac{\Delta}{2}A\right)^{-1}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Discretize:
-    def __init__(self, A, B):
-        self.A, self.B = A, B  ## A: (N, N), invertible | B: (N, 1)
-
-    def zoh(self, dt):
-        ## Exact for piecewise-constant input
-        I = torch.eye(self.A.shape[0], dtype=self.A.dtype)
-        A_bar = torch.linalg.matrix_exp(dt * self.A)
-        B_bar = torch.linalg.solve(self.A, (A_bar - I) @ self.B)  ## A^{-1}(e^{dt A} - I) B
-        return A_bar, B_bar
-
-    def bilinear(self, dt):
-        ## Trapezoid rule on h' -> maps Re(lambda) < 0 into the unit disk
-        I = torch.eye(self.A.shape[0], dtype=self.A.dtype)
-        inv = torch.linalg.inv(I - dt / 2 * self.A)
-        return inv @ (I + dt / 2 * self.A), inv @ (dt * self.B)
-
-## Example: A = -1, B = 1, dt = 0.5
-A = torch.tensor([[-1.0]], dtype=torch.float64)
-B = torch.tensor([[1.0]], dtype=torch.float64)
-print([v.item() for v in Discretize(A, B).zoh(0.5)])       ## [0.6065..., 0.3934...] = e^{-0.5}, 1 - e^{-0.5}
-print([v.item() for v in Discretize(A, B).bilinear(0.5)])  ## [0.6, 0.4]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What does $\Delta$ control?*
@@ -223,45 +193,6 @@ $$
 3. Induction: $\mathbf{h}_t=\sum_{s=1}^{t}\bar{A}^{t-s}\bar{B}x_s$.
 4. $y_t=C\mathbf{h}_t=\sum_{s=1}^{t}C\bar{A}^{t-s}\bar{B}\,x_s$ → kernel $\bar{K}_\ell=C\bar{A}^\ell\bar{B}$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses Discretize from this page
-class SSMConv:
-    def __init__(self, A_bar, B_bar, C):
-        self.A_bar, self.B_bar, self.C = A_bar, B_bar, C  ## (N, N), (N, 1), (1, N)
-
-    def kernel(self, m):
-        ## K_l = C A_bar^l B_bar -> depends on params only, NOT on the input
-        K, v = [], self.B_bar
-        for _ in range(m):
-            K.append((self.C @ v).squeeze())
-            v = self.A_bar @ v
-        return torch.stack(K)
-
-    def __call__(self, x):
-        ## Causal conv via FFT; pad to 2m so circular conv = linear conv
-        m = x.shape[-1]
-        Kf = torch.fft.rfft(self.kernel(m), n=2 * m)
-        return torch.fft.irfft(torch.fft.rfft(x, n=2 * m) * Kf, n=2 * m)[..., :m]
-
-## Example: convolution output == step-by-step recurrence
-torch.manual_seed(0)
-N, m = 3, 8
-A = -torch.eye(N, dtype=torch.float64) + 0.1 * torch.randn(N, N, dtype=torch.float64)
-B, C = torch.randn(N, 1, dtype=torch.float64), torch.randn(1, N, dtype=torch.float64)
-A_bar, B_bar = Discretize(A, B).zoh(0.1)
-x = torch.randn(m, dtype=torch.float64)
-h, y_rec = torch.zeros(N, 1, dtype=torch.float64), []
-for t in range(m):
-    h = A_bar @ h + B_bar * x[t]
-    y_rec.append((C @ h).squeeze())
-print(torch.allclose(SSMConv(A_bar, B_bar, C)(x), torch.stack(y_rec)))  ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -317,34 +248,6 @@ $$
 2. $(1\bullet(2\bullet3))=(a_3a_2a_1,\ a_3a_2b_1+a_3b_2+b_3)$.
 3. Equal → any bracketing works → tree-parallel.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class LinearScan:
-    def __call__(self, a, b):
-        ## Solves h_t = a_t * h_{t-1} + b_t (h_{-1} = 0) in ceil(log2 m) parallel steps
-        m, k = a.shape[0], 1
-        while k < m:
-            ## Hillis-Steele: every t >= k absorbs the block ending at t-k, all t at once
-            a_new, b_new = a.clone(), b.clone()
-            b_new[k:] = a[k:] * b[:-k] + b[k:]  ## earlier map first, later map second
-            a_new[k:] = a[k:] * a[:-k]
-            a, b, k = a_new, b_new, 2 * k
-        return b
-
-## Example: matches the sequential loop
-torch.manual_seed(0)
-a, b = torch.rand(10, dtype=torch.float64), torch.randn(10, dtype=torch.float64)
-h, ref = 0.0, []
-for t in range(10):
-    h = a[t] * h + b[t]
-    ref.append(h)
-print(torch.allclose(LinearScan()(a, b), torch.stack(ref)))  ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -412,47 +315,6 @@ Properties:
 - $A$ lower-triangular → eigenvalues of $-A$ = $-(n+1)$ → stable.
 - LegS window grows w/ $t$ → ❌timescale hyperparam.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-
-class HiPPOLegS:
-    def __init__(self, N):
-        n = torch.arange(N, dtype=torch.float64)
-        r = torch.sqrt(2 * n + 1)
-        ## r_n r_k below the diagonal, n+1 on it, 0 above -> lower-triangular
-        self.A = torch.tril(torch.outer(r, r), -1) + torch.diag(n + 1)
-        self.B = r
-        self.N = N
-
-    def __call__(self, f):
-        ## Online: after step t, c = Legendre coeffs of the WHOLE prefix f_1..f_t
-        c = torch.zeros(self.N, dtype=torch.float64)
-        for t in range(1, len(f) + 1):
-            c = c - self.A @ c / t + self.B * f[t - 1] / t
-        return c
-
-    def reconstruct(self, c, s):
-        ## s in (0, 1] = fraction of the history; Legendre via 3-term recurrence
-        z = 2 * s - 1
-        P = [torch.ones_like(z), z]
-        for n in range(1, self.N - 1):
-            P.append(((2 * n + 1) * z * P[n] - n * P[n - 1]) / (n + 1))
-        return sum(c[n] * self.B[n] * P[n] for n in range(self.N))
-
-## Example: compress 1000 samples into N numbers
-L = 1000
-s = torch.arange(1, L + 1, dtype=torch.float64) / L
-f = torch.sin(2 * math.pi * s)
-for N in (4, 8):
-    hippo = HiPPOLegS(N)
-    rmse = (hippo.reconstruct(hippo(f), s) - f).pow(2).mean().sqrt()
-    print(N, rmse.item())  ## 4 -> ~0.066 | 8 -> ~0.0036 (floor = Euler discretization error)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -575,35 +437,6 @@ Init ($n=0,1,\dots$):
 - **S4D-Inv**: $\lambda_n=-\frac{1}{2}+i\frac{N}{\pi}\left(\frac{N}{2n+1}-1\right)$.
 - **S4D-Real**: $\lambda_n=-(n+1)$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-
-class S4DKernel(nn.Module):
-    def __init__(self, d, N, dt_min=1e-3, dt_max=1e-1):
-        super().__init__()
-        ## 1 timescale per channel, log-uniform in [dt_min, dt_max]
-        self.log_dt = nn.Parameter(torch.rand(d) * (math.log(dt_max) - math.log(dt_min)) + math.log(dt_min))
-        ## S4D-Lin: lambda_n = -1/2 + i*pi*n; Re stored as log -> Re < 0 always -> stable
-        self.log_A_real = nn.Parameter(torch.full((d, N // 2), math.log(0.5)))
-        self.A_imag = nn.Parameter(math.pi * torch.arange(N // 2).float().repeat(d, 1))
-        self.C = nn.Parameter(torch.randn(d, N // 2, dtype=torch.cfloat))  ## B = 1, folded into C
-
-    def forward(self, m):
-        A = -torch.exp(self.log_A_real) + 1j * self.A_imag  ## (d, N/2)
-        dtA = self.log_dt.exp()[:, None] * A                ## (d, N/2)
-        C = self.C * (torch.exp(dtA) - 1) / A               ## ZOH: C_n * B_bar_n
-        ## Vandermonde: K[c, l] = 2 Re sum_n C[c, n] exp(l * dtA[c, n])
-        return 2 * torch.einsum("dn,dnl->dl", C, torch.exp(dtA[..., None] * torch.arange(m))).real
-
-## Example: kernels for 2 channels, length 16 -> feed to an FFT conv (see SSMConv)
-print(S4DKernel(d=2, N=8)(16).shape)  ## torch.Size([2, 16])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -730,48 +563,6 @@ $$
 4. → $h_t=(1-g_t)h_{t-1}+g_tx_t$, $g_t=\sigma(z_t)$: the classic gated update.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SelectiveSSM(nn.Module):
-    def __init__(self, d, N=16):
-        super().__init__()
-        ## S4D-Real init: A_n = -(n+1); stored as log -> A < 0 always
-        self.A_log = nn.Parameter(torch.log(torch.arange(1, N + 1).float()).repeat(d, 1))  ## (d, N)
-        self.D = nn.Parameter(torch.ones(d))
-        self.proj_B = nn.Linear(d, N, bias=False)
-        self.proj_C = nn.Linear(d, N, bias=False)
-        self.proj_dt = nn.Linear(d, d)  ## paper: low-rank; full rank here for brevity
-        ## Delta bias = softplus^{-1}(dt), dt log-uniform in [1e-3, 0.1] -> long memory at init
-        dt = torch.exp(torch.rand(d) * (math.log(0.1) - math.log(1e-3)) + math.log(1e-3))
-        with torch.no_grad():
-            self.proj_dt.bias.copy_(dt + torch.log(-torch.expm1(-dt)))
-
-    def forward(self, x):
-        ## x: (m, d)
-        A = -self.A_log.exp()                              ## (d, N)
-        dt = F.softplus(self.proj_dt(x))                   ## (m, d): SELECTION, depends on x_t
-        B, C = self.proj_B(x), self.proj_C(x)              ## (m, N): SELECTION, depends on x_t
-        A_bar = torch.exp(dt[..., None] * A)               ## (m, d, N)
-        Bx = dt[..., None] * B[:, None, :] * x[..., None]  ## (m, d, N): B_bar = dt * B (as in released code)
-        h, ys = x.new_zeros(A.shape), []                   ## h: (d, N)
-        for t in range(x.shape[0]):
-            ## Time-varying -> no conv kernel; real kernels run this as a fused parallel scan
-            h = A_bar[t] * h + Bx[t]
-            ys.append(h @ C[t])                            ## (d,)
-        return torch.stack(ys) + self.D * x
-
-## Example
-x = torch.randn(5, 4)
-print(SelectiveSSM(d=4)(x).shape)  ## torch.Size([5, 4])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -876,37 +667,6 @@ $$
 - Diagonal (non-scalar) decay → different $L$ per state dim → $N$ masks, ❌1 masked matmul.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class SSD:
-    ## 1 head: a: (m,) | B, C: (m, N) | X: (m, P)
-    def recurrent(self, a, B, C, X):
-        H, Y = X.new_zeros(B.shape[1], X.shape[1]), []  ## H: (N, P)
-        for t in range(X.shape[0]):
-            H = a[t] * H + torch.outer(B[t], X[t])       ## scalar decay + rank-1 write
-            Y.append(C[t] @ H)                           ## (P,)
-        return torch.stack(Y)
-
-    def quadratic(self, a, B, C, X):
-        ## L[t, s] = a_{s+1} * ... * a_t via log-cumsum differences (real kernels use a stable segsum)
-        log_cum = torch.cumsum(torch.log(a), 0)
-        L = torch.exp(log_cum[:, None] - log_cum[None, :]).tril()
-        return (L * (C @ B.T)) @ X                      ## masked "attention": C ~ Q, B ~ K, X ~ V
-
-## Example: both forms give the same output
-torch.manual_seed(0)
-m, N, P = 6, 4, 3
-a = 0.5 + 0.5 * torch.rand(m, dtype=torch.float64)   ## a_t = exp(dt_t * A) in (0, 1)
-B, C = torch.randn(m, N, dtype=torch.float64), torch.randn(m, N, dtype=torch.float64)
-X = torch.randn(m, P, dtype=torch.float64)
-ssd = SSD()
-print(torch.allclose(ssd.recurrent(a, B, C, X), ssd.quadratic(a, B, C, X)))  ## True
-```
-````
-
 ```{dropdown} Table: SSD Instances
 | Layer | $L_{ts}$, $s\le t$ | Transition |
 |:--|:--|:--|
@@ -994,41 +754,6 @@ $$
 - Step $s\to t$ rotates each state pair by $\phi_t-\phi_s$.
 - 2-D rotations commute → split into per-position rotations of $C_t$ & $B_s$ → same trick as [RoPE](pos.md#rope) on $Q=C$, $K=B$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses SSD from this page
-class ExpTrapezoidalSSM:
-    ## Real-valued SISO core of Mamba-3 (complex/RoPE & MIMO omitted)
-    def __call__(self, dt, A, lam, B, C, X):
-        ## dt, A, lam: (m,) | B, C: (m, N) | X: (m, P)
-        alpha = torch.exp(dt * A)
-        beta = (1 - lam) * dt * alpha
-        gamma = lam * dt
-        H = X.new_zeros(B.shape[1], X.shape[1])  ## (N, P)
-        prev, Y = torch.zeros_like(H), []        ## prev = B_{t-1} x_{t-1}^T
-        for t in range(X.shape[0]):
-            cur = torch.outer(B[t], X[t])
-            ## Trapezoid: blend both interval endpoints -> width-2 conv on B_t x_t inside the recurrence
-            H = alpha[t] * H + beta[t] * prev + gamma[t] * cur
-            Y.append(C[t] @ H)
-            prev = cur
-        return torch.stack(Y)
-
-## Example: lam = 1 recovers Mamba-2 (exp-Euler)
-torch.manual_seed(0)
-m, N, P = 6, 4, 3
-dt, A = torch.rand(m, dtype=torch.float64), -torch.rand(m, dtype=torch.float64)
-B, C = torch.randn(m, N, dtype=torch.float64), torch.randn(m, N, dtype=torch.float64)
-X = torch.randn(m, P, dtype=torch.float64)
-y3 = ExpTrapezoidalSSM()(dt, A, torch.ones(m, dtype=torch.float64), B, C, X)
-y2 = SSD().recurrent(torch.exp(dt * A), dt[:, None] * B, C, X)
-print(torch.allclose(y3, y2))  ## True
-```
-````
 
 ```{dropdown} Table: SSM Lineage
 | Model | $A$ structure | Time | Training compute | Discretization |

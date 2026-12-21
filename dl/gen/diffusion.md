@@ -141,29 +141,6 @@ $$
 - Assumes data scaled to ~unit scale (e.g., pixels in $[-1,1]$).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class ForwardProcess:
-    def __init__(self, betas):
-        self.betas = betas                                ## (T,); index k <-> step k+1
-        self.alpha_bar = torch.cumprod(1 - betas, dim=0)  ## (T,)
-
-    def q_sample(self, x0, t, eps):
-        ## jump straight to step t: x_t = a_t x0 + sigma_t eps (no loop over steps)
-        ab = self.alpha_bar[t].view(-1, *[1] * (x0.dim() - 1))   ## broadcast over (C,H,W)
-        return ab.sqrt() * x0 + (1 - ab).sqrt() * eps
-
-## Example
-fp = ForwardProcess(torch.linspace(1e-4, 0.02, 1000))   ## DDPM linear schedule
-x0 = torch.randn(2, 3, 8, 8)
-xt = fp.q_sample(x0, torch.tensor([0, 999]), torch.randn_like(x0))
-print(xt.shape, fp.alpha_bar[-1].item())   ## torch.Size([2, 3, 8, 8]) ~4e-5 -> x_T ≈ pure noise
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why scale by $\sqrt{\alpha_t}$, ❌only add noise?*
@@ -213,26 +190,6 @@ $$
 - $s=0.008$: Small offset → $\beta_t$ not too small near $t=0$.
 - $\beta_t=1-\bar\alpha_t/\bar\alpha_{t-1}$, clipped to $\leq0.999$ → no singularity near $t=T$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-
-class CosineSchedule:
-    def __init__(self, T, s=0.008):
-        t = torch.arange(T + 1) / T
-        f = torch.cos((t + s) / (1 + s) * math.pi / 2) ** 2
-        alpha_bar = f / f[0]                                    ## (T+1,), alpha_bar[0] = 1
-        ## per-step beta from ratio of cumulative products; clip avoids beta = 1 at t = T
-        self.betas = (1 - alpha_bar[1:] / alpha_bar[:-1]).clamp(max=0.999)   ## (T,)
-
-## Example
-b = CosineSchedule(1000).betas
-print(b.shape, b[0].item(), b[-1].item())   ## torch.Size([1000]) ~4e-5 0.999
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -385,44 +342,6 @@ $$
 6. $\tilde\mu_t-\mu_\theta=\frac{\beta_t}{\sqrt{\alpha_t}\,\sigma_t}(\epsilon_\theta-\epsilon)$ → square, divide by $2\tilde\sigma_t^2$ → ELBO weight above.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-## Reuses ForwardProcess from Forward Process above
-class DDPM(nn.Module):
-    def __init__(self, eps_model, betas):
-        super().__init__()
-        self.eps_model, self.fp, self.T = eps_model, ForwardProcess(betas), len(betas)
-
-    def loss(self, x0):
-        t = torch.randint(0, self.T, (x0.shape[0],))       ## uniform step per sample
-        eps = torch.randn_like(x0)
-        xt = self.fp.q_sample(x0, t, eps)
-        return F.mse_loss(self.eps_model(xt, t), eps)      ## L_simple: unweighted
-
-    @torch.no_grad()
-    def sample(self, shape):
-        x = torch.randn(shape)                              ## x_T ~ N(0, I)
-        for t in reversed(range(self.T)):
-            beta, ab = self.fp.betas[t], self.fp.alpha_bar[t]
-            eps = self.eps_model(x, torch.full((shape[0],), t))
-            x = (x - beta / (1 - ab).sqrt() * eps) / (1 - beta).sqrt()   ## posterior mean
-            if t > 0:
-                x = x + beta.sqrt() * torch.randn_like(x)  ## sigma_t^2 = beta_t; no noise at last step
-        return x
-
-## Example: stand-in eps model that ignores t
-net = nn.Conv2d(3, 3, 3, padding=1)
-ddpm = DDPM(lambda x, t: net(x), torch.linspace(1e-4, 0.02, 50))
-print(ddpm.loss(torch.randn(2, 3, 8, 8)).item() > 0, ddpm.sample((2, 3, 8, 8)).shape)
-## True torch.Size([2, 3, 8, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why predict $\epsilon$, ❌$\tilde\mu_t$?*
@@ -489,30 +408,6 @@ $$
 3. $v-\hat v=a_t(\epsilon-\hat\epsilon)-\sigma_t(x_0-\hat x_0)=-\frac{a_t^2+\sigma_t^2}{\sigma_t}(x_0-\hat x_0)=-\frac{1}{\sigma_t}(x_0-\hat x_0)$.
 4. $\frac{1}{\sigma_t^2}=\frac{a_t^2+\sigma_t^2}{\sigma_t^2}=1+\text{SNR}(t)$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PredConvert:
-    ## a, s: signal & noise scales a_t, sigma_t (broadcastable), a^2 + s^2 = 1
-    def __init__(self, a, s):
-        self.a, self.s = a, s
-    def v_target(self, x0, eps):  return self.a * eps - self.s * x0
-    def x0_from_eps(self, xt, eps): return (xt - self.s * eps) / self.a   ## unstable as a -> 0
-    def x0_from_v(self, xt, v):   return self.a * xt - self.s * v          ## stable at both ends
-    def eps_from_v(self, xt, v):  return self.s * xt + self.a * v
-
-## Example: round trip recovers x0 & eps exactly
-a, s = torch.tensor(0.6), torch.tensor(0.8)
-x0, eps = torch.randn(4), torch.randn(4)
-xt = a * x0 + s * eps
-pc = PredConvert(a, s)
-v = pc.v_target(x0, eps)
-print(torch.allclose(pc.x0_from_v(xt, v), x0), torch.allclose(pc.eps_from_v(xt, v), eps))  ## True True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -629,30 +524,6 @@ $$
 3. Divide by $p_\sigma(\tilde x)$: $\sigma^2\nabla\log p_\sigma(\tilde x)=\mathbb{E}[x|\tilde x]-\tilde x$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class DSMLoss(nn.Module):
-    def __init__(self, score_model, sigma):
-        super().__init__()
-        self.s, self.sigma = score_model, sigma
-
-    def forward(self, x):
-        eps = torch.randn_like(x)
-        x_tilde = x + self.sigma * eps
-        ## target = score of the Gaussian kernel = -eps/sigma -> no Jacobian trace
-        return 0.5 * (self.s(x_tilde) + eps / self.sigma).pow(2).sum(-1).mean()
-
-## Example: data ~ N(0, I) -> smoothed score is exactly -x / (1 + sigma^2)
-sigma = 0.5
-loss = DSMLoss(lambda x: -x / (1 + sigma ** 2), sigma)
-print(loss(torch.randn(100000, 2)))   ## ≈ 3.2 = d/2 * (1/sigma^2 - 1/(1+sigma^2)): floor > 0 even at optimum
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why can't the DSM loss reach 0?*
@@ -705,31 +576,6 @@ $$
 - $\delta_i$: Step size ∝ $\sigma_i^2$.
 - Langevin samples $p$ exactly as $\delta\to0$ & #steps $\to\infty$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class AnnealedLangevin:
-    def __init__(self, score_model, sigmas, n_steps=100, delta=2e-5):
-        self.s, self.sigmas, self.K, self.delta = score_model, sigmas, n_steps, delta
-
-    @torch.no_grad()
-    def sample(self, x):
-        for sigma in self.sigmas:                                   ## large -> small noise
-            step = self.delta * (sigma / self.sigmas[-1]) ** 2      ## step ∝ sigma^2
-            for _ in range(self.K):
-                x = x + 0.5 * step * self.s(x, sigma) + step.sqrt() * torch.randn_like(x)
-        return x
-
-## Example: data ~ N(3, I) -> smoothed score is analytic
-score = lambda x, sigma: -(x - 3) / (1 + sigma ** 2)
-sigmas = torch.logspace(1, -2, 10)                                  ## 10 -> 0.01, geometric
-x = AnnealedLangevin(score, sigmas).sample(10 * torch.randn(5000, 2))
-print(x.mean(0), x.std(0))   ## ≈ [3, 3], ≈ [1, 1]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -892,54 +738,6 @@ $$
 - VE w/ $\sigma(t)=t$: probability-flow drift $=-\sigma\nabla\log p$. Substitute the Tweedie score $(D-x)/\sigma^2$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class EDM(nn.Module):
-    def __init__(self, F_net, sigma_data=0.5):
-        super().__init__()
-        self.F, self.sd = F_net, sigma_data
-
-    def denoise(self, x, sigma):                       ## sigma: tensor broadcastable to x
-        sd2 = self.sd ** 2
-        c_skip = sd2 / (sigma ** 2 + sd2)
-        c_out = sigma * self.sd / (sigma ** 2 + sd2).sqrt()
-        c_in = 1 / (sigma ** 2 + sd2).sqrt()
-        ## net sees unit-variance input & regresses a unit-variance target at every sigma
-        return c_skip * x + c_out * self.F(c_in * x, sigma.log() / 4)
-
-    def loss(self, x0):
-        sigma = (1.2 * torch.randn(x0.shape[0], *[1] * (x0.dim() - 1)) - 1.2).exp()  ## ln sigma ~ N(-1.2, 1.2^2)
-        weight = (sigma ** 2 + self.sd ** 2) / (sigma * self.sd) ** 2                ## = 1 / c_out^2
-        x = x0 + sigma * torch.randn_like(x0)
-        return (weight * (self.denoise(x, sigma) - x0) ** 2).mean()
-
-    @torch.no_grad()
-    def sample(self, shape, N=18, s_min=0.002, s_max=80.0, rho=7):
-        i = torch.arange(N)
-        sig = (s_max ** (1 / rho) + i / (N - 1) * (s_min ** (1 / rho) - s_max ** (1 / rho))) ** rho
-        sig = torch.cat([sig, torch.zeros(1)])                       ## end at sigma = 0
-        x = sig[0] * torch.randn(shape)
-        for s, s_next in zip(sig[:-1], sig[1:]):
-            d = (x - self.denoise(x, s)) / s                         ## dx/dsigma
-            x_next = x + (s_next - s) * d                            ## Euler
-            if s_next > 0:                                           ## Heun correction
-                d_next = (x_next - self.denoise(x_next, s_next)) / s_next
-                x_next = x + (s_next - s) * (d + d_next) / 2
-            x = x_next
-        return x
-
-## Example: stand-in net that ignores the noise input
-net = nn.Conv2d(3, 3, 3, padding=1)
-edm = EDM(lambda x, c: net(x))
-print(edm.loss(torch.randn(2, 3, 8, 8)).item() > 0, edm.sample((2, 3, 8, 8)).shape)
-## True torch.Size([2, 3, 8, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What mattered most?*
@@ -995,36 +793,6 @@ $$
 - $\eta=1$, $t'=t-1$ → $\tilde\sigma_t^2=\tilde\beta_t$ → DDPM.
 - ODE view ($\eta=0$): let $\bar x=x/a$, $\bar\sigma=\sigma/a$. Then $\bar x_{t'}=\bar x_t+(\bar\sigma_{t'}-\bar\sigma_t)\,\epsilon_\theta$ = Euler step on $d\bar x=\epsilon_\theta\,d\bar\sigma$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses DDPM (and its ForwardProcess) from DDPM above
-class DDIMSampler:
-    def __init__(self, ddpm, n_steps=10, eta=0.0):
-        self.m, self.eta = ddpm, eta
-        self.ts = torch.linspace(ddpm.T - 1, 0, n_steps).long()   ## sub-sequence, e.g. 10 of T
-
-    @torch.no_grad()
-    def sample(self, shape):
-        ab = self.m.fp.alpha_bar
-        x = torch.randn(shape)
-        for i, t in enumerate(self.ts):
-            ab_t = ab[t]
-            ab_next = ab[self.ts[i + 1]] if i + 1 < len(self.ts) else torch.tensor(1.0)  ## last target: clean
-            eps = self.m.eps_model(x, torch.full((shape[0],), int(t)))
-            x0 = (x - (1 - ab_t).sqrt() * eps) / ab_t.sqrt()
-            sig = self.eta * ((1 - ab_next) / (1 - ab_t) * (1 - ab_t / ab_next)).sqrt()
-            ## re-noise x0 to the next level along the SAME predicted noise direction
-            x = ab_next.sqrt() * x0 + (1 - ab_next - sig ** 2).sqrt() * eps + sig * torch.randn_like(x)
-        return x
-
-## Example: same trained DDPM (from above), 10 steps instead of 50
-print(DDIMSampler(ddpm, n_steps=10).sample((2, 3, 8, 8)).shape)   ## torch.Size([2, 3, 8, 8])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1129,36 +897,6 @@ $$
 3. Solve the linear equation for $\hat x$ → $\tilde x$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class DistillTarget:
-    def __init__(self, teacher_x0):          ## teacher_x0(x, t) -> predicted x0
-        self.f = teacher_x0
-
-    @staticmethod
-    def ddim(x, x0, a, s, a_n, s_n):         ## deterministic DDIM step: re-noise x0 w/ the implied eps
-        return a_n * x0 + s_n * (x - a * x0) / s
-
-    @torch.no_grad()
-    def __call__(self, x, t, t1, t2, sched):
-        (a, s), (a1, s1), (a2, s2) = sched(t), sched(t1), sched(t2)
-        x1 = self.ddim(x, self.f(x, t), a, s, a1, s1)        ## teacher step 1
-        x2 = self.ddim(x1, self.f(x1, t1), a1, s1, a2, s2)   ## teacher step 2
-        return (x2 - s2 / s * x) / (a2 - s2 / s * a), x2     ## x0-target: 1 student step hits x2
-
-## Example: cosine schedule, stand-in teacher
-sched = lambda t: (torch.cos(t * torch.pi / 2), torch.sin(t * torch.pi / 2))   ## a^2 + s^2 = 1
-t, t1, t2 = torch.tensor(0.9), torch.tensor(0.6), torch.tensor(0.3)
-x = torch.randn(4)
-target, x2 = DistillTarget(lambda x, t: 0.5 * x)(x, t, t1, t2, sched)
-(a, s), (a2, s2) = sched(t), sched(t2)
-print(torch.allclose(DistillTarget.ddim(x, target, a, s, a2, s2), x2))   ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Key numbers?*
@@ -1216,46 +954,6 @@ $$
 - CT: $\hat x_{t_n}=x_0+t_n\epsilon$, same $\epsilon$ as $x_{t_{n+1}}=x_0+t_{n+1}\epsilon$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import copy
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class ConsistencyModel(nn.Module):
-    def __init__(self, net, t_min=0.002, sigma_data=0.5):
-        super().__init__()
-        self.net, self.tmin, self.sd = net, t_min, sigma_data
-
-    def forward(self, x, t):
-        c_skip = self.sd ** 2 / ((t - self.tmin) ** 2 + self.sd ** 2)
-        c_out = self.sd * (t - self.tmin) / (t ** 2 + self.sd ** 2).sqrt()
-        return c_skip * x + c_out * self.net(x, t)            ## f(x, t_min) = x exactly
-
-    def ct_loss(self, x0, t_n, t_n1, ema):                    ## consistency training, no teacher
-        eps = torch.randn_like(x0)                            ## SAME noise at both levels
-        with torch.no_grad():
-            target = ema(x0 + t_n * eps, t_n)                 ## stop-grad EMA target at smaller t
-        return F.mse_loss(self(x0 + t_n1 * eps, t_n1), target)
-
-## Example: stand-in net that ignores t
-class Net(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.l = nn.Linear(4, 4)
-    def forward(self, x, t):
-        return self.l(x)
-
-cm = ConsistencyModel(Net())
-ema = copy.deepcopy(cm)                                       ## EMA target net
-x0 = torch.randn(8, 4)
-print(cm.ct_loss(x0, torch.tensor(1.0), torch.tensor(1.5), ema).shape)   ## torch.Size([])
-print(torch.allclose(cm(x0, torch.tensor(0.002)), x0))                   ## True: boundary condition
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Key numbers?*
@@ -1312,32 +1010,6 @@ $$
 - Conditional base $\epsilon_\theta(x_t,c)$ (as in ADM): implied target ∝ $p_t(x_t|c)\,p_t(c|x_t)^w\propto p_t(x_t)\,p_t(c|x_t)^{w+1}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class ClassifierGuidance:
-    def __init__(self, eps_model, classifier, w):
-        self.eps, self.clf, self.w = eps_model, classifier, w
-
-    def __call__(self, x, t, c, sigma_t):
-        with torch.enable_grad():
-            xg = x.detach().requires_grad_(True)
-            logp = self.clf(xg, t).log_softmax(-1)[torch.arange(len(c)), c].sum()   ## log p(c|x_t)
-            grad = torch.autograd.grad(logp, xg)[0]
-        ## score += w * grad  <=>  eps -= w * sigma_t * grad
-        return self.eps(x, t) - self.w * sigma_t * grad
-
-## Example: stand-in eps model & linear classifier over 10 classes
-clf_net = nn.Linear(3 * 8 * 8, 10)
-g = ClassifierGuidance(lambda x, t: torch.zeros_like(x), lambda x, t: clf_net(x.flatten(1)), w=2.0)
-print(g(torch.randn(2, 3, 8, 8), torch.tensor([500, 500]), torch.tensor([1, 7]), 0.8).shape)
-## torch.Size([2, 3, 8, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Cons?*
@@ -1386,35 +1058,6 @@ $$
 3. Score $=-\epsilon/\sigma_t$ → $-\sigma_t\nabla\log p_t(c|x_t)\approx\epsilon_\theta(x_t,c)-\epsilon_\theta(x_t,\varnothing)$.
 4. Plug into classifier guidance w/ $w=s-1$ on top of the conditional model → CFG formula.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class CFG(nn.Module):
-    def __init__(self, eps_model, null_c, p_uncond=0.1):
-        super().__init__()
-        self.eps, self.null, self.p = eps_model, null_c, p_uncond
-
-    def train_cond(self, c):                          ## training: randomly replace c by the null token
-        drop = torch.rand(c.shape[0]) < self.p
-        return torch.where(drop, self.null, c)
-
-    def forward(self, x, t, c, s=7.5):
-        ## cond & uncond in 1 batched pass -> 2x compute
-        e = self.eps(torch.cat([x, x]), torch.cat([t, t]), torch.cat([c, self.null.expand_as(c)]))
-        e_c, e_u = e.chunk(2)
-        return e_u + s * (e_c - e_u)                  ## extrapolate away from unconditional
-
-## Example: stand-in conditional net; label 0 = null
-eps_model = lambda x, t, c: x * c.view(-1, 1, 1, 1)
-cfg = CFG(eps_model, null_c=torch.tensor(0))
-x, t, c = torch.randn(2, 3, 8, 8), torch.tensor([500, 500]), torch.tensor([3, 5])
-print(cfg(x, t, c).shape)   ## torch.Size([2, 3, 8, 8])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1490,29 +1133,6 @@ $$
 - Implementations often use $(1+\mathbf{s})$ → near-identity at init.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class TimestepEmbedding(nn.Module):
-    def __init__(self, dim):
-        super().__init__()
-        self.dim = dim
-        self.mlp = nn.Sequential(nn.Linear(dim, 4 * dim), nn.SiLU(), nn.Linear(4 * dim, 4 * dim))
-
-    def forward(self, t):                                            ## t: (B,) int or float
-        k = torch.arange(self.dim // 2)
-        freqs = 10000 ** (-2 * k / self.dim)                          ## geometric: fast -> slow
-        ang = t.float()[:, None] * freqs[None]                        ## (B, dim/2)
-        return self.mlp(torch.cat([ang.sin(), ang.cos()], dim=-1))    ## (B, 4*dim)
-
-## Example
-print(TimestepEmbedding(32)(torch.tensor([0, 999])).shape)   ## torch.Size([2, 128])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why sinusoids, ❌raw $t$?*
@@ -1556,54 +1176,6 @@ $$
 - $\mathbf{e}$: [Timestep embedding](#timestep-embedding), broadcast over $H\times W$.
 - $u$: Intermediate feature map.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-## Reuses TimestepEmbedding from above
-class ResBlock(nn.Module):
-    def __init__(self, c_in, c_out, t_dim):
-        super().__init__()
-        self.n1, self.c1 = nn.GroupNorm(8, c_in), nn.Conv2d(c_in, c_out, 3, padding=1)
-        self.t = nn.Linear(t_dim, c_out)                                  ## per-channel bias from t
-        self.n2, self.c2 = nn.GroupNorm(8, c_out), nn.Conv2d(c_out, c_out, 3, padding=1)
-        self.skip = nn.Conv2d(c_in, c_out, 1) if c_in != c_out else nn.Identity()
-
-    def forward(self, x, e):
-        h = self.c1(F.silu(self.n1(x))) + self.t(e)[:, :, None, None]
-        return self.skip(x) + self.c2(F.silu(self.n2(h)))
-
-class UNet(nn.Module):
-    def __init__(self, c=3, ch=32):
-        super().__init__()
-        self.temb = TimestepEmbedding(ch)                                 ## -> (B, 4*ch)
-        self.inp = nn.Conv2d(c, ch, 3, padding=1)
-        self.down = ResBlock(ch, ch, 4 * ch)
-        self.pool = nn.Conv2d(ch, 2 * ch, 3, stride=2, padding=1)         ## H -> H/2
-        self.mid = ResBlock(2 * ch, 2 * ch, 4 * ch)
-        self.attn = nn.MultiheadAttention(2 * ch, 4, batch_first=True)    ## global context, low res only
-        self.up = nn.ConvTranspose2d(2 * ch, ch, 2, stride=2)             ## H/2 -> H
-        self.dec = ResBlock(2 * ch, ch, 4 * ch)                           ## 2*ch in: concat w/ skip
-        self.out = nn.Conv2d(ch, c, 3, padding=1)
-
-    def forward(self, x, t):
-        e = self.temb(t)
-        h1 = self.down(self.inp(x), e)                                    ## keep for skip: fine detail
-        h = self.mid(self.pool(h1), e)
-        B, C, H, W = h.shape
-        tok = h.flatten(2).transpose(1, 2)                                ## (B, HW, C)
-        h = h + self.attn(tok, tok, tok)[0].transpose(1, 2).reshape(B, C, H, W)
-        h = self.dec(torch.cat([self.up(h), h1], dim=1), e)               ## U-shape: skip concat
-        return self.out(h)                                                ## same shape as x
-
-## Example
-print(UNet()(torch.randn(2, 3, 16, 16), torch.tensor([10, 900])).shape)   ## torch.Size([2, 3, 16, 16])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1653,30 +1225,6 @@ $$
 - Output $\in\mathbb{R}^{HW\times d_k}$ → projected back to $d$ & added residually.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class CrossAttnBlock(nn.Module):
-    def __init__(self, d, d_c, heads=4):
-        super().__init__()
-        self.norm = nn.LayerNorm(d)
-        self.attn = nn.MultiheadAttention(d, heads, kdim=d_c, vdim=d_c, batch_first=True)
-
-    def forward(self, h, ctx):                       ## h: (B,C,H,W) image feats; ctx: (B,M,d_c) text tokens
-        B, C, H, W = h.shape
-        q = h.flatten(2).transpose(1, 2)              ## (B, HW, C): 1 query per pixel
-        out = self.attn(self.norm(q), ctx, ctx)[0]    ## each pixel reads its relevant text tokens
-        return h + out.transpose(1, 2).reshape(B, C, H, W)
-
-## Example: 8x8 feature map, 77 text tokens of width 768 (SD 1.x CLIP)
-print(CrossAttnBlock(64, 768)(torch.randn(2, 64, 8, 8), torch.randn(2, 77, 768)).shape)
-## torch.Size([2, 64, 8, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why a frozen, pretrained text encoder?*
@@ -1717,35 +1265,6 @@ $$
 - $f\in\{4,8,16\}$ = best tradeoff in the paper. SD: $f=8$, 4 channels: $512\times512\times3\to64\times64\times4$ (48× fewer dims).
 - Latent rescaled to ~unit variance (SD 1.x: ×0.18215).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses DDPM from above (any diffusion objective works on z)
-class LDM(nn.Module):
-    def __init__(self, encoder, decoder, diffusion, scale=0.18215):
-        super().__init__()
-        self.E, self.D, self.diff, self.scale = encoder, decoder, diffusion, scale
-
-    def loss(self, x):
-        with torch.no_grad():
-            z0 = self.E(x) * self.scale       ## frozen AE; rescale latent to ~unit variance
-        return self.diff.loss(z0)             ## diffusion never sees pixels
-
-    @torch.no_grad()
-    def sample(self, z_shape):
-        return self.D(self.diff.sample(z_shape) / self.scale)
-
-## Example: stand-in f=4 autoencoder on 16x16 images
-enc, dec = nn.Conv2d(3, 4, 4, stride=4), nn.ConvTranspose2d(4, 3, 4, stride=4)
-ldm = LDM(enc, dec, DDPM(lambda z, t: z, torch.linspace(1e-4, 0.02, 20)))
-print(ldm.loss(torch.randn(2, 3, 16, 16)).item() >= 0, ldm.sample((2, 4, 4, 4)).shape)
-## True torch.Size([2, 3, 16, 16])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1798,37 +1317,6 @@ h&\leftarrow h+\mathbf{g}_2\odot\text{MLP}\left((1+\mathbf{s}_2)\odot\text{LN}(h
 - $p$⬇️ → #tokens⬆️ → Gflops⬆️ at ~same #params.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class DiTBlock(nn.Module):
-    def __init__(self, d, heads=4):
-        super().__init__()
-        self.ln1 = nn.LayerNorm(d, elementwise_affine=False)   ## affine comes from the condition
-        self.ln2 = nn.LayerNorm(d, elementwise_affine=False)
-        self.attn = nn.MultiheadAttention(d, heads, batch_first=True)
-        self.mlp = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
-        self.ada = nn.Sequential(nn.SiLU(), nn.Linear(d, 6 * d))
-        nn.init.zeros_(self.ada[1].weight)                      ## "-Zero": gates = 0 -> block = identity
-        nn.init.zeros_(self.ada[1].bias)
-
-    def forward(self, h, cond):                                 ## h: (B,N,d) tokens; cond: (B,d) = e(t) + e(c)
-        b1, s1, g1, b2, s2, g2 = self.ada(cond)[:, None].chunk(6, dim=-1)
-        x = self.ln1(h) * (1 + s1) + b1
-        h = h + g1 * self.attn(x, x, x)[0]
-        return h + g2 * self.mlp(self.ln2(h) * (1 + s2) + b2)
-
-## Example: 16x16x4 latent, patch p=2 -> 64 tokens
-p, d = 2, 64
-z = torch.randn(2, 4, 16, 16)
-tokens = nn.Conv2d(4, d, p, stride=p)(z).flatten(2).transpose(1, 2)   ## patchify: (2, 64, d)
-print(DiTBlock(d)(tokens, torch.randn(2, d)).shape)                     ## torch.Size([2, 64, 64])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Which conditioning won?*
@@ -1859,33 +1347,6 @@ print(DiTBlock(d)(tokens, torch.randn(2, d)).shape)                     ## torch
     2. Concatenate Q, K, V of both streams → 1 attention → split back.
     3. adaLN modulation from $t$ + pooled text embedding.
     - SD3: CLIP-L, CLIP-G & T5-XXL text encoders. Rectified-flow objective ([Flow Matching](#flow-matching)). Up to 8B params.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class MMDiTAttention(nn.Module):
-    def __init__(self, d, heads=4):
-        super().__init__()
-        self.h = heads
-        self.qkv_img, self.qkv_txt = nn.Linear(d, 3 * d), nn.Linear(d, 3 * d)   ## separate weights per modality
-        self.out_img, self.out_txt = nn.Linear(d, d), nn.Linear(d, d)
-
-    def forward(self, x_img, x_txt):
-        N = x_img.shape[1]
-        qkv = torch.cat([self.qkv_img(x_img), self.qkv_txt(x_txt)], dim=1)     ## 1 joint sequence
-        q, k, v = (u.unflatten(-1, (self.h, -1)).transpose(1, 2) for u in qkv.chunk(3, dim=-1))
-        o = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).flatten(2) ## every token sees both
-        return self.out_img(o[:, :N]), self.out_txt(o[:, N:])                  ## split back per stream
-
-## Example: 64 image tokens + 77 text tokens
-a, b = MMDiTAttention(64)(torch.randn(2, 64, 64), torch.randn(2, 77, 64))
-print(a.shape, b.shape)   ## torch.Size([2, 64, 64]) torch.Size([2, 77, 64])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1928,34 +1389,6 @@ $$
 
 - Zero init ≠ zero gradient: $\partial\mathcal{Z}/\partial W$ = its input ≠ 0 → weights move after step 1.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import copy
-import torch
-import torch.nn as nn
-
-class ControlNetBlock(nn.Module):
-    def __init__(self, block, ch):
-        super().__init__()
-        self.base = block.requires_grad_(False)                   ## frozen original
-        self.copy = copy.deepcopy(block).requires_grad_(True)     ## trainable clone, same init
-        self.z_in, self.z_out = nn.Conv2d(ch, ch, 1), nn.Conv2d(ch, ch, 1)
-        for z in (self.z_in, self.z_out):
-            nn.init.zeros_(z.weight)                              ## zero conv -> starts as a no-op
-            nn.init.zeros_(z.bias)
-
-    def forward(self, x, c):                                      ## c: condition features, same shape as x
-        return self.base(x) + self.z_out(self.copy(x + self.z_in(c)))
-
-## Example: at init, output == frozen block's output exactly
-blk = nn.Conv2d(8, 8, 3, padding=1)
-cn = ControlNetBlock(blk, 8)
-x, c = torch.randn(2, 8, 16, 16), torch.randn(2, 8, 16, 16)
-print(torch.allclose(cn(x, c), blk(x)))   ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -2026,38 +1459,6 @@ $$
 5. Last terms do not depend on $\theta$ → $\mathcal{L}_\text{CFM}=\mathcal{L}_\text{FM}+C$ → same gradients.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class FlowMatching(nn.Module):
-    def __init__(self, v_model):
-        super().__init__()
-        self.v = v_model
-
-    def loss(self, x0, eps=None):
-        eps = torch.randn_like(x0) if eps is None else eps      ## None -> independent coupling
-        t = torch.rand(x0.shape[0], *[1] * (x0.dim() - 1))      ## t ~ U[0,1], broadcastable
-        xt = (1 - t) * x0 + t * eps                             ## straight line data -> noise
-        return F.mse_loss(self.v(xt, t.flatten()), eps - x0)    ## constant velocity along the line
-
-    @torch.no_grad()
-    def sample(self, eps, n_steps=10):
-        x, ts = eps, torch.linspace(1, 0, n_steps + 1)          ## t = 1: pure noise
-        for t, t_next in zip(ts[:-1], ts[1:]):
-            x = x + (t_next - t) * self.v(x, t.expand(x.shape[0]))   ## Euler, dt < 0
-        return x
-
-## Example: data = point mass at 3 -> exact v*(x, t) = (x - 3) / t
-fm = FlowMatching(lambda x, t: (x - 3) / t.view(-1, 1))
-print(fm.loss(torch.full((4, 2), 3.0)).item())        ## ≈ 0 (float error only): v* is exact here
-print(fm.sample(torch.randn(4, 2), n_steps=1))        ## all 3.0: straight paths -> 1 Euler step is exact
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Flow matching vs diffusion?*
@@ -2099,30 +1500,6 @@ Process:
 - Each rectification does not increase any convex transport cost.
 - Fully straight flow → 1 Euler step is exact.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses FlowMatching from above
-class Reflow:
-    def __init__(self, teacher, student):              ## both FlowMatching
-        self.teacher, self.student = teacher, student
-
-    def loss(self, n, shape, n_steps=50):
-        eps = torch.randn(n, *shape)
-        x0_hat = self.teacher.sample(eps, n_steps)     ## noise -> sample via teacher ODE
-        return self.student.loss(x0_hat, eps)          ## same FM loss on coupled pairs -> no crossing
-
-## Example
-teacher = FlowMatching(lambda x, t: (x - 3) / t.view(-1, 1))
-net = nn.Linear(3, 2)
-student = FlowMatching(lambda x, t: net(torch.cat([x, t.view(-1, 1)], dim=-1)))
-print(Reflow(teacher, student).loss(8, (2,)).item() >= 0)   ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

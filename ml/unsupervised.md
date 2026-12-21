@@ -79,40 +79,6 @@ Complexity: $O(mnkT)$ time, $O((m+k)n)$ memory.
 5. ⚠️ Converges to a **local** minimum only — nothing guarantees the global one.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class KMeans:
-    def __init__(self, k=3, n_iter=100, tol=1e-6, seed=0):
-        self.k, self.n_iter, self.tol, self.seed = k, n_iter, tol, seed
-        self.centroids = None
-
-    def fit(self, X):
-        rng = np.random.default_rng(self.seed)
-        ## naive init: k random distinct samples (see K-Means++ for the smart version)
-        self.centroids = X[rng.choice(len(X), self.k, replace=False)]
-        for _ in range(self.n_iter):
-            ## (m, 1, n) - (1, k, n) -> (m, k) squared distances
-            d = ((X[:, None, :] - self.centroids[None, :, :]) ** 2).sum(axis=2)
-            labels = d.argmin(axis=1)
-            new = np.array([X[labels == c].mean(axis=0) if (labels == c).any()
-                            else self.centroids[c] for c in range(self.k)])
-            if np.abs(new - self.centroids).max() < self.tol:   ## centroids stabilized
-                break
-            self.centroids = new
-        return self
-
-    def predict(self, X):
-        return ((X[:, None, :] - self.centroids[None, :, :]) ** 2).sum(axis=2).argmin(axis=1)
-
-## Example: two well-separated blobs
-X = np.array([[0.0, 0.0], [0.2, 0.1], [5.0, 5.0], [5.1, 4.9]])
-print(KMeans(k=2).fit(X).predict(X))  ## e.g. [0 0 1 1]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -269,59 +235,6 @@ Training (EM), maximizing $\sum_i\log P(\mathbf{x}_i)$:
     $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class GMM:
-    def __init__(self, k=2, n_iter=100, reg=1e-6, seed=0):
-        self.k, self.n_iter, self.reg, self.seed = k, n_iter, reg, seed
-        self.pi, self.mu, self.sigma = None, None, None
-
-    def _pdf(self, X):
-        ## multivariate normal density for every (sample, component) pair -> (m, k)
-        m, n = X.shape
-        out = np.empty((m, self.k))
-        for c in range(self.k):
-            d = X - self.mu[c]
-            inv = np.linalg.inv(self.sigma[c])
-            out[:, c] = np.exp(-0.5 * np.einsum('ij,jk,ik->i', d, inv, d)) / \
-                        np.sqrt((2 * np.pi) ** n * np.linalg.det(self.sigma[c]))
-        return out
-
-    def fit(self, X):
-        rng = np.random.default_rng(self.seed)
-        m, n = X.shape
-        self.pi = np.full(self.k, 1 / self.k)
-        self.mu = X[rng.choice(m, self.k, replace=False)]
-        ## reg on the diagonal stops a component from collapsing onto a single point
-        self.sigma = np.array([np.cov(X.T) + self.reg * np.eye(n)] * self.k)
-        for _ in range(self.n_iter):
-            w = self.pi * self._pdf(X)                    ## E-step: joint
-            gamma = w / w.sum(axis=1, keepdims=True)      ## E-step: normalize -> posterior
-            N = gamma.sum(axis=0)
-            self.pi = N / m                               ## M-step
-            self.mu = (gamma.T @ X) / N[:, None]
-            for c in range(self.k):
-                d = X - self.mu[c]
-                self.sigma[c] = (gamma[:, c] * d.T) @ d / N[c] + self.reg * np.eye(n)
-        return self
-
-    def predict_proba(self, X):
-        w = self.pi * self._pdf(X)
-        return w / w.sum(axis=1, keepdims=True)
-
-    def predict(self, X):
-        return self.predict_proba(X).argmax(axis=1)
-
-## Example
-rng = np.random.default_rng(0)
-X = np.vstack([rng.normal(0, 1, (100, 2)), rng.normal(6, 1, (100, 2))])
-print(np.unique(GMM(k=2).fit(X).predict(X)))  ## [0 1]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -473,53 +386,6 @@ $$
 
 Complexity: $O(m\log m)$ with a spatial index in low dims, $O(m^2)$ worst case. Memory $O(m)$ with on-demand neighbor queries ($O(m^2)$ if the full distance matrix is materialized, as in the snippet below).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class DBSCAN:
-    NOISE, UNVISITED = -1, 0
-
-    def __init__(self, eps=0.5, min_pts=5):
-        self.eps, self.min_pts = eps, min_pts
-        self.labels = None
-
-    def fit(self, X):
-        m = len(X)
-        ## O(m^2) distance matrix for clarity; real implementations use a spatial index
-        D = np.linalg.norm(X[:, None, :] - X[None, :, :], axis=2)
-        self.labels = np.full(m, self.UNVISITED)
-        cid = 0
-        for i in range(m):
-            if self.labels[i] != self.UNVISITED:
-                continue
-            nbrs = np.flatnonzero(D[i] <= self.eps)
-            if len(nbrs) < self.min_pts:
-                self.labels[i] = self.NOISE      ## may be reclaimed later as a border point
-                continue
-            cid += 1
-            self.labels[i] = cid
-            queue = list(nbrs)
-            while queue:                          ## BFS over density-connected core points
-                j = queue.pop()
-                if self.labels[j] == self.NOISE:
-                    self.labels[j] = cid          ## noise -> border of this cluster
-                if self.labels[j] != self.UNVISITED:
-                    continue
-                self.labels[j] = cid
-                j_nbrs = np.flatnonzero(D[j] <= self.eps)
-                if len(j_nbrs) >= self.min_pts:   ## only CORE points expand the cluster
-                    queue.extend(j_nbrs)
-        return self
-
-## Example: two concentric rings -> K-Means fails, DBSCAN doesn't
-t = np.linspace(0, 2 * np.pi, 60)
-X = np.vstack([np.c_[np.cos(t), np.sin(t)], np.c_[4 * np.cos(t), 4 * np.sin(t)]])
-print(len(set(DBSCAN(eps=0.5, min_pts=3).fit(X).labels) - {-1}))  ## 2
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -694,41 +560,6 @@ Complexity: $O(mn^2+n^3)$ via covariance eigendecomposition; $O(mn\min(m,n))$ vi
 *Why is centering mandatory?*
 - Without it, $\frac{1}{m-1}X^TX$ is the second-moment matrix, not the covariance → PC1 collapses toward the direction of the MEAN vector instead of the direction of maximum spread.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class PCA:
-    def __init__(self, k=2):
-        self.k = k
-        self.mean, self.components, self.explained_variance_ratio = None, None, None
-
-    def fit(self, X):
-        self.mean = X.mean(axis=0)
-        Xc = X - self.mean                       ## centering is NOT optional
-        ## SVD of the centered data == eigendecomposition of its covariance, but stabler
-        U, S, Vt = np.linalg.svd(Xc, full_matrices=False)
-        var = S ** 2 / (len(X) - 1)              ## eigenvalues of the covariance matrix
-        self.explained_variance_ratio = var[:self.k] / var.sum()
-        self.components = Vt[:self.k]            ## (k, n) rows = principal directions
-        return self
-
-    def transform(self, X):
-        return (X - self.mean) @ self.components.T
-
-    def inverse_transform(self, Z):
-        return Z @ self.components + self.mean
-
-## Example: 2D data on a line -> 1 component explains ~everything
-rng = np.random.default_rng(0)
-t = rng.normal(size=200)
-X = np.c_[t, 2 * t + 0.01 * rng.normal(size=200)]
-p = PCA(k=1).fit(X)
-print(np.round(p.explained_variance_ratio, 4))  ## [~1.0]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1465,38 +1296,6 @@ $$
 - → Any superset of an infrequent itemset is infrequent → never generate it.
 - Valid because support is **anti-monotone**: adding an item can only shrink the matching transaction set.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-from itertools import combinations
-
-def apriori(transactions, minsup):
-    """Return {frozenset(itemset): support} for all frequent itemsets."""
-    n = len(transactions)
-    transactions = [frozenset(t) for t in transactions]
-    items = {frozenset([i]) for t in transactions for i in t}
-    freq, k_sets = {}, items
-    while k_sets:
-        ## one DB scan per level -- the main cost of Apriori
-        counts = {c: sum(c <= t for t in transactions) for c in k_sets}
-        level = {c: v / n for c, v in counts.items() if v / n >= minsup}
-        if not level:
-            break
-        freq.update(level)
-        prev, k = set(level), len(next(iter(level))) + 1
-        ## join step: union pairs, then PRUNE any candidate with an infrequent subset
-        k_sets = {a | b for a in prev for b in prev if len(a | b) == k
-                  and all(frozenset(s) in prev for s in combinations(a | b, k - 1))}
-    return freq
-
-## Example
-T = [["milk", "bread"], ["milk", "bread", "eggs"], ["bread"], ["milk", "bread", "eggs"]]
-f = apriori(T, minsup=0.5)
-print(sorted((sorted(k), round(v, 2)) for k, v in f.items()))
-## [(['bread'], 1.0), (['bread', 'milk'], 0.75), (['eggs'], 0.5), ...]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

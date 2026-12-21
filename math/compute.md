@@ -73,36 +73,6 @@ $$
 - Multi-tape → single-tape simulation: $t$ steps → $O(t^2)$ steps.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-from collections import defaultdict
-
-class TuringMachine:
-    def __init__(self, delta, start="A", halt="H", blank=0):
-        self.delta = delta  ## (state, symbol) -> (write, move, next_state)
-        self.start, self.halt, self.blank = start, halt, blank
-
-    def run(self, max_steps):
-        ## sparse tape: unbounded both ways, finitely many non-blank cells
-        tape = defaultdict(lambda: self.blank)
-        state, head, steps = self.start, 0, 0
-        while state != self.halt:
-            if steps == max_steps:
-                return None  ## halting is undecidable -> a step cap is the only safe stop
-            write, move, state = self.delta[(state, tape[head])]
-            tape[head] = write
-            head += 1 if move == "R" else -1
-            steps += 1
-        return steps, sum(v != self.blank for v in tape.values())
-
-## Example: 2-state busy beaver champion
-bb2 = {("A", 0): (1, "R", "B"), ("A", 1): (1, "L", "B"),
-       ("B", 0): (1, "L", "A"), ("B", 1): (1, "R", "H")}
-print(TuringMachine(bb2).run(max_steps=100))  ## (6, 4): halts after 6 steps with 4 ones
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why a tape & not RAM?*
@@ -1147,33 +1117,6 @@ $$
 - Range ≈ $[0,1+\varepsilon]$; $\varepsilon$ ← compressor imperfection.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import zlib
-
-class NCD:
-    def __init__(self, level=9):
-        self.level = level
-
-    def Z(self, b):
-        ## compressed length = computable upper bound on K (plus format overhead)
-        return len(zlib.compress(b, self.level))
-
-    def __call__(self, x, y):
-        zx, zy, zxy = self.Z(x), self.Z(y), self.Z(x + y)
-        ## shared structure -> x+y compresses almost as well as the larger part alone
-        return (zxy - min(zx, zy)) / max(zx, zy)
-
-## Example
-a = b"the quick brown fox jumps over the lazy dog. " * 20
-b = b"the quick brown fox jumps over the lazy cat. " * 20
-c = bytes(range(256)) * 4
-ncd = NCD()
-print(ncd(a, b) < ncd(a, c))  ## True: a & b share structure, a & c do not
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1257,34 +1200,6 @@ $$
 6. Bound holds for all $n$ → the infinite sum is finite.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-from itertools import product
-
-class SolomonoffToy:
-    ## Hypotheses: "repeat pattern q forever", 1 <= |q| <= max_len
-    ## Prefix-free code for q: |q| in unary (|q|+1 bits) + q itself -> 2|q|+1 bits
-    def __init__(self, max_len=6):
-        self.hyps = ["".join(q) for n in range(1, max_len + 1) for q in product("01", repeat=n)]
-
-    def weight(self, q):
-        return 2.0 ** -(2 * len(q) + 1)  ## Occam prior 2^{-code length}
-
-    def predict(self, x):
-        ## P(next bit = 1 | x): weighted vote of hypotheses consistent with x
-        votes = {"0": 0.0, "1": 0.0}
-        for q in self.hyps:
-            out = (q * (len(x) // len(q) + 2))[: len(x) + 1]
-            if out[:-1] == x:  ## deterministic hypothesis: likelihood 1 if consistent, else 0
-                votes[out[-1]] += self.weight(q)
-        return votes["1"] / (votes["0"] + votes["1"])
-
-## Example
-print(round(SolomonoffToy().predict("0101"), 3))  ## 0.021: short "01" dominates, longer patterns keep a small vote
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is it uncomputable?*
@@ -1343,48 +1258,6 @@ $$
 - Ignores the constant overhead of simulating programs on $U$.
 - Kt complexity: $Kt(x)=\min_p\{|p|+\log t(p,x)\}$ = the cost that Levin search optimizes. $t(p,x)$: steps for $p$ to output $x$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-from itertools import product
-
-class LevinSearch:
-    def __init__(self, run, check):
-        self.run, self.check = run, check  ## run(p, budget) -> output, or None if no halt within budget
-
-    def __call__(self, max_phase=20):
-        for i in range(1, max_phase + 1):
-            for n in range(1, i + 1):
-                for bits in product("01", repeat=n):
-                    p = "".join(bits)
-                    out = self.run(p, budget=2 ** (i - n))  ## time share 2^{i-|p|}
-                    if out is not None and self.check(out):
-                        return p, out, i
-        return None
-
-## Toy language: '0' -> x+=1, '10' -> x*=2, '11' -> halt; 1 instruction = 1 step
-## Valid programs match (0|10)*11 -> prefix-free; other strings are rejected
-def run(p, budget):
-    x, k, steps = 0, 0, 0
-    while k < len(p):
-        if steps == budget:
-            return None
-        if p[k] == "0":
-            x, k = x + 1, k + 1
-        elif p[k:k + 2] == "10":
-            x, k = 2 * x, k + 2
-        elif p[k:k + 2] == "11":
-            return x if k + 2 == len(p) else None  ## halt must be the last instruction
-        else:
-            return None
-        steps += 1
-    return None
-
-## Example: find a program that outputs 6
-print(LevinSearch(run, check=lambda x: x == 6)())  ## ('0001011', 6, 10): 1+1+1, *2, halt
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

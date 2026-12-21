@@ -203,36 +203,6 @@ ResNet stem: $224\times224\times3$ input, 64 filters, $k=7$, $s=2$, $p=3$, ❌bi
 - #MACs $=9{,}408\cdot112^2\approx118$M.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class Conv2d(nn.Module):
-    def __init__(self, c_in, c_out, k, s=1, p=0):
-        super().__init__()
-        self.K = nn.Parameter(torch.randn(c_out, c_in, k, k) * (c_in * k * k) ** -0.5)
-        self.b = nn.Parameter(torch.zeros(c_out))
-        self.k, self.s, self.p = k, s, p
-
-    def forward(self, x):
-        B, _, H, W = x.shape
-        Ho = (H + 2 * self.p - self.k) // self.s + 1
-        Wo = (W + 2 * self.p - self.k) // self.s + 1
-        ## im2col: each k x k x C_in patch -> 1 column, ordered (c, u, v)
-        cols = F.unfold(x, self.k, padding=self.p, stride=self.s)   ## (B, C_in*k*k, Ho*Wo)
-        ## same filters dotted w/ every patch = weight sharing
-        y = self.K.flatten(1) @ cols + self.b[:, None]               ## (B, C_out, Ho*Wo)
-        return y.view(B, -1, Ho, Wo)
-
-## Example
-x = torch.randn(2, 3, 8, 8)
-print(Conv2d(3, 4, k=3, s=2, p=1)(x).shape)  ## torch.Size([2, 4, 4, 4])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Convolution or cross-correlation?*
@@ -303,33 +273,6 @@ $$
 - Same 27 weights per in-out channel pair in both cases.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class DilatedConv2d(nn.Module):
-    def __init__(self, c_in, c_out, k, d):
-        super().__init__()
-        self.K = nn.Parameter(torch.randn(c_out, c_in, k, k) * (c_in * k * k) ** -0.5)
-        self.d = d
-
-    def forward(self, x):
-        k, d = self.K.shape[-1], self.d
-        k_eff = d * (k - 1) + 1
-        ## insert d-1 zeros between taps -> wider kernel, same #params
-        K = self.K.new_zeros(*self.K.shape[:2], k_eff, k_eff)
-        K[..., ::d, ::d] = self.K
-        return F.conv2d(x, K, padding=k_eff // 2)  ## "same" size for odd k
-
-## Example
-x = torch.randn(1, 2, 9, 9)
-print(DilatedConv2d(2, 4, k=3, d=2)(x).shape)  ## torch.Size([1, 4, 9, 9]), 5x5 span
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Dilation vs stride vs pooling for a larger RF?*
@@ -368,27 +311,6 @@ $$
 
 Cost: $C_{in}C_{out}HW$ MACs → $k^2$× cheaper than a $k\times k$ conv w/ the same channels.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class PointwiseConv(nn.Module):
-    def __init__(self, c_in, c_out):
-        super().__init__()
-        self.K = nn.Parameter(torch.randn(c_out, c_in) * c_in ** -0.5)
-
-    def forward(self, x):
-        ## same C_in -> C_out linear map at every (h, w); no spatial mixing
-        return torch.einsum("oc,bchw->bohw", self.K, x)
-
-## Example
-x = torch.randn(2, 8, 5, 5)
-print(PointwiseConv(8, 3)(x).shape)  ## torch.Size([2, 3, 5, 5])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -439,33 +361,6 @@ $$
 - $G=1$ → standard conv.
 - $G=C_{in}=C_{out}$ → depthwise conv.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class GroupedConv2d(nn.Module):
-    def __init__(self, c_in, c_out, k, G):
-        super().__init__()
-        assert c_in % G == 0 and c_out % G == 0
-        self.K = nn.Parameter(torch.randn(c_out, c_in // G, k, k) * (c_in // G * k * k) ** -0.5)
-        self.G = G
-
-    def forward(self, x):
-        xs = x.chunk(self.G, dim=1)       ## G input slices of C_in/G channels
-        Ks = self.K.chunk(self.G, dim=0)  ## G filter banks of C_out/G filters
-        ## group g sees only its own slice -> no cross-group mixing
-        ys = [F.conv2d(xg, Kg, padding=Kg.shape[-1] // 2) for xg, Kg in zip(xs, Ks)]
-        return torch.cat(ys, dim=1)
-
-## Example
-x = torch.randn(2, 8, 6, 6)
-print(GroupedConv2d(8, 4, k=3, G=2)(x).shape)  ## torch.Size([2, 4, 6, 6])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -531,28 +426,6 @@ $$
 $k=3$, $C_{out}=256$: ratio $=1/256+1/9\approx0.115$ → ~8.7× fewer MACs.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses GroupedConv2d & PointwiseConv from above
-class DepthwiseSeparableConv(nn.Module):
-    def __init__(self, c_in, c_out, k=3):
-        super().__init__()
-        self.dw = GroupedConv2d(c_in, c_in, k, G=c_in)  ## G = C_in -> 1 filter per channel
-        self.pw = PointwiseConv(c_in, c_out)            ## all channel mixing happens here
-
-    def forward(self, x):
-        return self.pw(self.dw(x))
-
-## Example
-x = torch.randn(2, 8, 6, 6)
-print(DepthwiseSeparableConv(8, 16)(x).shape)  ## torch.Size([2, 16, 6, 6])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -612,36 +485,6 @@ $$
 - Conv w/ matrix $M$ maps $\mathbb{R}^a\to\mathbb{R}^b$. Transposed conv uses $M^T$: $\mathbb{R}^b\to\mathbb{R}^a$. It restores the shape, ❌the values.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class ConvTranspose2d(nn.Module):
-    def __init__(self, c_in, c_out, k, s=1, p=0):
-        super().__init__()
-        self.K = nn.Parameter(torch.randn(c_in, c_out, k, k) * (c_in * k * k) ** -0.5)
-        self.b = nn.Parameter(torch.zeros(c_out))
-        self.k, self.s, self.p = k, s, p
-
-    def forward(self, x):
-        B, _, H, W = x.shape
-        k, s, p = self.k, self.s, self.p
-        ## each input pixel paints a (C_out, k, k) patch scaled by its values
-        cols = torch.einsum("bchw,coij->boijhw", x, self.K)  ## (B, C_out, k, k, H, W)
-        cols = cols.reshape(B, -1, H * W)                   ## (B, C_out*k*k, H*W)
-        Ho, Wo = (H - 1) * s + k, (W - 1) * s + k           ## size before cropping
-        y = F.fold(cols, (Ho, Wo), k, stride=s)             ## overlap-add patches at (s*h, s*w)
-        return y[..., p:Ho - p, p:Wo - p] + self.b[:, None, None]  ## crop p per border, add bias
-
-## Example
-x = torch.randn(1, 4, 4, 4)
-print(ConvTranspose2d(4, 2, k=4, s=2, p=1)(x).shape)  ## torch.Size([1, 2, 8, 8]): 2x upsample
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why checkerboard artifacts?*
@@ -696,28 +539,6 @@ $$\begin{align*}
 - Avg: grad spreads equally over the window.
 - Overlapping windows ($s<k$) → contributions sum.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class Pool2d(nn.Module):
-    def __init__(self, k, s=None, mode="max"):
-        super().__init__()
-        self.k, self.s, self.mode = k, s or k, mode
-
-    def forward(self, x):
-        ## (B, C, Ho, Wo, k, k): windows taken per channel -> channels never mix
-        win = x.unfold(2, self.k, self.s).unfold(3, self.k, self.s)
-        return win.amax(dim=(-2, -1)) if self.mode == "max" else win.mean(dim=(-2, -1))
-
-## Example
-x = torch.randn(2, 3, 8, 8)
-print(Pool2d(2)(x).shape)  ## torch.Size([2, 3, 4, 4])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -813,25 +634,6 @@ j_l&=j_{l-1}\,s_l
 4. Stride $s_l$ → adjacent layer-$l$ units are $s_l$ layer-$(l-1)$ positions apart → $j_l=j_{l-1}s_l$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-class ReceptiveField:
-    def __call__(self, layers):
-        ## layers: list of (k, s, d)
-        r, j = 1, 1  ## RF size, jump
-        for k, s, d in layers:
-            r += d * (k - 1) * j  ## grows by effective kernel span x current jump
-            j *= s                ## stride compounds for all later layers
-        return r, j
-
-## Example
-rf = ReceptiveField()
-print(rf([(3, 1, 1)] * 3))                     ## (7, 1): three 3x3 = one 7x7
-print(rf([(7, 2, 1), (3, 2, 1), (3, 1, 1)]))   ## (19, 4): ResNet-like stem + 1 conv
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Theoretical vs effective RF?*
@@ -868,35 +670,6 @@ print(rf([(7, 2, 1), (3, 2, 1), (3, 1, 1)]))   ## (19, 4): ResNet-like stem + 1 
     5. C5: 120 maps, 5×5 conv → 1×1.
     6. F6: 84 units → 10 RBF output units.
     - Scaled tanh activations. Trainable subsampling: sum × coeff + bias → sigmoid.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class LeNet5(nn.Module):
-    ## modern simplification: avg pool, full C3, linear output (paper: trainable subsampling, partial C3, RBF)
-    def __init__(self, n_classes=10):
-        super().__init__()
-        self.features = nn.Sequential(
-            nn.Conv2d(1, 6, 5), nn.Tanh(), nn.AvgPool2d(2),   ## 32 -> 28 -> 14
-            nn.Conv2d(6, 16, 5), nn.Tanh(), nn.AvgPool2d(2),  ## 14 -> 10 -> 5
-        )
-        self.head = nn.Sequential(
-            nn.Flatten(),
-            nn.Linear(16 * 5 * 5, 120), nn.Tanh(),            ## = C5 (5x5 conv on a 5x5 map)
-            nn.Linear(120, 84), nn.Tanh(),
-            nn.Linear(84, n_classes),
-        )
-
-    def forward(self, x):
-        return self.head(self.features(x))
-
-## Example
-print(LeNet5()(torch.randn(2, 1, 32, 32)).shape)  ## torch.Size([2, 10]), ~61.7K params
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -962,40 +735,6 @@ print(LeNet5()(torch.randn(2, 1, 32, 32)).shape)  ## torch.Size([2, 10]), ~61.7K
     3. Head: FC 4096 → FC 4096 → FC 1000.
     - ILSVRC-2014: 2nd in classification, 1st in localization.
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class VGG(nn.Module):
-    CFG16 = [64, 64, "M", 128, 128, "M", 256, 256, 256, "M", 512, 512, 512, "M", 512, 512, 512, "M"]
-
-    def __init__(self, cfg, n_classes=1000):
-        super().__init__()
-        layers, c = [], 3
-        for v in cfg:
-            if v == "M":
-                layers.append(nn.MaxPool2d(2))                         ## halve H, W
-            else:
-                layers += [nn.Conv2d(c, v, 3, padding=1), nn.ReLU()]  ## 3x3 only, size-preserving
-                c = v
-        self.features = nn.Sequential(*layers)
-        self.head = nn.Sequential(
-            nn.AdaptiveAvgPool2d(7), nn.Flatten(),                   ## 7x7 at 224 input
-            nn.Linear(c * 7 * 7, 4096), nn.ReLU(), nn.Dropout(),
-            nn.Linear(4096, 4096), nn.ReLU(), nn.Dropout(),
-            nn.Linear(4096, n_classes),
-        )
-
-    def forward(self, x):
-        return self.head(self.features(x))
-
-## Example: tiny config; VGG(VGG.CFG16) is VGG-16
-print(VGG([8, "M", 16, "M"], n_classes=10)(torch.randn(2, 3, 32, 32)).shape)  ## torch.Size([2, 10])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why stack 3×3 instead of one 7×7?*
@@ -1036,31 +775,6 @@ print(VGG([8, "M", 16, "M"], n_classes=10)(torch.randn(2, 3, 32, 32)).shape)  ##
 - 1×1 reduce to 16 first: $192\cdot16\cdot784+25\cdot16\cdot32\cdot784\approx2.4\text{M}+10.0\text{M}=12.4$M MACs.
 - → ~10× fewer.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class InceptionModule(nn.Module):
-    def __init__(self, c_in, c1, c3r, c3, c5r, c5, cp):
-        super().__init__()
-        conv = lambda i, o, k: nn.Sequential(nn.Conv2d(i, o, k, padding=k // 2), nn.ReLU())
-        self.b1 = conv(c_in, c1, 1)
-        self.b3 = nn.Sequential(conv(c_in, c3r, 1), conv(c3r, c3, 3))  ## 1x1 reduce -> cheap 3x3
-        self.b5 = nn.Sequential(conv(c_in, c5r, 1), conv(c5r, c5, 5))  ## 1x1 reduce -> cheap 5x5
-        self.bp = nn.Sequential(nn.MaxPool2d(3, 1, 1), conv(c_in, cp, 1))
-
-    def forward(self, x):
-        ## parallel multi-scale branches, same H, W -> concat on channels
-        return torch.cat([self.b1(x), self.b3(x), self.b5(x), self.bp(x)], dim=1)
-
-## Example: inception (3a)
-x = torch.randn(1, 192, 28, 28)
-print(InceptionModule(192, 64, 96, 128, 16, 32, 32)(x).shape)  ## torch.Size([1, 256, 28, 28])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1119,53 +833,6 @@ Depth configs (blocks per stage):
 - ResNet-152: bottleneck, [3, 8, 36, 3].
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class BasicBlock(nn.Module):
-    expansion = 1
-
-    def __init__(self, c_in, c, s=1):
-        super().__init__()
-        self.f = nn.Sequential(
-            nn.Conv2d(c_in, c, 3, s, 1, bias=False), nn.BatchNorm2d(c), nn.ReLU(),
-            nn.Conv2d(c, c, 3, 1, 1, bias=False), nn.BatchNorm2d(c),
-        )
-        ## projection only when the shape changes; identity otherwise
-        self.short = nn.Identity() if s == 1 and c_in == c else nn.Sequential(
-            nn.Conv2d(c_in, c, 1, s, bias=False), nn.BatchNorm2d(c))
-
-    def forward(self, x):
-        return F.relu(self.f(x) + self.short(x))  ## ReLU after the add (original ResNet)
-
-class ResNet(nn.Module):
-    def __init__(self, block, layers, n_classes=1000):
-        super().__init__()
-        self.stem = nn.Sequential(
-            nn.Conv2d(3, 64, 7, 2, 3, bias=False), nn.BatchNorm2d(64), nn.ReLU(),
-            nn.MaxPool2d(3, 2, 1))                                  ## H -> H/4
-        blocks, c_in = [], 64
-        for i, n in enumerate(layers):
-            c = 64 * 2 ** i
-            for b in range(n):
-                s = 2 if i > 0 and b == 0 else 1                    ## downsample at stage entry (not stage 1)
-                blocks.append(block(c_in, c, s))
-                c_in = c * block.expansion
-        self.stages = nn.Sequential(*blocks)
-        self.head = nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(c_in, n_classes))
-
-    def forward(self, x):
-        return self.head(self.stages(self.stem(x)))
-
-## Example: ResNet-18
-print(ResNet(BasicBlock, [2, 2, 2, 2], 10)(torch.randn(2, 3, 64, 64)).shape)  ## torch.Size([2, 10])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does it work?*
@@ -1209,35 +876,6 @@ Params per block (in & out width shown):
 - → Same cost, 4× wider in/out.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-## Reuses ResNet from above
-class Bottleneck(nn.Module):
-    expansion = 4
-
-    def __init__(self, c_in, c, s=1):
-        super().__init__()
-        self.f = nn.Sequential(
-            nn.Conv2d(c_in, c, 1, bias=False), nn.BatchNorm2d(c), nn.ReLU(),            ## reduce
-            nn.Conv2d(c, c, 3, s, 1, bias=False), nn.BatchNorm2d(c), nn.ReLU(),         ## stride here = "v1.5"
-            nn.Conv2d(c, 4 * c, 1, bias=False), nn.BatchNorm2d(4 * c),                  ## expand
-        )
-        self.short = nn.Identity() if s == 1 and c_in == 4 * c else nn.Sequential(
-            nn.Conv2d(c_in, 4 * c, 1, s, bias=False), nn.BatchNorm2d(4 * c))
-
-    def forward(self, x):
-        return F.relu(self.f(x) + self.short(x))
-
-## Example: ResNet-50
-print(ResNet(Bottleneck, [3, 4, 6, 3], 10)(torch.randn(2, 3, 64, 64)).shape)  ## torch.Size([2, 10])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Where does the stride go?*
@@ -1278,28 +916,6 @@ $$
 - The $\frac{\partial\mathcal{L}}{\partial\mathbf{x}_L}\cdot I$ term reaches every earlier block directly.
 - The second term is unlikely to be exactly $-I$ for all samples → grad rarely cancels.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class PreActBlock(nn.Module):
-    def __init__(self, c):
-        super().__init__()
-        self.f = nn.Sequential(
-            nn.BatchNorm2d(c), nn.ReLU(), nn.Conv2d(c, c, 3, padding=1, bias=False),
-            nn.BatchNorm2d(c), nn.ReLU(), nn.Conv2d(c, c, 3, padding=1, bias=False),
-        )
-
-    def forward(self, x):
-        return x + self.f(x)  ## nothing after the add -> clean identity path
-
-## Example
-print(PreActBlock(8)(torch.randn(2, 8, 6, 6)).shape)  ## torch.Size([2, 8, 6, 6])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1372,31 +988,6 @@ $$
 3. The middle 3×3 of path $g$ reads only slice $g$ → grouped conv w/ $G$ groups.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class ResNeXtBlock(nn.Module):
-    def __init__(self, c_in, c_mid, c_out, G=32):
-        super().__init__()
-        self.f = nn.Sequential(
-            nn.Conv2d(c_in, c_mid, 1, bias=False), nn.BatchNorm2d(c_mid), nn.ReLU(),
-            ## G parallel paths == grouped conv (see GroupedConv2d above)
-            nn.Conv2d(c_mid, c_mid, 3, padding=1, groups=G, bias=False), nn.BatchNorm2d(c_mid), nn.ReLU(),
-            nn.Conv2d(c_mid, c_out, 1, bias=False), nn.BatchNorm2d(c_out),
-        )
-
-    def forward(self, x):
-        return F.relu(x + self.f(x))
-
-## Example: ResNeXt-50 (32x4d) stage-1 block
-print(ResNeXtBlock(256, 128, 256)(torch.randn(1, 256, 8, 8)).shape)  ## torch.Size([1, 256, 8, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1439,38 +1030,6 @@ $$
 - $[\cdot]$: Channel concat.
 - Input channels of layer $l$: $\kappa_0+\kappa(l-1)$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class DenseLayer(nn.Module):
-    def __init__(self, c_in, kappa):
-        super().__init__()
-        self.f = nn.Sequential(
-            nn.BatchNorm2d(c_in), nn.ReLU(), nn.Conv2d(c_in, 4 * kappa, 1, bias=False),         ## bottleneck
-            nn.BatchNorm2d(4 * kappa), nn.ReLU(), nn.Conv2d(4 * kappa, kappa, 3, padding=1, bias=False),
-        )
-
-    def forward(self, x):
-        return self.f(x)
-
-class DenseBlock(nn.Module):
-    def __init__(self, c0, kappa, n_layers):
-        super().__init__()
-        self.layers = nn.ModuleList(DenseLayer(c0 + i * kappa, kappa) for i in range(n_layers))
-
-    def forward(self, x):
-        for layer in self.layers:
-            x = torch.cat([x, layer(x)], dim=1)  ## append kappa new maps; keep all old ones
-        return x
-
-## Example
-print(DenseBlock(16, kappa=8, n_layers=4)(torch.randn(2, 16, 6, 6)).shape)  ## torch.Size([2, 48, 6, 6])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1520,27 +1079,6 @@ Y_{c,h,w}&=a_c\,X_{c,h,w}
 
 - $\sigma$: Sigmoid.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class SEBlock(nn.Module):
-    def __init__(self, c, r=16):
-        super().__init__()
-        self.fc = nn.Sequential(nn.Linear(c, c // r), nn.ReLU(), nn.Linear(c // r, c), nn.Sigmoid())
-
-    def forward(self, x):
-        z = x.mean(dim=(2, 3))             ## squeeze: global context per channel
-        a = self.fc(z)[:, :, None, None]   ## excite: per-channel gate in (0, 1)
-        return x * a                       ## rescale channels
-
-## Example
-print(SEBlock(32)(torch.randn(2, 32, 6, 6)).shape)  ## torch.Size([2, 32, 6, 6])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1645,32 +1183,6 @@ $$
 MobileNetV2 (1.0, 224): 3.4M params, 300M MACs, 72.0% ImageNet top-1.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class InvertedResidual(nn.Module):
-    def __init__(self, c_in, c_out, s=1, t=6):
-        super().__init__()
-        c_mid = t * c_in
-        self.use_res = s == 1 and c_in == c_out
-        self.f = nn.Sequential(
-            nn.Conv2d(c_in, c_mid, 1, bias=False), nn.BatchNorm2d(c_mid), nn.ReLU6(),            ## expand
-            nn.Conv2d(c_mid, c_mid, 3, s, 1, groups=c_mid, bias=False), nn.BatchNorm2d(c_mid), nn.ReLU6(),  ## depthwise
-            nn.Conv2d(c_mid, c_out, 1, bias=False), nn.BatchNorm2d(c_out),                        ## linear projection
-        )
-
-    def forward(self, x):
-        return x + self.f(x) if self.use_res else self.f(x)
-
-## Example
-print(InvertedResidual(16, 16)(torch.randn(2, 16, 8, 8)).shape)       ## torch.Size([2, 16, 8, 8])
-print(InvertedResidual(16, 24, s=2)(torch.randn(2, 16, 8, 8)).shape)  ## torch.Size([2, 24, 4, 4])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why expand before the depthwise conv?*
@@ -1753,28 +1265,6 @@ $$
 - $q\in\{0,\dots,C/G-1\}$: Idx within the group.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class ChannelShuffle(nn.Module):
-    def __init__(self, G):
-        super().__init__()
-        self.G = G
-
-    def forward(self, x):
-        B, C, H, W = x.shape
-        ## (G, C/G) -> (C/G, G): each next-layer group now mixes channels from every old group
-        return x.view(B, self.G, C // self.G, H, W).transpose(1, 2).reshape(B, C, H, W)
-
-## Example: 6 channels, 2 groups
-x = torch.arange(6.0).view(1, 6, 1, 1)
-print(ChannelShuffle(2)(x).flatten())  ## tensor([0., 3., 1., 4., 2., 5.])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1832,25 +1322,6 @@ $$
 5. → $(\alpha\beta^2\gamma^2)^\phi\approx2^\phi$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-class CompoundScaling:
-    def __init__(self, alpha=1.2, beta=1.1, gamma=1.15, base_res=224):
-        self.a, self.b, self.g, self.res = alpha, beta, gamma, base_res
-
-    def __call__(self, phi):
-        m_d, m_w, m_r = self.a ** phi, self.b ** phi, self.g ** phi
-        flops = m_d * m_w ** 2 * m_r ** 2  ## ~= 2 ** phi by construction
-        return round(m_d, 2), round(m_w, 2), round(self.res * m_r), round(flops, 2)
-
-## Example
-print(CompoundScaling()(1))  ## (1.2, 1.1, 258, 1.92)
-print(CompoundScaling()(3))  ## (1.73, 1.33, 341, 7.08)
-## released B1-B7 use rounded, hand-set resolutions (240, 260, 300, 380, 456, 528, 600)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why the constraint $\alpha\beta^2\gamma^2\approx2$?*
@@ -1903,32 +1374,6 @@ $$
 
 - Stochastic depth on the branch during training.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class ConvNeXtBlock(nn.Module):
-    def __init__(self, c):
-        super().__init__()
-        self.dw = nn.Conv2d(c, c, 7, padding=3, groups=c)  ## 7x7 depthwise: spatial mixing only
-        self.norm = nn.LayerNorm(c)                        ## LN over channels (channels-last)
-        self.pw1 = nn.Linear(c, 4 * c)                     ## 1x1 conv == Linear on channels-last
-        self.pw2 = nn.Linear(4 * c, c)
-        self.gamma = nn.Parameter(1e-6 * torch.ones(c))    ## layer scale: branch starts ~0
-
-    def forward(self, x):                                  ## x: (B, C, H, W)
-        h = self.dw(x).permute(0, 2, 3, 1)                 ## -> (B, H, W, C)
-        h = self.pw2(F.gelu(self.pw1(self.norm(h))))       ## inverted bottleneck = Transformer FFN
-        return x + (self.gamma * h).permute(0, 3, 1, 2)  ## stochastic depth (DropPath) omitted
-
-## Example
-print(ConvNeXtBlock(16)(torch.randn(2, 16, 8, 8)).shape)  ## torch.Size([2, 16, 8, 8])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

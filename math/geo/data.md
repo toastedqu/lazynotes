@@ -328,32 +328,6 @@ Properties:
     - Neighborhoods overlap → dependence → pooling is an independence approximation.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class MLEDimension:
-    def __init__(self, k=10):
-        self.k = k
-
-    def __call__(self, X):
-        sq = (X ** 2).sum(1)
-        dist = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0))
-        T = np.sort(dist, axis=1)[:, 1:self.k + 1]   ## col 0 of the sort = the point itself
-        logs = np.log(T[:, -1:] / T[:, :-1])          ## log(r_ik / r_ij), j = 1..k-1 -> (m, k-1)
-        local = 1.0 / logs.mean(1)                    ## Levina-Bickel local estimate
-        pooled = 1.0 / logs.mean()                    ## MacKay-Ghahramani: average inverses, then invert
-        return local, pooled
-
-## Example: uniform 2-D square, linearly embedded in R^10
-rng = np.random.default_rng(0)
-X = rng.random((1000, 2)) @ rng.standard_normal((2, 10))
-local, d = MLEDimension(k=10)(X)
-print(local.shape, round(d, 1))  ## (1000,) and a value close to 2
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *How to choose $k$?*
@@ -412,36 +386,6 @@ $$
 4. $\mu^d=r_2^d/r_1^d=1+\Delta v_2/\Delta v_1$ → $P(\mu>u)=P(\Delta v_2/\Delta v_1>u^d-1)=u^{-d}$.
 5. → $F(\mu)=1-\mu^{-d}$ → $-\log(1-F)=d\log\mu$: a line through the origin w/ slope $d$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class TwoNN:
-    def __init__(self, discard=0.1):
-        self.discard = discard  ## drop the largest mu: heavy Pareto tail destabilizes the fit
-
-    def __call__(self, X):
-        sq = (X ** 2).sum(1)
-        dist = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0))
-        r = np.sort(dist, axis=1)[:, 1:3]             ## r1, r2 per point (col 0 = self)
-        mu = np.sort(r[:, 1] / r[:, 0])
-        m = len(mu)
-        F = np.arange(1, m + 1) / m                   ## empirical CDF
-        keep = int(m * (1 - self.discard))            ## also removes F = 1 -> log(0)
-        x, y = np.log(mu[:keep]), -np.log(1 - F[:keep])
-        d_fit = (x @ y) / (x @ x)                     ## least squares line through the origin
-        d_mle = m / np.log(mu).sum()                  ## Pareto MLE on all points
-        return d_fit, d_mle
-
-## Example: Swiss roll = 2-D manifold in R^3
-rng = np.random.default_rng(0)
-t = 1.5 * np.pi * (1 + 2 * rng.random(2000))
-X = np.c_[t * np.cos(t), 21 * rng.random(2000), t * np.sin(t)]
-print(TwoNN()(X))  ## both values close to 2
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -671,42 +615,6 @@ $$
 5. Best rank-$d$ PSD fit of $B$ in Frobenius norm (Eckart–Young) → top-$d$ eigenpairs → $Y=V_d(\Lambda_d^+)^{1/2}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-from scipy.sparse.csgraph import shortest_path
-
-class Isomap:
-    def __init__(self, k=10, d=2):
-        self.k, self.d = k, d
-
-    def fit_transform(self, X):
-        m = len(X)
-        sq = (X ** 2).sum(1)
-        dist = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0))
-        ## 1. kNN graph: Euclidean edges to the k nearest points only (0 = no edge)
-        nn = np.argsort(dist, axis=1)[:, 1:self.k + 1]
-        rows = np.repeat(np.arange(m), self.k)
-        G = np.zeros_like(dist)
-        G[rows, nn.ravel()] = dist[rows, nn.ravel()]
-        ## 2. shortest paths ~ geodesics; graph must be connected (else inf)
-        DG = shortest_path(G, directed=False)
-        ## 3. classical MDS: double-center squared distances -> Gram matrix
-        H = np.eye(m) - np.ones((m, m)) / m
-        B = -0.5 * H @ (DG ** 2) @ H
-        lam, V = np.linalg.eigh(B)                        ## ascending
-        lam, V = lam[::-1][:self.d], V[:, ::-1][:, :self.d]
-        return V * np.sqrt(np.maximum(lam, 0))            ## clip: B can be indefinite
-
-## Example: Swiss roll
-rng = np.random.default_rng(0)
-t = 1.5 * np.pi * (1 + 2 * rng.random(800))
-X = np.c_[t * np.cos(t), 21 * rng.random(800), t * np.sin(t)]
-print(Isomap(k=10, d=2).fit_transform(X).shape)  ## (800, 2)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *When does Isomap recover the true coordinates?*
@@ -799,39 +707,6 @@ $$
 3. Orthogonality constraint → Rayleigh quotient → bottom eigenvectors.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class LLE:
-    def __init__(self, k=10, d=2, reg=1e-3):
-        self.k, self.d, self.reg = k, d, reg
-
-    def fit_transform(self, X):
-        m = len(X)
-        sq = (X ** 2).sum(1)
-        dist = np.sqrt(np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0))
-        nn = np.argsort(dist, axis=1)[:, 1:self.k + 1]
-        W = np.zeros((m, m))
-        for i in range(m):
-            Z = X[nn[i]] - X[i]                              ## neighbors relative to x_i: (k, n)
-            C = Z @ Z.T                                      ## local Gram C^(i): (k, k)
-            C += self.reg * np.trace(C) * np.eye(self.k)     ## k > n -> C singular -> regularize
-            w = np.linalg.solve(C, np.ones(self.k))
-            W[i, nn[i]] = w / w.sum()                        ## sum-to-one -> translation invariance
-        M = (np.eye(m) - W).T @ (np.eye(m) - W)
-        lam, V = np.linalg.eigh(M)                           ## ascending
-        return V[:, 1:self.d + 1] * np.sqrt(m)               ## skip constant eigvec; (1/m) Y^T Y = I
-
-## Example: Swiss roll
-rng = np.random.default_rng(0)
-t = 1.5 * np.pi * (1 + 2 * rng.random(800))
-X = np.c_[t * np.cos(t), 21 * rng.random(800), t * np.sin(t)]
-print(LLE(k=12, d=2).fit_transform(X).shape)  ## (800, 2)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why must the weights sum to 1?*
@@ -912,41 +787,6 @@ $$
 2. $\mathbf{f}^TD\mathbf{f}=\mathbf{v}^T\mathbf{v}$ → orthonormal $\mathbf{v}$ ↔ $D$-orthonormal $\mathbf{f}$.
 3. Equivalent: $\mathbf{f}$ = eigenvectors of $L_\text{rw}=D^{-1}L$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class LaplacianEigenmaps:
-    def __init__(self, k=10, d=2, eps=None):
-        self.k, self.d, self.eps = k, d, eps
-
-    def fit_transform(self, X):
-        m = len(X)
-        sq = (X ** 2).sum(1)
-        D2 = np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0)  ## squared distances
-        nn = np.argsort(D2, axis=1)[:, 1:self.k + 1]
-        A = np.zeros((m, m), dtype=bool)
-        A[np.repeat(np.arange(m), self.k), nn.ravel()] = True
-        A = A | A.T                                       ## symmetric kNN graph
-        eps = self.eps or np.median(D2[A])                ## heuristic bandwidth
-        W = np.where(A, np.exp(-D2 / eps), 0.0)           ## heat kernel on edges only
-        deg = W.sum(1)
-        L = np.diag(deg) - W
-        ## L f = lam D f  <=>  L_sym v = lam v, f = D^{-1/2} v
-        s = 1 / np.sqrt(deg)
-        lam, V = np.linalg.eigh(s[:, None] * L * s[None, :])  ## ascending
-        F = s[:, None] * V
-        return F[:, 1:self.d + 1]                         ## drop constant f_0 (lam = 0)
-
-## Example: noisy circle in R^2
-rng = np.random.default_rng(0)
-th = 2 * np.pi * rng.random(300)
-X = np.c_[np.cos(th), np.sin(th)] + 0.03 * rng.standard_normal((300, 2))
-print(LaplacianEigenmaps(k=10, d=2).fit_transform(X).shape)  ## (300, 2)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1047,37 +887,6 @@ $\alpha$ limits ($\epsilon\to0$, $m\to\infty$):
 2. $S\mathbf{v}=\lambda\mathbf{v}$ → $\boldsymbol\psi=\sqrt{\textstyle\sum_vD_{vv}}\,D^{-1/2}\mathbf{v}$ (normalized in $\phi_0$).
 3. Gaussian $K$ is PSD → $S$ PSD → $\lambda_\ell\in[0,1]$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class DiffusionMap:
-    def __init__(self, eps, d=2, t=1, alpha=1.0):
-        self.eps, self.d, self.t, self.alpha = eps, d, t, alpha
-
-    def fit_transform(self, X):
-        sq = (X ** 2).sum(1)
-        D2 = np.maximum(sq[:, None] + sq[None, :] - 2 * X @ X.T, 0)
-        K = np.exp(-D2 / self.eps)
-        q = K.sum(1)                                   ## kernel density estimate
-        K = K / np.outer(q, q) ** self.alpha           ## alpha-normalization: divide out density
-        deg = K.sum(1)
-        ## P = D^-1 K is not symmetric -> eigen-solve the similar S = D^-1/2 K D^-1/2
-        s = 1 / np.sqrt(deg)
-        lam, V = np.linalg.eigh(s[:, None] * K * s[None, :])
-        lam, V = lam[::-1], V[:, ::-1]                 ## descending: lam_0 = 1 first
-        psi = V * s[:, None] * np.sqrt(deg.sum())      ## right eigvecs of P; psi_0 = 1
-        return psi[:, 1:self.d + 1] * lam[1:self.d + 1] ** self.t
-
-## Example: non-uniformly sampled noisy circle
-rng = np.random.default_rng(0)
-th = 2 * np.pi * rng.random(300) ** 2                  ## denser near angle 0
-X = np.c_[np.cos(th), np.sin(th)] + 0.02 * rng.standard_normal((300, 2))
-print(DiffusionMap(eps=0.05, d=2, t=2).fit_transform(X).shape)  ## (300, 2)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

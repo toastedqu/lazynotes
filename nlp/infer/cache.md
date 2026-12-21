@@ -40,7 +40,7 @@ Override: $m$ = #tokens (global $m$ = #samples), matching `## KV Cache` below.
         - $V$: Value vectors for ALL tokens.
     3. The causal masking in transformer decoders prevents later tokens from affecting earlier tokens.
     4. → At each autoregressive step, $K$ & $V$ of input tokens never change.
-    5. $\xrightarrow{\text{cache}}$ Avoid recomputation.
+    5. At each layer: reuse $K_{1:t-1}, V_{1:t-1}$ → compute & append only $\mathbf{k}_t,\mathbf{v}_t$ → $\mathbf{q}_t$ attends to all $t$ positions.
 - **How**: Cache.
 
 ```{attention} Q&A
@@ -151,40 +151,6 @@ $$
 8. → Every deployed variant sits **far** below the ridge → decode attention is bandwidth-bound in practice.
     - $I_\text{attn}$ only reaches the ridge at implausible extremes (e.g. FP8 MQA with $h=128$ → 256).
 9. → Halving cache bytes ≈ halving decode attention time. Every technique below is this one lever.
-````
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class KVCache:
-    def __init__(self, b, max_m, l, n_g, d_k, dtype=torch.float16):
-        ## Preallocate the full (b, n_g, max_m, d_k) buffer per layer -> no realloc per step
-        self.k = [torch.zeros(b, n_g, max_m, d_k, dtype=dtype) for _ in range(l)]
-        self.v = [torch.zeros(b, n_g, max_m, d_k, dtype=dtype) for _ in range(l)]
-        self.m = 0  ## #tokens currently cached
-
-    def update(self, layer, k_new, v_new):
-        ## k_new/v_new: (b, n_g, t, d_k). t = m in prefill, t = 1 in decode
-        t = k_new.shape[2]
-        s = slice(self.m, self.m + t)
-        self.k[layer][:, :, s] = k_new
-        self.v[layer][:, :, s] = v_new
-        ## Return the WHOLE prefix, not just the new rows -> the query attends over all of it
-        return self.k[layer][:, :, :self.m + t], self.v[layer][:, :, :self.m + t]
-
-    def advance(self, t):
-        self.m += t  ## once per step, AFTER every layer has written
-
-## Example: 2 layers, b=1, n_g=4 KV heads, d_k=8
-cache = KVCache(b=1, max_m=16, l=2, n_g=4, d_k=8)
-k, _ = cache.update(0, torch.randn(1, 4, 5, 8), torch.randn(1, 4, 5, 8))
-print(k.shape)   ## prefill 5 tokens -> torch.Size([1, 4, 5, 8])
-cache.advance(5)
-k, _ = cache.update(0, torch.randn(1, 4, 1, 8), torch.randn(1, 4, 1, 8))
-print(k.shape)   ## decode 1 token  -> torch.Size([1, 4, 6, 8])
-```
 ````
 
 ```{dropdown} Table: Prefill vs Decode
@@ -329,48 +295,6 @@ W_K^{(g)}=\frac{n_g}{h}\sum_{i\in g}W_K^{(i)},\qquad W_V^{(g)}=\frac{n_g}{h}\sum
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class GroupedQueryAttention(nn.Module):
-    def __init__(self, d, h, n_g):
-        super().__init__()
-        assert h % n_g == 0
-        self.h, self.n_g, self.d_k, self.r = h, n_g, d // h, h // n_g
-        self.W_q = nn.Linear(d, h * self.d_k, bias=False)
-        ## K/V project to n_g heads only -> this single change IS the cache saving
-        self.W_k = nn.Linear(d, n_g * self.d_k, bias=False)
-        self.W_v = nn.Linear(d, n_g * self.d_k, bias=False)
-        self.W_o = nn.Linear(h * self.d_k, d, bias=False)
-
-    def forward(self, x, cache=None, causal=True):
-        B, T, _ = x.shape
-        q = self.W_q(x).view(B, T, self.h,   self.d_k).transpose(1, 2)
-        k = self.W_k(x).view(B, T, self.n_g, self.d_k).transpose(1, 2)
-        v = self.W_v(x).view(B, T, self.n_g, self.d_k).transpose(1, 2)
-        if cache is not None:
-            k, v = cache(k, v)                    ## stores n_g heads, NOT h
-        ## Expand n_g -> h only for the matmul. Fused kernels do this in SRAM,
-        ## so HBM traffic stays proportional to n_g -- that is the whole point.
-        k = k.repeat_interleave(self.r, dim=1)
-        v = v.repeat_interleave(self.r, dim=1)
-        ## `is_causal` is only valid for a SQUARE score matrix (uncached prefill).
-        ## With a cache, T=1 vs M>1 is non-square and torch aligns the mask UPPER-LEFT,
-        ## which would expose key 0 only -> pass causal=False for single-token decode.
-        o = F.scaled_dot_product_attention(q, k, v, is_causal=causal)
-        return self.W_o(o.transpose(1, 2).reshape(B, T, -1))
-
-## Example: 8 query heads sharing 2 KV heads (r=4), same ratio family as Llama-3
-attn = GroupedQueryAttention(d=512, h=8, n_g=2)
-print(attn(torch.randn(2, 6, 512)).shape)   ## prefill -> torch.Size([2, 6, 512])
-print(attn(torch.randn(2, 1, 512), causal=False).shape)  ## decode -> torch.Size([2, 1, 512])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -471,65 +395,6 @@ DeepSeek-V2: $d_c=4d_k$, $d_h^R=d_k/2$ → $\frac{9}{2}d_kl$ = GQA with **2.25**
 6. Matrix multiplication doesn't commute → the folded matrix would depend on the **relative position** $j-t$ → a different matrix per token pair → ❌precomputable.
 7. → Every key would have to be reconstructed each step, restoring MHA's traffic.
 8. **Fix**: give RoPE its own dimensions. $[\mathbf{k}^C;\mathbf{k}^R]$ splits the dot product into an absorbable content term and a small $d_h^R$ positional term computed directly.
-````
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-def rope(x, start=0):
-    ## Minimal RoPE over positions in dim -2 (see nlp/pos.md#rope).
-    ## `start` = #tokens already cached, else a decode step would rotate at position 0.
-    T, D = x.shape[-2], x.shape[-1]
-    pos = torch.arange(start, start + T, device=x.device).unsqueeze(-1)
-    freq = 10000.0 ** (-torch.arange(0, D, 2, device=x.device) / D)
-    a, b = x[..., 0::2], x[..., 1::2]
-    c, s = torch.cos(pos * freq), torch.sin(pos * freq)
-    return torch.stack([a * c - b * s, a * s + b * c], dim=-1).flatten(-2)
-
-class MLA(nn.Module):
-    def __init__(self, d, h, d_k, d_c, d_r):
-        super().__init__()
-        self.h, self.d_k, self.d_r = h, d_k, d_r
-        self.W_dkv = nn.Linear(d, d_c, bias=False)          ## -> c^{KV}, CACHED (d_c)
-        self.W_kr = nn.Linear(d, d_r, bias=False)           ## -> k^R,  CACHED (d_r), 1 head for all
-        self.W_uk = nn.Linear(d_c, h * d_k, bias=False)     ## c^{KV} -> content keys
-        self.W_uv = nn.Linear(d_c, h * d_k, bias=False)     ## c^{KV} -> values
-        ## Fused W^{DQ}/W^{UQ}/W^{QR}: query compression is a TRAINING-memory trick and
-        ## has no effect on the cache, so it is collapsed here into one projection.
-        self.W_q = nn.Linear(d, h * (d_k + d_r), bias=False)
-        self.W_o = nn.Linear(h * d_k, d, bias=False)
-
-    def forward(self, x, cache=None, causal=True, start=0):
-        B, T, _ = x.shape
-        ## The ONLY two tensors ever stored: d_c + d_r elements per token per layer
-        c_kv = self.W_dkv(x)                                       ## (B, T, d_c)
-        k_r = rope(self.W_kr(x), start)                            ## (B, T, d_r)
-        if cache is not None:
-            c_kv, k_r = cache(c_kv, k_r)
-        M = c_kv.shape[1]
-        ## Reconstruct full per-head K/V from the latent. Serving kernels skip this
-        ## entirely by folding W_uk into W_q and W_uv into W_o.
-        k_c = self.W_uk(c_kv).view(B, M, self.h, self.d_k).transpose(1, 2)
-        v = self.W_uv(c_kv).view(B, M, self.h, self.d_k).transpose(1, 2)
-        k = torch.cat([k_c, k_r[:, None].expand(-1, self.h, -1, -1)], dim=-1)
-        q = self.W_q(x).view(B, T, self.h, self.d_k + self.d_r).transpose(1, 2)
-        ## RoPE touches ONLY the last d_r dims -> content dims stay absorbable
-        q = torch.cat([q[..., :self.d_k], rope(q[..., self.d_k:], start)], dim=-1)
-        ## SDPA scale = 1/sqrt(q.size(-1)) = 1/sqrt(d_k + d_r), matching the Math block.
-        ## As in GQA, causal=True is only valid uncached (square scores); with a cache
-        ## and T=1 pass causal=False.
-        o = F.scaled_dot_product_attention(q, k, v, is_causal=causal)
-        return self.W_o(o.transpose(1, 2).reshape(B, T, -1))
-
-## Example: DeepSeek-V2 ratios shrunk -> d_c = 4*d_k, d_r = d_k/2
-mla = MLA(d=256, h=4, d_k=16, d_c=64, d_r=8)
-print(mla(torch.randn(2, 6, 256)).shape)   ## torch.Size([2, 6, 256])
-print(64 + 8, 2 * 4 * 16)                  ## 72 cached vs 128 for MHA, per token per layer
-```
 ````
 
 ```{dropdown} Table: KV Cache per Token (# elements)
@@ -662,38 +527,6 @@ Effective bytes/element: $p=\frac{n_\text{bit}}{8}+\frac{2\cdot 2}{|\mathcal{G}|
 - 2nd term: FP16 scale + zero-point amortized over the group → small groups erode the saving.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-def quantize(x, dim, n_bit=8):
-    ## Asymmetric min-max over `dim`. Codes are kept one-per-uint8 for readability;
-    ## real kernels bit-pack sub-byte codes and store s/lo in FP16, which is what the
-    ## bytes/element formula above accounts for.
-    lo, hi = x.amin(dim, keepdim=True), x.amax(dim, keepdim=True)
-    s = (hi - lo).clamp(min=1e-8) / (2 ** n_bit - 1)
-    return ((x - lo) / s).round().to(torch.uint8), s, lo
-
-def dequantize(q, s, lo):
-    return q.to(s.dtype) * s + lo
-
-## (b, n_g, m, d_k)
-k = torch.randn(1, 4, 128, 64)
-k[..., 7] *= 20          ## a persistent outlier CHANNEL -- why K cannot be per-token
-v = torch.randn(1, 4, 128, 64)
-
-qk, sk, ok = quantize(k, dim=-2)   ## K: reduce over TOKENS  -> one scale per channel
-qv, sv, ov = quantize(v, dim=-1)   ## V: reduce over CHANNELS -> one scale per token
-
-## Example: the axis is the entire concept -- note where the 1 lands
-print(sk.shape, sv.shape)  ## torch.Size([1, 4, 1, 64]) torch.Size([1, 4, 128, 1])
-## Per-token on K would put channel 7's outlier in every token's scale:
-bad = dequantize(*quantize(k, dim=-1))
-print(f"{(bad - k).abs().mean():.3f} vs {(dequantize(qk, sk, ok) - k).abs().mean():.3f}")
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -736,35 +569,6 @@ print(f"{(bad - k).abs().mean():.3f} vs {(dequantize(qk, sk, ok) - k).abs().mean
     - Initial tokens are visible to every later token → training makes them the natural dumping ground.
     - Evict them → that mass is forced onto real tokens → score distribution shifts → PPL explodes.
 - **How**: Cache = [4 sinks] + [rolling recent]. Assign positions by **index within the cache**, not by position in the text.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class StreamingKVCache:
-    def __init__(self, n_sink=4, n_recent=1020):
-        self.n_sink, self.n_recent, self.k, self.v = n_sink, n_recent, None, None
-
-    def __call__(self, k_new, v_new):
-        ## k_new/v_new: (b, n_g, t, d_k)
-        cat = lambda a, b: b if a is None else torch.cat([a, b], dim=2)
-        self.k, self.v = cat(self.k, k_new), cat(self.v, v_new)
-        if self.k.shape[2] > self.n_sink + self.n_recent:
-            ## Sinks are pinned; everything else rolls
-            keep = lambda t: torch.cat([t[:, :, :self.n_sink], t[:, :, -self.n_recent:]], dim=2)
-            self.k, self.v = keep(self.k), keep(self.v)
-        ## RoPE must be applied downstream by CACHE index, not text index:
-        ## after eviction the sinks sit adjacent to tokens thousands of steps away.
-        return self.k, self.v
-
-## Example: 2 sinks + 4 recent, fed 10 tokens
-c = StreamingKVCache(n_sink=2, n_recent=4)
-for _ in range(10):
-    k, v = c(torch.randn(1, 2, 1, 8), torch.randn(1, 2, 1, 8))
-print(k.shape)   ## torch.Size([1, 2, 6, 8])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -820,38 +624,6 @@ print(k.shape)   ## torch.Size([1, 2, 6, 8])
     1. **Vote**: aggregate attention from an observation window at the prompt's end over all prompt positions.
     2. **Pool**: max-pool the scores so neighbours of a winner survive — else selected tokens are torn out of their phrases.
     3. **Select**: per-head top-$k$ to the budget, plus the observation window itself.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-def snapkv(k, v, q_obs, budget, kernel=7):
-    ## k, v: (b, h, m, d_k) prompt cache. q_obs: (b, h, w, d_k) = last w prompt queries.
-    b, h, m, d = k.shape
-    w = q_obs.shape[2]
-    if m <= budget:
-        return k, v
-    ## 1. Vote: scaled, CAUSALLY MASKED attention from the observation window.
-    ##    Row r of the window sits at absolute position m-w+r, so it may not see beyond it.
-    logits = (q_obs @ k.transpose(-1, -2)) / d ** 0.5                      ## (b, h, w, m)
-    pos = torch.arange(m, device=k.device)
-    mask = pos > (m - w + torch.arange(w, device=k.device))[:, None]       ## (w, m)
-    scores = logits.masked_fill(mask, float("-inf")).softmax(-1).sum(dim=2)  ## (b, h, m)
-    ## 2. Pool: keep a winner's neighbours too, else we slice tokens out of phrases
-    scores = F.max_pool1d(scores, kernel, stride=1, padding=kernel // 2)
-    ## 3. Select per HEAD -- heads disagree about what matters
-    keep = scores[..., :m - w].topk(budget - w, dim=-1).indices
-    tail = torch.arange(m - w, m, device=k.device).expand(b, h, w)         ## always keep the window
-    idx = torch.cat([keep, tail], -1).sort(-1).values[..., None].expand(-1, -1, -1, d)
-    return k.gather(2, idx), v.gather(2, idx)
-
-## Example: 128-token prompt -> 32-token budget, 8-token observation window
-k, v = torch.randn(1, 4, 128, 16), torch.randn(1, 4, 128, 16)
-print(snapkv(k, v, torch.randn(1, 4, 8, 16), budget=32)[0].shape)  ## torch.Size([1, 4, 32, 16])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -910,42 +682,6 @@ print(snapkv(k, v, torch.randn(1, 4, 8, 16), budget=32)[0].shape)  ## torch.Size
     4. Attention kernel gathers by block table → blocks need not be adjacent.
     5. Share blocks across sequences by refcount; **copy-on-write** when one diverges.
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PagedKVCache:
-    def __init__(self, n_blocks, block_size, n_g, d_k, dtype=torch.float16):
-        ## ONE physical pool shared by every sequence -> no per-request reservation
-        self.pool_k = torch.zeros(n_blocks, block_size, n_g, d_k, dtype=dtype)
-        self.pool_v = torch.zeros(n_blocks, block_size, n_g, d_k, dtype=dtype)
-        self.block_size, self.free = block_size, list(range(n_blocks))
-        self.tables, self.lens = {}, {}     ## seq_id -> [physical block ids] / length
-
-    def append(self, sid, k, v):
-        ## k, v: (n_g, d_k) for ONE new token
-        t, n = self.tables.setdefault(sid, []), self.lens.get(sid, 0)
-        if n % self.block_size == 0:
-            t.append(self.free.pop())       ## allocate lazily, one block at a time
-        blk, off = t[n // self.block_size], n % self.block_size
-        self.pool_k[blk, off], self.pool_v[blk, off] = k, v
-        self.lens[sid] = n + 1
-
-    def gather(self, sid):
-        ## Real kernels gather block-by-block inside the attention loop; materialized here
-        n, t = self.lens[sid], self.tables[sid]
-        return self.pool_k[t].flatten(0, 1)[:n], self.pool_v[t].flatten(0, 1)[:n]
-
-## Example: block_size=4, 6 tokens -> 2 blocks, 2 wasted slots (internal frag ONLY)
-cache = PagedKVCache(n_blocks=8, block_size=4, n_g=2, d_k=16)
-for _ in range(6):
-    cache.append("a", torch.randn(2, 16), torch.randn(2, 16))
-k, v = cache.gather("a")
-print(len(cache.tables["a"]), k.shape)   ## 2 torch.Size([6, 2, 16])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -979,29 +715,6 @@ print(len(cache.tables["a"]), k.shape)   ## 2 torch.Size([6, 2, 16])
     2. On arrival, match the longest run of hashes already resident.
     3. Skip prefill for matched blocks; bump their refcount.
     4. Evict unreferenced blocks by LRU. SGLang organizes them as a **radix tree** over token sequences, matching any prefix rather than a preregistered one.
-
-````{important} Code
-:class: dropdown
-```python
-import hashlib
-
-def block_hashes(tokens, block_size=16):
-    ## Chain each block's hash into the next -> equal hash <=> identical FULL prefix,
-    ## so a match at block i implies every earlier block matched too.
-    out, parent = [], b""
-    for i in range(0, len(tokens) - block_size + 1, block_size):
-        parent = hashlib.sha256(parent + bytes(str(tokens[i:i + block_size]), "utf8")).digest()
-        out.append(parent)
-    return out
-
-## Example: two requests sharing a 32-token system prompt
-sys_prompt = list(range(32))
-a, b = sys_prompt + [100, 101] * 8, sys_prompt + [200, 201] * 8
-ha, hb = block_hashes(a), block_hashes(b)
-hit = sum(1 for x, y in zip(ha, hb) if x == y)
-print(len(ha), hit)   ## 3 2 -> 2 of 3 blocks reused, prefill skipped for 32 of 48 tokens
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

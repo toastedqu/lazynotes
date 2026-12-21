@@ -609,38 +609,6 @@ $$
 - $\partial\mathbf{x}_L/\partial\mathbf{x}_l$ contains an identity term → gradient reaches every layer undamped.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class PreNormBlock(nn.Module):
-    def __init__(self, d, n_heads, d_ff):
-        super().__init__()
-        self.norm1, self.norm2 = nn.RMSNorm(d), nn.RMSNorm(d)
-        self.attn = nn.MultiheadAttention(d, n_heads, bias=False, batch_first=True)
-        self.ffn = nn.Sequential(nn.Linear(d, d_ff, bias=False), nn.SiLU(), nn.Linear(d_ff, d, bias=False))
-
-    def forward(self, x, mask):
-        ## Norm sits on the BRANCH input; the residual path x -> x is never normalized
-        h = self.norm1(x)
-        x = x + self.attn(h, h, h, attn_mask=mask, need_weights=False)[0]
-        x = x + self.ffn(self.norm2(x))
-        ## Post-LN would be: x = norm1(x + attn(x)); x = norm2(x + ffn(x))
-        return x
-
-## Example
-B, m, d = 2, 5, 16
-x = torch.randn(B, m, d)
-causal = torch.triu(torch.ones(m, m, dtype=torch.bool), diagonal=1)  ## True = blocked
-blocks, final_norm = [PreNormBlock(d, 4, 4 * d) for _ in range(3)], nn.RMSNorm(d)
-for blk in blocks:
-    x = blk(x, causal)
-print(final_norm(x).shape)  ## torch.Size([2, 5, 16]) -> extra norm before the LM head
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -699,33 +667,6 @@ $$
 - Shazeer: $d_\text{ff}=3072$ → $d'_\text{ff}=2048$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SwiGLU(nn.Module):
-    def __init__(self, d, d_ff):
-        super().__init__()
-        self.w_gate = nn.Linear(d, d_ff, bias=False)
-        self.w_up = nn.Linear(d, d_ff, bias=False)
-        self.w_down = nn.Linear(d_ff, d, bias=False)
-
-    def forward(self, x):
-        ## SiLU(gate) decides, per hidden unit and per token, how much of the linear "up" path passes
-        return self.w_down(F.silu(self.w_gate(x)) * self.w_up(x))
-
-## Example: the 2/3 rule keeps params equal to a 4d ReLU FFN
-d = 12
-ffn = SwiGLU(d, d_ff=int(2 / 3 * 4 * d))         ## d_ff = 32
-print(sum(p.numel() for p in ffn.parameters()))  ## 1152 = 3 * 12 * 32
-print(2 * d * 4 * d)                             ## 1152 = ReLU FFN w/ d_ff = 48
-print(ffn(torch.randn(2, 5, d)).shape)           ## torch.Size([2, 5, 12])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does gating help?*
@@ -781,37 +722,6 @@ $$
 - DeepSeek-V3 variant: sigmoid scores $s_i=\sigma(\cdot)$, gate $g_i=s_i/\sum_{j\in\mathcal{T}}s_j$.
 - FLOPs/token ∝ $K$; params ∝ $N$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses SwiGLU from #swiglu above as each expert
-class MoE(nn.Module):
-    def __init__(self, d, d_ff, n_experts, k):
-        super().__init__()
-        self.router = nn.Linear(d, n_experts, bias=False)
-        self.experts = nn.ModuleList(SwiGLU(d, d_ff) for _ in range(n_experts))
-        self.k = k
-
-    def forward(self, x):
-        ## x: (T, d) -- batch & sequence flattened: routing is per TOKEN
-        top_val, top_idx = self.router(x).topk(self.k, dim=-1)  ## (T, K)
-        gate = top_val.softmax(dim=-1)                           ## normalize over the K chosen only
-        y = torch.zeros_like(x)
-        for e, expert in enumerate(self.experts):
-            tok, slot = (top_idx == e).nonzero(as_tuple=True)    ## tokens that picked expert e
-            if tok.numel():                                      ## expert e computes ONLY its tokens
-                y.index_add_(0, tok, gate[tok, slot, None] * expert(x[tok]))
-        return y
-
-## Example: 8 experts, top-2 -> each token pays for 2 FFNs, the layer stores 8
-moe = MoE(d=16, d_ff=32, n_experts=8, k=2)
-print(moe(torch.randn(10, 16)).shape)  ## torch.Size([10, 16])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -878,32 +788,6 @@ $$
 N=16,K=2:\ \binom{16}{2}=120\qquad\xrightarrow{m=4}\qquad N=64,K=8:\ \binom{64}{8}=4{,}426{,}165{,}368
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses SwiGLU & MoE from above
-class SharedMoE(nn.Module):
-    def __init__(self, d, d_expert, n_routed, k, n_shared):
-        super().__init__()
-        self.shared = nn.ModuleList(SwiGLU(d, d_expert) for _ in range(n_shared))
-        self.routed = MoE(d, d_expert, n_routed, k)
-
-    def forward(self, x):
-        ## Shared experts see EVERY token -> common knowledge; routed experts only specialize
-        ## Returns the FFN branch only; the block adds the residual u (see Math)
-        return sum(e(x) for e in self.shared) + self.routed(x)
-
-## Example: DeepSeek-V3 shape, shrunk -> 1 shared + top-8 of 64 small experts
-moe = SharedMoE(d=16, d_expert=8, n_routed=64, k=8, n_shared=1)
-u = torch.randn(10, 16)
-h = u + moe(u)          ## residual, as in the Math block
-print(h.shape)          ## torch.Size([10, 16])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

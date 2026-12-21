@@ -155,24 +155,6 @@ Properties:
 - Multi-class → binarize one-vs-rest per class $k$: $\text{TP}_k=C_{kk}$, $\text{FP}_k=\sum_{l\neq k}C_{lk}$, $\text{FN}_k=\sum_{l\neq k}C_{kl}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-def confusion_matrix(y, yhat, K):
-    ## flatten each (true, pred) pair into a single index, then count
-    return np.bincount(y * K + yhat, minlength=K * K).reshape(K, K)
-
-## Example
-y    = np.array([0, 0, 1, 1, 1, 0])
-yhat = np.array([0, 1, 1, 1, 0, 0])
-print(confusion_matrix(y, yhat, 2))
-## [[2 1]   <- TN=2, FP=1
-##  [1 2]]  <- FN=1, TP=2
-```
-````
-
 ```{dropdown} Table: Rates
 | Rate | Formula | Also called |
 |:--|:--|:--|
@@ -462,32 +444,6 @@ Properties:
 - Non-decomposable → must be computed on pooled predictions.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-def counts(C):
-    ## per-class one-vs-rest counts from a KxK confusion matrix (rows=true, cols=pred)
-    tp = np.diag(C).astype(float)
-    fp = C.sum(0) - tp
-    fn = C.sum(1) - tp
-    return tp, fp, fn
-
-def fbeta(C, beta=1.0):
-    tp, fp, fn = counts(C)
-    ## (1+b^2)TP / ((1+b^2)TP + b^2 FN + FP) -- the count form, no 0/0 on P and R
-    b2 = beta ** 2
-    return (1 + b2) * tp / ((1 + b2) * tp + b2 * fn + fp)
-
-## Example: class 1 is over-predicted -> high recall, poor precision
-C = np.array([[80, 15],
-              [ 2,  3]])
-print(fbeta(C).round(3))              ## [0.904 0.261]
-print(fbeta(C, beta=2).round(3))      ## [0.866 0.395]  <- recall weighted 2x helps class 1
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why the harmonic mean?*
@@ -583,34 +539,6 @@ Properties:
 - Macro-F1 $\neq$ the F1 of macro-$P$ and macro-$R$ ← the harmonic mean does not commute with averaging.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-## Reuses counts() from the F1 block above
-def counts(C):
-    tp = np.diag(C).astype(float)
-    return tp, C.sum(0) - tp, C.sum(1) - tp
-
-def micro_f1(C):
-    tp, fp, fn = counts(C)
-    ## pool the counts FIRST, then compute a single F1
-    return 2 * tp.sum() / (2 * tp.sum() + fp.sum() + fn.sum())
-
-def macro_f1(C):
-    tp, fp, fn = counts(C)
-    ## per-class F1 FIRST, then an unweighted mean -> the rare class gets a full vote
-    return (2 * tp / (2 * tp + fp + fn)).mean()
-
-## Example: class 2 has 5 samples and is never predicted
-C = np.array([[50,  0, 0],
-              [ 0, 45, 0],
-              [ 3,  2, 0]])
-print(round(micro_f1(C), 3), round(macro_f1(C), 3))   ## 0.95 0.65
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Micro vs macro in one line?*
@@ -678,30 +606,6 @@ Properties:
 - Gini coefficient $=2\text{AUC}-1$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-def roc_auc(y, s):
-    ## rank-based (Mann-Whitney U) -- no threshold sweep needed
-    order = np.argsort(s, kind="mergesort")
-    ranks = np.empty(len(s), float)
-    ranks[order] = np.arange(1, len(s) + 1)
-    ## midranks: tied scores share the average rank -> ties count as 0.5
-    _, inv, cnt = np.unique(s, return_inverse=True, return_counts=True)
-    ranks = (np.bincount(inv, weights=ranks) / cnt)[inv]
-    n_pos = y.sum()
-    n_neg = len(y) - n_pos
-    return (ranks[y == 1].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)
-
-## Example: 1 of the 4 positive/negative pairs is mis-ordered
-y = np.array([0, 0, 1, 1])
-s = np.array([0.1, 0.4, 0.35, 0.8])
-print(roc_auc(y, s))   ## 0.75
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What does an AUC of 0.8 actually mean?*
@@ -761,26 +665,6 @@ Properties:
 - The PR curve between two achievable points is a hyperbola, not a line → linear interpolation passes through operating points no threshold attains; trapezoidal `auc(recall, precision)` is invalid and usually (not always) optimistic.
 - Perfect ranking → $\text{AP}=1$; the curve's left end ($R\to0$) is estimated from a handful of samples → high variance.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-def average_precision(y, s):
-    ## assumes distinct scores; libraries group tied scores into one threshold
-    y = y[np.argsort(-s, kind="mergesort")]      ## highest score first
-    tp = np.cumsum(y)
-    precision = tp / np.arange(1, len(y) + 1)    ## P at every cut-off
-    ## recall jumps by 1/n_pos exactly at a positive -> mask precision by y
-    return float((precision * y).sum() / y.sum())
-
-## Example: positives ranked 1st and 3rd
-y = np.array([0, 1, 0, 1])
-s = np.array([0.1, 0.9, 0.4, 0.35])
-print(round(average_precision(y, s), 3))   ## 0.833
-```
-````
 
 ```{dropdown} Table: ROC-AUC vs PR-AUC
 | | ROC-AUC | PR-AUC (AP) |
@@ -1055,31 +939,6 @@ Properties:
 - ❌proper scoring rule → minimizable without any predictive skill.
 - Only the top-label probability is checked; classwise ECE averages the same quantity over all $K$ columns.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-def ece(y, probs, n_bins=10):
-    conf = probs.max(1)                   ## top-label confidence
-    correct = (probs.argmax(1) == y).astype(float)
-    ## equal-width bins over [0, 1]; bin b covers ((b-1)/B, b/B]
-    b = np.clip(np.ceil(conf * n_bins).astype(int) - 1, 0, n_bins - 1)
-    e = 0.0
-    for k in range(n_bins):
-        mask = b == k
-        if mask.any():
-            ## weight each bin's |accuracy - confidence| gap by how full it is
-            e += mask.mean() * abs(correct[mask].mean() - conf[mask].mean())
-    return e
-
-## Example: always 90% confident, only right half the time
-y = np.array([0, 1, 0, 1])
-probs = np.array([[0.9, 0.1]] * 4)
-print(round(ece(y, probs), 3))   ## 0.4
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1549,30 +1408,6 @@ Properties:
 - $O(m^2)$ distance computations.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-def silhouette(X, labels):
-    D = np.linalg.norm(X[:, None] - X[None, :], axis=-1)   ## pairwise distances
-    s = np.zeros(len(X))
-    for i in range(len(X)):
-        own = labels == labels[i]
-        if own.sum() == 1:                                 ## singleton -> 0 by convention
-            continue
-        a = D[i, own].sum() / (own.sum() - 1)              ## exclude the self-distance 0
-        b = min(D[i, labels == c].mean() for c in set(labels) - {labels[i]})
-        s[i] = (b - a) / max(a, b)
-    return s.mean()
-
-## Example: two tight, well-separated blobs
-X = np.array([[0.0, 0.0], [0.1, 0.0], [5.0, 0.0], [5.1, 0.0]])
-print(round(silhouette(X, np.array([0, 0, 1, 1])), 3))   ## 0.98
-print(round(silhouette(X, np.array([0, 1, 0, 1])), 3))   ## -0.49  <- clusters split across blobs
-```
-````
-
 ```{dropdown} Table: Internal Indices
 | Index | Direction | Built from |
 |:--|:--|:--|
@@ -1641,31 +1476,6 @@ Properties:
 - Permutation-invariant, and defined when $U$ and $V$ use different numbers of clusters — but NOT invariant to changing them: refining a partition drives ARI down.
 - Symmetric in $U$ and $V$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-from math import comb
-import numpy as np
-
-def ari(u, v):
-    C = np.zeros((u.max() + 1, v.max() + 1), int)
-    np.add.at(C, (u, v), 1)                        ## contingency table of the two labelings
-    ## count point PAIRS falling in the same cell / same row / same column
-    same = sum(comb(x, 2) for x in C.ravel())
-    a = sum(comb(x, 2) for x in C.sum(1))
-    b = sum(comb(x, 2) for x in C.sum(0))
-    exp = a * b / comb(C.sum(), 2)                 ## expectation with the marginals fixed
-    denom = 0.5 * (a + b) - exp
-    ## denom == 0 <=> both partitions are trivial (one cluster, or all singletons)
-    return 1.0 if denom == 0 else (same - exp) / denom
-
-## Example
-u = np.array([0, 0, 1, 1])
-print(round(ari(u, np.array([1, 1, 0, 0])), 3))   ## 1.0   <- same partition, renamed
-print(round(ari(u, np.array([0, 1, 0, 1])), 3))   ## -0.5  <- agreement below chance
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

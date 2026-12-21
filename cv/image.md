@@ -106,37 +106,6 @@ Notations:
     - **Eval**: deterministic. Resize shorter side to $S/0.875$ → center crop $S\times S$ (e.g., 256 → 224).
     - Run in DataLoader worker processes (CPU) → overlaps w/ GPU compute.
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-from torchvision.transforms import v2
-
-MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]   ## ImageNet stats, RGB order
-
-class ImagePipeline:
-    def __init__(self, S=224, train=True):
-        if train:
-            ## random geometry -> a new view of the image every epoch
-            geo = [v2.RandomResizedCrop(S, antialias=True), v2.RandomHorizontalFlip()]
-        else:
-            ## deterministic: shorter side -> S / 0.875, then center crop
-            geo = [v2.Resize(int(S / 0.875), antialias=True), v2.CenterCrop(S)]
-        self.t = v2.Compose(geo + [
-            v2.ToDtype(torch.float32, scale=True),   ## uint8 [0, 255] -> float [0, 1]
-            v2.Normalize(MEAN, STD),                 ## per-channel standardization
-        ])
-
-    def __call__(self, img):                         ## img: uint8 (C, H, W), RGB
-        return self.t(img)
-
-## Example: one decoded 300x400 RGB image
-img = torch.randint(0, 256, (3, 300, 400), dtype=torch.uint8)
-print(ImagePipeline(train=True)(img).shape, ImagePipeline(train=False)(img).shape)
-## torch.Size([3, 224, 224]) torch.Size([3, 224, 224])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why resize the shorter side, then center crop?*
@@ -266,28 +235,6 @@ $$
 - CLIP: $\mu=(0.4815,0.4578,0.4082)$, $\sigma=(0.2686,0.2613,0.2758)$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PixelNorm:
-    def fit(self, X):                                    ## X: (m, C, H, W) in [0, 1], TRAIN split only
-        ## pool over samples AND positions -> one number per channel
-        self.mu = X.mean(dim=(0, 2, 3)).view(-1, 1, 1)                  ## (C, 1, 1)
-        self.sigma = X.std(dim=(0, 2, 3), correction=0).view(-1, 1, 1)  ## (C, 1, 1)
-        return self
-
-    def __call__(self, X):
-        return (X - self.mu) / self.sigma                ## broadcasts over (H, W)
-
-## Example: 3 channels on very different scales
-X = torch.rand(8, 3, 4, 4) * torch.tensor([1.0, 0.5, 0.2]).view(1, 3, 1, 1)
-Z = PixelNorm().fit(X)(X)
-print(Z.mean(dim=(0, 2, 3)), Z.std(dim=(0, 2, 3), correction=0))   ## ~[0, 0, 0] ~[1, 1, 1]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why per channel, ❌per pixel?*
@@ -376,47 +323,6 @@ $$
 - ViT-B/16 at 224²: $N=196$, sequence length 197. $P^2C=768=D$.
 - Attention cost ∝ $N^2\propto P^{-4}$ at fixed resolution.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class PatchEmbed(nn.Module):
-    def __init__(self, img_size=224, P=16, C=3, D=768):
-        super().__init__()
-        self.P = P
-        N = (img_size // P) ** 2
-        self.proj = nn.Linear(P * P * C, D)                       ## E: one map shared by all patches
-        self.cls = nn.Parameter(torch.zeros(1, 1, D))
-        self.pos = nn.Parameter(torch.randn(1, N + 1, D) * 0.02)  ## learned 1D position embeddings
-
-    def patchify(self, X):                                        ## X: (B, C, H, W)
-        B, C, H, W = X.shape
-        P = self.P
-        ## split H & W into (grid, within-patch) -> grid axes first -> each patch flattened as (C, P, P)
-        X = X.reshape(B, C, H // P, P, W // P, P).permute(0, 2, 4, 1, 3, 5)
-        return X.reshape(B, (H // P) * (W // P), C * P * P)      ## (B, N, P*P*C), raster order
-
-    def forward(self, X):
-        z = self.proj(self.patchify(X))                           ## (B, N, D)
-        z = torch.cat([self.cls.expand(len(z), -1, -1), z], dim=1)
-        return z + self.pos                                       ## (B, N+1, D)
-
-## Example: 32x32 image, P=8 -> 16 patches + CLS
-pe = PatchEmbed(img_size=32, P=8, C=3, D=64)
-X = torch.randn(2, 3, 32, 32)
-print(pe(X).shape)                                                ## torch.Size([2, 17, 64])
-
-## Same map as a conv w/ kernel = stride = P (how ViT code implements it)
-conv = nn.Conv2d(3, 64, kernel_size=8, stride=8)
-conv.weight.data = pe.proj.weight.data.view(64, 3, 8, 8)
-conv.bias.data = pe.proj.bias.data
-z_conv = conv(X).flatten(2).transpose(1, 2)                       ## (2, 16, 64)
-print(torch.allclose(z_conv, pe.proj(pe.patchify(X)), atol=1e-5)) ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -624,48 +530,6 @@ Process:
 3. Accept if $w\le W$ & $h\le H$ → top-left corner uniform over valid positions.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import random
-import torch
-import torch.nn.functional as F
-
-class RandomResizedCrop:
-    def __init__(self, S, scale=(0.08, 1.0), ratio=(3 / 4, 4 / 3), tries=10):
-        self.S, self.scale, self.ratio, self.tries = S, scale, ratio, tries
-
-    def box(self, H, W):
-        log_r = (math.log(self.ratio[0]), math.log(self.ratio[1]))
-        for _ in range(self.tries):
-            area = random.uniform(*self.scale) * H * W
-            r = math.exp(random.uniform(*log_r))          ## log-uniform -> r and 1/r equally likely
-            w, h = round(math.sqrt(area * r)), round(math.sqrt(area / r))
-            if 0 < w <= W and 0 < h <= H:                 ## must fit, else resample
-                return random.randint(0, H - h), random.randint(0, W - w), h, w
-        ## fallback (as torchvision): center crop, aspect clamped into the allowed range
-        in_r = W / H
-        if in_r < self.ratio[0]:
-            w, h = W, round(W / self.ratio[0])
-        elif in_r > self.ratio[1]:
-            w, h = round(H * self.ratio[1]), H
-        else:
-            w, h = W, H
-        return (H - h) // 2, (W - w) // 2, h, w
-
-    def __call__(self, X):                                ## X: (C, H, W) float
-        y0, x0, h, w = self.box(*X.shape[-2:])
-        crop = X[:, y0:y0 + h, x0:x0 + w]
-        ## any crop shape -> S x S: aspect distortion is part of the augmentation
-        return F.interpolate(crop[None], size=(self.S, self.S), mode="bilinear",
-                             align_corners=False, antialias=True)[0]
-
-## Example
-print(RandomResizedCrop(224)(torch.rand(3, 300, 400)).shape)   ## torch.Size([3, 224, 224])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why a minimum area of 8%?*
@@ -759,32 +623,6 @@ $$
 - Original paper scales by $\nu_q$ (variance), ❌$\sqrt{\nu_q}$ (std) → offset magnitude depends on the pixel scale.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PCALighting:
-    def __init__(self, std=0.1):
-        self.std = std
-
-    def fit(self, X):                                 ## X: (m, 3, H, W) train images
-        pix = X.permute(0, 2, 3, 1).reshape(-1, 3)    ## every pixel = one RGB sample
-        self.nu, self.p = torch.linalg.eigh(torch.cov(pix.T))   ## eigvals (3,), eigvecs as columns (3, 3)
-        return self
-
-    def __call__(self, X):                            ## X: (3, H, W), one image
-        a = torch.randn(3) * self.std                 ## new draw per image, per load
-        shift = self.p @ (a * self.nu)                ## (3,): ONE RGB offset for the whole image
-        return X + shift.view(3, 1, 1)
-
-## Example
-X = torch.rand(16, 3, 8, 8)
-out = PCALighting().fit(X)(X[0])
-print(out.shape, (out - X[0]).std(dim=(1, 2)))       ## torch.Size([3, 8, 8]) ~[0, 0, 0] -> constant shift per channel
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Did it help?*
@@ -807,33 +645,6 @@ print(out.shape, (out - X[0]).std(dim=(1, 2)))       ## torch.Size([3, 8, 8]) ~[
     2. Mask an $L\times L$ square, clipped at the border → patch may lie partly outside.
     3. Apply after normalization → 0 = dataset mean.
     - $L$: 16 (CIFAR-10), 8 (CIFAR-100), 20 (SVHN).
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-def rand_box(H, W, h, w):
-    ## center uniform over the image; box clipped at the border -> can be smaller than h x w
-    cy, cx = torch.randint(H, (1,)).item(), torch.randint(W, (1,)).item()
-    y0, x0 = cy - h // 2, cx - w // 2                     ## unclipped corner; far edge = corner + size
-    return max(y0, 0), min(y0 + h, H), max(x0, 0), min(x0 + w, W)
-
-class Cutout:
-    def __init__(self, L):
-        self.L = L
-
-    def __call__(self, X):                        ## X: (C, H, W), already normalized -> 0 = mean
-        y0, y1, x0, x1 = rand_box(*X.shape[-2:], self.L, self.L)
-        X = X.clone()
-        X[:, y0:y1, x0:x1] = 0                    ## same hole in all channels
-        return X
-
-## Example: 8x8 image, L=4
-out = Cutout(4)(torch.ones(3, 8, 8))
-print((out[0] == 0).sum().item())                ## 16 if the box is fully inside, fewer if clipped
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -921,31 +732,6 @@ $$
 3. → Implement either way: soft target, or 2 hard-label losses weighted by $\lambda$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Mixup:
-    def __init__(self, alpha=0.2):
-        self.beta = torch.distributions.Beta(alpha, alpha)
-
-    def __call__(self, X, Y):                    ## X: (B, C, H, W); Y: (B, K) one-hot or soft
-        lam = self.beta.sample().item()          ## 1 lambda per batch, as in the official code
-        perm = torch.randperm(len(X))            ## partner = shuffled copy of the SAME batch
-        X_mix = lam * X + (1 - lam) * X[perm]
-        Y_mix = lam * Y + (1 - lam) * Y[perm]    ## SAME lambda for inputs & targets
-        return X_mix, Y_mix
-
-## Example
-X = torch.randn(4, 3, 8, 8)
-Y = torch.eye(3)[torch.tensor([0, 1, 2, 0])]    ## one-hot, K=3
-X_mix, Y_mix = Mixup(alpha=1.0)(X, Y)
-print(X_mix.shape, Y_mix.sum(dim=1))             ## torch.Size([4, 3, 8, 8]) tensor([1., 1., 1., 1.])
-## loss: F.cross_entropy(logits, Y_mix) accepts class probabilities as targets
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *How to set $\alpha$?*
@@ -998,35 +784,6 @@ $$
 
 - $\lambda$ = share of pixels from $\mathbf{X}_i$, after clipping.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses rand_box from Cutout above
-class CutMix:
-    def __init__(self, alpha=1.0):
-        self.beta = torch.distributions.Beta(alpha, alpha)
-
-    def __call__(self, X, Y):                            ## X: (B, C, H, W); Y: (B, K)
-        B, _, H, W = X.shape
-        lam = self.beta.sample().item()
-        perm = torch.randperm(B)
-        r = (1 - lam) ** 0.5                             ## side ratio -> box area = (1 - lam) * H * W
-        y0, y1, x0, x1 = rand_box(H, W, int(H * r), int(W * r))
-        X = X.clone()
-        X[:, :, y0:y1, x0:x1] = X[perm, :, y0:y1, x0:x1] ## paste the partner's pixels into the box
-        lam = 1 - (y1 - y0) * (x1 - x0) / (H * W)        ## recompute from the CLIPPED box
-        return X, lam * Y + (1 - lam) * Y[perm]
-
-## Example
-X = torch.randn(4, 3, 8, 8)
-Y = torch.eye(3)[torch.tensor([0, 1, 2, 0])]
-X_cm, Y_cm = CutMix()(X, Y)
-print(X_cm.shape, Y_cm.sum(dim=1))                   ## torch.Size([4, 3, 8, 8]) tensor([1., 1., 1., 1.])
-```
-````
 
 ```{dropdown} Table: Occlusion & Mixing Methods
 | | Region | Fill | Target | Pixels wasted |
@@ -1093,48 +850,6 @@ Search space:
     - Ops: Identity, AutoContrast, Equalize, Rotate, Solarize, Color, Posterize, Contrast, Brightness, Sharpness, ShearX/Y, TranslateX/Y.
     - torchvision default: $N=2$, $M=9$ on a 0–30 scale.
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import random
-import torch
-from torchvision.transforms.v2 import functional as F
-
-def _sign():
-    return random.choice([-1, 1])                 ## geometric & enhance ops go either direction
-
-## Subset of the 14 ops. f = M / 30 in [0, 1]; ranges follow torchvision's RandAugment
-OPS = {
-    "Identity":     lambda x, f: x,
-    "AutoContrast": lambda x, f: F.autocontrast(x),
-    "Equalize":     lambda x, f: F.equalize(x),
-    "Rotate":       lambda x, f: F.rotate(x, _sign() * 30.0 * f),
-    "ShearX":       lambda x, f: F.affine(x, angle=0.0, translate=[0, 0], scale=1.0,
-                                          shear=[_sign() * math.degrees(math.atan(0.3 * f)), 0.0]),
-    "TranslateY":   lambda x, f: F.affine(x, angle=0.0, translate=[0, int(_sign() * 0.45 * f * x.shape[-2])],
-                                          scale=1.0, shear=[0.0, 0.0]),
-    "Brightness":   lambda x, f: F.adjust_brightness(x, 1 + _sign() * 0.9 * f),
-    "Contrast":     lambda x, f: F.adjust_contrast(x, 1 + _sign() * 0.9 * f),
-    "Solarize":     lambda x, f: F.solarize(x, 255.0 * (1 - f)),
-    "Posterize":    lambda x, f: F.posterize(x, 8 - round(4 * f)),
-}
-
-class RandAugment:
-    def __init__(self, N=2, M=9):
-        self.N, self.f = N, M / 30                ## ONE magnitude shared by every op
-
-    def __call__(self, x):                        ## x: uint8 (C, H, W)
-        for name in random.choices(list(OPS), k=self.N):   ## uniform, with replacement
-            x = OPS[name](x, self.f)
-        return x
-
-## Example
-img = torch.randint(0, 256, (3, 32, 32), dtype=torch.uint8)
-print(RandAugment()(img).shape)                   ## torch.Size([3, 32, 32])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why can 2 integers replace a $10^{32}$ search?*
@@ -1153,20 +868,6 @@ print(RandAugment()(img).shape)                   ## torch.Size([3, 32, 32])
 - **What**: Apply 1 op, sampled uniformly, at a strength sampled uniformly from $\{0,\dots,30\}$. {cite:p}`muller2021trivialaugment`
 - **Why**: RandAugment still needs a grid search over $(N,M)$. TrivialAugment has 0 hyperparams & matches or beats it.
 - **How**: Per image: op $\sim U(\text{ops})$, strength $\sim U\{0,\dots,30\}$ → apply → done.
-
-````{important} Code
-:class: dropdown
-```python
-import random
-
-## Reuses OPS from RandAugment above (torchvision's TrivialAugmentWide uses wider op ranges)
-class TrivialAugment:
-    def __call__(self, x):                        ## x: uint8 (C, H, W)
-        name = random.choice(list(OPS))           ## exactly 1 op
-        m = random.randint(0, 30)                 ## fresh strength per image -> nothing to tune
-        return OPS[name](x, m / 30)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1203,27 +904,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class FlipTTA:
-    def __init__(self, model):
-        self.model = model
-
-    @torch.no_grad()
-    def __call__(self, X):                                  ## X: (B, C, H, W)
-        views = [X, X.flip(-1)]                             ## identity + horizontal flip (seen in training)
-        probs = [self.model(v).softmax(-1) for v in views]
-        return torch.stack(probs).mean(0)                   ## average PROBABILITIES over views
-
-## Example
-model = torch.nn.Sequential(torch.nn.Flatten(), torch.nn.Linear(3 * 8 * 8, 5))
-print(FlipTTA(model)(torch.randn(2, 3, 8, 8)).sum(-1))     ## tensor([1., 1.])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Cost?*
@@ -1252,37 +932,6 @@ print(FlipTTA(model)(torch.randn(2, 3, 8, 8)).sum(-1))     ## tensor([1., 1.])
     1. Per image: 2 independent draws $t,t'\sim\mathcal{T}$ → 2 views.
     2. Encoder → embeddings → [InfoNCE](../ml/obj.md#infonce) pulls the pair together, pushes other images apart.
     - SimCLR $\mathcal{T}$: random resized crop + flip → color jitter ($p=0.8$) → grayscale ($p=0.2$) → Gaussian blur ($p=0.5$).
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-from torchvision.transforms import v2
-
-def simclr_transform(S, s=1.0):                   ## s: color-distortion strength
-    k = int(0.1 * S) // 2 * 2 + 1                 ## blur kernel ~10% of the side, forced odd
-    return v2.Compose([
-        v2.RandomResizedCrop(S, antialias=True),
-        v2.RandomHorizontalFlip(),
-        v2.RandomApply([v2.ColorJitter(0.8 * s, 0.8 * s, 0.8 * s, 0.2 * s)], p=0.8),
-        v2.RandomGrayscale(p=0.2),
-        v2.RandomApply([v2.GaussianBlur(k, sigma=(0.1, 2.0))], p=0.5),
-    ])
-
-class TwoViews:
-    def __init__(self, transform):
-        self.t = transform
-
-    def __call__(self, img):
-        ## 2 INDEPENDENT draws -> positive pair; their differences = what the encoder must ignore
-        return self.t(img), self.t(img)
-
-## Example
-img = torch.randint(0, 256, (3, 96, 96), dtype=torch.uint8)
-a, b = TwoViews(simclr_transform(64))(img)
-print(a.shape, b.shape)                           ## torch.Size([3, 64, 64]) torch.Size([3, 64, 64])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

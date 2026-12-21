@@ -193,30 +193,6 @@ $$
     - Each source atom splits in 2 → no Monge map.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-from scipy.optimize import linprog
-
-class DiscreteOT:
-    def __call__(self, a, b, C):
-        n, m = C.shape
-        ## P flattened row-major: P[i, j] -> index i*m + j
-        rows = np.kron(np.eye(n), np.ones((1, m)))   ## row i sums P[i, :] -> = a_i
-        cols = np.kron(np.ones((1, n)), np.eye(m))   ## row j sums P[:, j] -> = b_j
-        res = linprog(C.ravel(), A_eq=np.vstack([rows, cols]),
-                      b_eq=np.concatenate([a, b]), bounds=(0, None))
-        return res.x.reshape(n, m), res.fun          ## plan, OT cost
-
-## Example: 2 -> 3 atoms on the line, squared cost
-x, y = np.array([0., 2.]), np.array([-1., 1., 3.])
-a, b = np.array([.5, .5]), np.array([.25, .5, .25])
-P, cost = DiscreteOT()(a, b, (x[:, None] - y[None, :]) ** 2)
-print(P.round(2), cost)   ## [[0.25 0.25 0.] [0. 0.25 0.25]] 1.0 -> each atom splits
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Uniform weights & $n=m$: why is the optimal plan a permutation?*
@@ -342,29 +318,6 @@ Parallel lines in $\mathbb{R}^2$: $Z\sim\mathcal{U}[0,1]$, $\mu_0$ = law of $(0,
 - $W_p$: coupling $(0,z)\mapsto(\theta,z)$ costs $\lvert\theta\rvert$. Every coupling moves the 1st coordinate by $\lvert\theta\rvert$ → optimal.
 - Only $W_p$ is continuous in $\theta$ → only $W_p$ gives a gradient toward $\theta=0$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class Wasserstein1D:
-    def __init__(self, p=2):
-        self.p = p
-
-    def __call__(self, x, y):
-        ## equal-size uniform samples: optimal plan = match sorted orders (quantile coupling)
-        xs, ys = np.sort(x), np.sort(y)
-        return np.mean(np.abs(xs - ys) ** self.p) ** (1 / self.p)
-
-## Example
-rng = np.random.default_rng(0)
-x = rng.normal(size=1000)
-W2 = Wasserstein1D(p=2)
-print(W2(x, x + 3))       ## 3.0: pure shift -> W_p = shift size
-print(W2(x, 2 * x + 3))   ## ~3.16 = sqrt(3^2 + (2-1)^2): N(0,1) vs N(3,4) Gaussian formula
-```
-````
 
 ```{dropdown} Table: Distances Between Distributions
 | Divergence | Metric | Disjoint supports | Sees ground distance |
@@ -780,36 +733,6 @@ Same 2 → 3 problem as [Kantorovich Problem](#kantorovich-problem), $\varepsilo
 4. $P_{00}=e^{(f_0-1)/0.1}=e^{-2\log2}=0.25$; $P_{02}=0.25\,e^{-80}\approx0$ → $P^\varepsilon\approx P^*$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Sinkhorn:
-    def __init__(self, eps=0.1, n_iters=200):
-        self.eps, self.n_iters = eps, n_iters
-
-    def __call__(self, a, b, C):
-        f, g = torch.zeros_like(a), torch.zeros_like(b)   ## f = eps*log u, g = eps*log v
-        for _ in range(self.n_iters):
-            ## u = a / (K v) in log domain: logsumexp never forms exp(-C/eps) -> no underflow
-            f = self.eps * (a.log() - torch.logsumexp((g[None, :] - C) / self.eps, dim=1))
-            ## v = b / (K^T u): after this step column sums are exactly b
-            g = self.eps * (b.log() - torch.logsumexp((f[:, None] - C) / self.eps, dim=0))
-        P = torch.exp((f[:, None] + g[None, :] - C) / self.eps)
-        return P, (P * C).sum()        ## plan, transport cost <P, C>; differentiable in a, b, C
-
-## Example: same 2 -> 3 problem as the Kantorovich code
-x, y = torch.tensor([0., 2.]), torch.tensor([-1., 1., 3.])
-a, b = torch.tensor([.5, .5]), torch.tensor([.25, .5, .25])
-C = (x[:, None] - y[None, :]) ** 2
-P, cost = Sinkhorn(eps=0.1)(a, b, C)
-print(P.round(decimals=2), cost)   ## [[0.25,0.25,0.],[0.,0.25,0.25]], ~1.0 -> matches the LP
-P_big, _ = Sinkhorn(eps=1e3)(a, b, C)
-print((P_big - torch.outer(a, b)).abs().max())   ## small (< 1e-2): eps -> inf gives independent coupling
-```
-````
-
 ```{dropdown} Table: Exact LP vs Sinkhorn
 | | Exact LP | Sinkhorn |
 |:--|:--|:--|
@@ -910,41 +833,6 @@ Properties:
 - JS & KL: ❌ these guarantees.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class WGANCritic:
-    def __init__(self, critic, clip=0.01):
-        self.f, self.clip = critic, clip
-
-    def critic_loss(self, x_real, x_fake):
-        ## K-R dual: maximize E_data f - E_G f -> minimize its negative
-        return -(self.f(x_real).mean() - self.f(x_fake).mean())
-
-    def generator_loss(self, x_fake):
-        ## only E_G f depends on the generator
-        return -self.f(x_fake).mean()
-
-    @torch.no_grad()
-    def clip_weights(self):
-        ## box-constrained weights -> f is K-Lipschitz for some K (crude Lipschitz control)
-        for p in self.f.parameters():
-            p.clamp_(-self.clip, self.clip)
-
-## Example
-f = nn.Sequential(nn.Linear(2, 16), nn.ReLU(), nn.Linear(16, 1))   ## no sigmoid
-wgan = WGANCritic(f)
-x_real, x_fake = torch.randn(8, 2) + 3, torch.randn(8, 2)
-loss = wgan.critic_loss(x_real, x_fake)
-loss.backward()            ## then an RMSProp step on f
-wgan.clip_weights()
-print(loss.shape)          ## torch.Size([]); -loss = critic's estimate of K * W1
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does JS give vanishing gradients?*
@@ -1010,34 +898,6 @@ $$
 - ❌Requirement where $x=y$: e.g., identical distributions → constant critic.
 - Random (not optimal) pairs → approximation.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses WGANCritic from WGAN above
-class WGANGP(WGANCritic):
-    def __init__(self, critic, lam=10.0):
-        super().__init__(critic)
-        self.lam = lam
-
-    def critic_loss(self, x_real, x_fake):
-        t = torch.rand(x_real.shape[0], 1)                     ## 1 mix weight per sample
-        x_hat = (t * x_real + (1 - t) * x_fake).requires_grad_(True)
-        ## create_graph -> the penalty itself is differentiated w.r.t. critic params
-        grad, = torch.autograd.grad(self.f(x_hat).sum(), x_hat, create_graph=True)
-        gp = ((grad.norm(dim=1) - 1) ** 2).mean()              ## push ||grad f|| -> 1
-        return super().critic_loss(x_real, x_fake) + self.lam * gp
-
-## Example: no clip_weights() call; Adam on f
-f = nn.Sequential(nn.Linear(2, 16), nn.ReLU(), nn.Linear(16, 1))
-loss = WGANGP(f).critic_loss(torch.randn(8, 2) + 3, torch.randn(8, 2))
-loss.backward()
-print(loss.shape)   ## torch.Size([])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

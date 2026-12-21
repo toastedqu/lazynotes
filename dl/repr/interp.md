@@ -61,30 +61,6 @@ Properties:
 - ReLU net = piecewise linear → saliency = weights of the local linear region around $\mathbf{x}_0$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class SaliencyMap:
-    def __init__(self, model):
-        self.model = model.eval()
-
-    def __call__(self, x, k):
-        x = x.clone().requires_grad_(True)          ## (B, C, H, W)
-        ## pre-softmax score S_k, not p_k: p_k also rises when other classes' scores drop
-        score = self.model(x)[:, k].sum()           ## sum -> 1 backward gives per-sample grads
-        grad, = torch.autograd.grad(score, x)       ## (B, C, H, W) = dS_k/dx
-        return grad.abs().amax(dim=1)               ## max |grad| over channels -> (B, H, W)
-
-## Example
-model = nn.Sequential(nn.Conv2d(3, 4, 3, padding=1), nn.ReLU(), nn.Flatten(), nn.Linear(4 * 8 * 8, 10))
-x = torch.randn(2, 3, 8, 8)
-print(SaliencyMap(model)(x, k=3).shape)   ## torch.Size([2, 8, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why the score $S_k$, ❌the softmax prob $p_k$?*
@@ -188,36 +164,6 @@ $$
 - ✅ Full credit to the saturated feature. Completeness holds.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class IntegratedGradients:
-    def __init__(self, model, steps=64):
-        self.model, self.steps = model.eval(), steps
-
-    def __call__(self, x, baseline, k):
-        ## points on the straight path x' + (r/s)(x - x'), r = 1..s -> (s, n)
-        alphas = torch.arange(1, self.steps + 1).float().div(self.steps).unsqueeze(1)
-        path = (baseline + alphas * (x - baseline)).requires_grad_(True)
-        ## 1 batched backward: grad of F = S_k at every path point -> (s, n)
-        grads, = torch.autograd.grad(self.model(path)[:, k].sum(), path)
-        ## Riemann average of path grads, scaled by the distance from the baseline
-        return (x - baseline) * grads.mean(dim=0)                 ## (n,)
-
-## Example
-torch.manual_seed(0)
-model = nn.Sequential(nn.Linear(4, 16), nn.ReLU(), nn.Linear(16, 3))
-x, x0 = torch.randn(4), torch.zeros(4)
-ig = IntegratedGradients(model, steps=300)(x, x0, k=1)
-with torch.no_grad():
-    gap = model(x)[1] - model(x0)[1]                ## F(x) - F(x')
-print(ig.sum().item(), gap.item())                  ## ≈ equal -> completeness
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does the baseline matter so much?*
@@ -291,51 +237,6 @@ $$
     - Solvable only by memorizing word identity → the probe's own capacity.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class LinearProbe(nn.Module):
-    def __init__(self, d, num_classes):
-        super().__init__()
-        self.head = nn.Linear(d, num_classes)      ## the probe is plain softmax regression
-
-    def forward(self, h):
-        return self.head(h.detach())               ## detach: the probe never changes the model
-
-    def fit(self, H, z, steps=300, lr=0.1):
-        opt = torch.optim.Adam(self.parameters(), lr=lr)
-        for _ in range(steps):
-            loss = F.cross_entropy(self(H), z)
-            opt.zero_grad(); loss.backward(); opt.step()
-        return self
-
-    @torch.no_grad()
-    def accuracy(self, H, z):
-        return (self(H).argmax(-1) == z).float().mean().item()
-
-## Example: real property z is linearly encoded along a direction u
-torch.manual_seed(0)
-n_types, d, m = 50, 16, 600
-E = torch.randn(n_types, d)                        ## word-type identity directions
-tok = torch.randint(0, n_types, (m,))              ## token ids: word types repeat across samples
-H = E[tok] + 0.5 * torch.randn(m, d)               ## frozen activations h_l = identity + context
-u = torch.randn(d)
-z = (H @ u > 0).long()                             ## real property
-## control task: 1 fixed random label per word TYPE, same map in train & test
-ctrl_map = torch.randint(0, 2, (n_types,))
-z_ctrl = ctrl_map[tok]
-tr, te = slice(0, 450), slice(450, None)
-acc_task = LinearProbe(d, 2).fit(H[tr], z[tr]).accuracy(H[te], z[te])
-acc_ctrl = LinearProbe(d, 2).fit(H[tr], z_ctrl[tr]).accuracy(H[te], z_ctrl[te])
-## control acc > 0.5 <- probe memorizes word identity; selectivity discounts that
-print(acc_task, acc_ctrl, acc_task - acc_ctrl)     ## task acc, control acc, selectivity
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *High probe accuracy → the model uses $z$?*
@@ -390,29 +291,6 @@ $$
 - $l=L$ (pre-norm transformer) → exactly the model's output logits.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class LogitLens(nn.Module):
-    def __init__(self, ln_f, W_U):
-        super().__init__()
-        self.ln_f, self.W_U = ln_f, W_U            ## the model's OWN final norm & unembedding, frozen
-
-    def forward(self, h):                          ## h: (B, T, d) residual stream after any layer
-        return self.W_U(self.ln_f(h))              ## logits (B, T, |V|)
-
-## Example
-d, V = 8, 10
-lens = LogitLens(nn.LayerNorm(d), nn.Linear(d, V, bias=False))
-hs = [torch.randn(1, 5, d) for _ in range(3)]      ## cached h_l for l = 1..3
-for l, h in enumerate(hs, 1):
-    print(l, lens(h)[0, -1].argmax().item())       ## layer-l guess for the next token at the last position
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *What does it reveal about internal representations?*
@@ -464,42 +342,6 @@ $$
 \min_{A_l,\mathbf{b}_l}\ \mathbb{E}_\mathbf{x}\Big[D_\text{KL}\big(p_L(\cdot|\mathbf{x})\,\|\,q_l(\cdot|\mathbf{x})\big)\Big]
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-## Reuses LogitLens from the Logit Lens block above
-class TunedLens(nn.Module):
-    def __init__(self, logit_lens, d, L):
-        super().__init__()
-        self.lens = logit_lens.requires_grad_(False)                  ## frozen
-        self.translators = nn.ModuleList(nn.Linear(d, d) for _ in range(L))
-        for A in self.translators:                                    ## identity init -> starts as logit lens
-            nn.init.eye_(A.weight)
-            nn.init.zeros_(A.bias)
-
-    def forward(self, h, l):
-        return self.lens(self.translators[l](h))                      ## logits (B, T, |V|)
-
-    def loss(self, h, l, p_final):
-        ## KL(p_final || q_l): distill the model's own final belief, not the ground-truth token
-        log_q = self(h, l).log_softmax(-1)
-        ## flatten (B, T, V) -> (B*T, V): batchmean then averages over tokens, not only over B
-        return F.kl_div(log_q.flatten(0, -2), p_final.flatten(0, -2), reduction='batchmean')
-
-## Example
-d, V, L = 8, 10, 3
-lens = LogitLens(nn.LayerNorm(d), nn.Linear(d, V, bias=False))
-tl = TunedLens(lens, d, L)
-h1, hL = torch.randn(1, 5, d), torch.randn(1, 5, d)
-p_final = lens(hL).softmax(-1)                    ## stand-in for the model's final output distribution
-print(tl.loss(h1, 0, p_final).item())             ## >= 0; minimize w.r.t. translators only
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -654,36 +496,6 @@ Properties:
 - #unit vectors w/ pairwise $|\cos|\le\epsilon$ can reach $e^{c\epsilon^2d}$ ($c$ = constant) → exponential in $d$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class ToyModel(nn.Module):
-    def __init__(self, n, d):
-        super().__init__()
-        self.W = nn.Parameter(torch.randn(d, n) * 0.1)   ## column i = direction of feature i in R^d
-        self.b = nn.Parameter(torch.zeros(n))
-
-    def forward(self, x):                                ## x: (B, n)
-        h = x @ self.W.T                                 ## (B, d): squeeze n features into d < n dims
-        ## W^T W x mixes features (interference); ReLU + negative bias filters small interference
-        return torch.relu(h @ self.W + self.b)           ## (B, n)
-
-## Example: 5 features, 2 dims, sparse inputs
-torch.manual_seed(0)
-n, d, S = 5, 2, 0.95                                     ## S = P(feature is 0)
-model = ToyModel(n, d)
-opt = torch.optim.Adam(model.parameters(), lr=1e-2)
-for _ in range(3000):
-    x = torch.rand(1024, n) * (torch.rand(1024, n) > S)  ## each feature active w.p. 1 - S
-    loss = ((model(x) - x) ** 2).sum(-1).mean()          ## uniform importance I_i = 1
-    opt.zero_grad(); loss.backward(); opt.step()
-print(model.W.norm(dim=0))   ## sparse: typically > 2 norms ≈ 1 -> more features than dims; S = 0: ~2
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does sparsity enable superposition?*
@@ -761,40 +573,6 @@ $$
 - Unit-norm decoder columns ← else shrink $\mathbf{a}$ & grow $W_d$ → L1 term → 0 for free.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class SAE(nn.Module):
-    def __init__(self, d, n_f):
-        super().__init__()
-        self.enc = nn.Linear(d, n_f)                                ## W_e, b_e
-        self.W_d = nn.Parameter(torch.randn(d, n_f) / d ** 0.5)     ## columns d_i = feature directions
-        self.b_d = nn.Parameter(torch.zeros(d))
-
-    def encode(self, h):
-        return torch.relu(self.enc(h - self.b_d))                   ## (B, n_f), nonnegative
-
-    def forward(self, h):
-        ## unit-norm columns: else a -> 0 & W_d -> large would cheat the L1 term
-        W_d = self.W_d / self.W_d.norm(dim=0, keepdim=True)
-        a = self.encode(h)
-        return a @ W_d.T + self.b_d, a                              ## h_hat = b_d + sum_i a_i d_i
-
-    def loss(self, h, lam=1e-3):
-        h_hat, a = self(h)
-        return ((h - h_hat) ** 2).sum(-1).mean() + lam * a.abs().sum(-1).mean()
-
-## Example
-sae = SAE(d=8, n_f=32)                     ## overcomplete: 32 latents for 8 dims
-h = torch.randn(4, 8)
-h_hat, a = sae(h)
-print(h_hat.shape, a.shape)                ## torch.Size([4, 8]) torch.Size([4, 32])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why overcomplete?*
@@ -864,35 +642,6 @@ $$
 - 1st term: main loss, MSE only.
 - $\mathcal{L}_\text{aux}$: MSE of reconstructing the residual error $\mathbf{h}-\hat{\mathbf{h}}$ w/ the top-$k_\text{aux}$ dead latents → dead latents get gradient.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-## Reuses SAE from the SAE block above
-class TopKSAE(SAE):
-    def __init__(self, d, n_f, k):
-        super().__init__(d, n_f)
-        self.k = k
-
-    def encode(self, h):
-        pre = F.linear(h - self.b_d, self.enc.weight)               ## (B, n_f), no encoder bias
-        top = pre.topk(self.k, dim=-1)
-        ## keep k largest, ReLU them, zero the rest -> L0 <= k, no L1 shrinkage
-        return torch.zeros_like(pre).scatter(-1, top.indices, torch.relu(top.values))
-
-    def loss(self, h):
-        h_hat, _ = self(h)
-        return ((h - h_hat) ** 2).sum(-1).mean()                    ## main MSE term; AuxK omitted here
-
-## Example
-sae = TopKSAE(d=8, n_f=32, k=4)
-_, a = sae(torch.randn(4, 8))
-print((a > 0).sum(-1))   ## each entry <= k = 4
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -967,30 +716,6 @@ Properties:
 - $\|Y^TXQ\|_F=\|Y^TX\|_F$ & $\|Q^TX^TXQ\|_F=\|X^TX\|_F$ ← orthogonal $Q$ preserves Frobenius norm.
 - $c$: factor $c^2$ in numerator & denominator → cancels.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class LinearCKA:
-    def __call__(self, X, Y):                 ## X: (m, p1), Y: (m, p2); same m inputs, rows aligned
-        X = X - X.mean(0, keepdim=True)       ## center each column
-        Y = Y - Y.mean(0, keepdim=True)
-        ## ||Y^T X||_F^2 = <XX^T, YY^T>_F: compares input-by-input similarity, not coordinates
-        num = (Y.T @ X).norm() ** 2
-        return (num / ((X.T @ X).norm() * (Y.T @ Y).norm())).item()
-
-## Example
-torch.manual_seed(0)
-X = torch.randn(50, 8)
-Q, _ = torch.linalg.qr(torch.randn(8, 8))     ## random orthogonal matrix
-cka = LinearCKA()
-print(cka(X, 3 * X @ Q))                      ## 1.0 -> invariant to rotation & isotropic scale
-print(cka(X, X @ torch.randn(8, 8)))          ## < 1 -> NOT invariant to general invertible maps
-print(cka(X, torch.randn(50, 8)))             ## low -> unrelated representations
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1095,36 +820,6 @@ $$
 - Copying ⇔ OV circuit $W_UW_{OV}W_E$ has mostly positive eigenvalues → attending to $v$ ⬆️ logit of $v$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class InductionHead:
-    ## hand-wired 2-layer circuit on one-hot tokens (no training) to expose the mechanism
-    def __init__(self, vocab_size, sharpness=10.0):
-        self.V, self.beta = vocab_size, sharpness
-
-    def __call__(self, tokens):                          ## tokens: (T,)
-        T = tokens.numel()
-        E = F.one_hot(tokens, self.V).float()            ## (T, V) residual stream = token identity
-        ## layer 1, previous-token head: position s receives the token at s-1
-        prev = torch.zeros_like(E)
-        prev[1:] = E[:-1]
-        ## layer 2 QK (K-composition): query = current token x_t, key = previous token x_{s-1}
-        scores = self.beta * (E @ prev.T)                ## (T, T): high iff x_{s-1} == x_t
-        causal = torch.ones(T, T).tril().bool()
-        attn = scores.masked_fill(~causal, float('-inf')).softmax(-1)
-        ## layer 2 OV: copy the attended token's identity -> next-token prediction
-        return attn @ E                                  ## (T, V)
-
-## Example: [A][B] ... [A] -> [B]
-tokens = torch.tensor([5, 2, 7, 1, 5])                  ## A = 5, B = 2
-print(InductionHead(10)(tokens)[-1].argmax().item())    ## 2
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why ≥ 2 layers?*
@@ -1186,48 +881,6 @@ $$
 - $R=1$: this activation alone restores the clean behavior. $R=0$: no effect.
 - Causal tracing (w/ $\mathcal{M}=P(\text{answer})$): total effect $=\mathcal{M}_\text{clean}-\mathcal{M}_\text{corr}$. Indirect effect of $(l,t)$ $=\mathcal{M}_\text{patch}(l,t)-\mathcal{M}_\text{corr}$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class ActivationPatcher:
-    def __init__(self, model, module):
-        self.model, self.module = model, module          ## module whose output gets patched
-
-    @torch.no_grad()
-    def __call__(self, x_clean, x_corr, idx):
-        cache = {}
-        ## 1. clean run: cache the module output
-        hook = self.module.register_forward_hook(lambda m, i, o: cache.update(clean=o.clone()))
-        self.model(x_clean)
-        hook.remove()
-
-        ## 2. corrupted run: overwrite only the slice idx w/ its clean value
-        def patch(m, i, o):
-            o = o.clone()
-            o[idx] = cache['clean'][idx]
-            return o                                     ## returning a tensor replaces the output
-        hook = self.module.register_forward_hook(patch)
-        out = self.model(x_corr)
-        hook.remove()
-        return out
-
-## Example
-torch.manual_seed(0)
-model = nn.Sequential(nn.Linear(4, 8), nn.ReLU(), nn.Linear(8, 2))
-x_clean, x_corr = torch.randn(1, 4), torch.randn(1, 4)
-metric = lambda out: (out[0, 0] - out[0, 1]).item()     ## logit difference
-with torch.no_grad():
-    m_clean, m_corr = metric(model(x_clean)), metric(model(x_corr))
-patcher = ActivationPatcher(model, model[1])            ## patch the hidden ReLU layer
-for idx in [(slice(None), slice(0, 4)), (slice(None), slice(None))]:   ## half the neurons, all neurons
-    m = metric(patcher(x_clean, x_corr, idx))
-    print((m - m_corr) / (m_clean - m_corr))            ## half: partial; all: 1.0
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1297,42 +950,6 @@ $$
 \tilde{\mathbf{h}}_{l,t}=\mathbf{h}_{l,t}-\hat{\mathbf{v}}\hat{\mathbf{v}}^T\mathbf{h}_{l,t},\qquad\hat{\mathbf{v}}=\mathbf{v}/\|\mathbf{v}\|
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class SteeringVector:
-    def __init__(self, module):
-        self.module, self.v, self.handle = module, None, None
-
-    def fit(self, h_pos, h_neg):                 ## (P, d) activations at layer l on contrast pairs
-        self.v = (h_pos - h_neg).mean(0)         ## mean difference: ActAdd = 1 pair, CAA = many
-        return self
-
-    def attach(self, alpha):
-        ## a forward hook that returns a tensor replaces the output: h <- h + alpha * v
-        self.handle = self.module.register_forward_hook(lambda m, i, o: o + alpha * self.v)
-
-    def detach(self):
-        self.handle.remove()
-
-## Example
-torch.manual_seed(0)
-model = nn.Sequential(nn.Linear(4, 8), nn.ReLU(), nn.Linear(8, 2))
-x_pos, x_neg = torch.randn(16, 4) + 1, torch.randn(16, 4) - 1   ## contrast inputs ("Love" vs "Hate")
-with torch.no_grad():
-    sv = SteeringVector(model[1]).fit(model[:2](x_pos), model[:2](x_neg))   ## v in R^8
-    x = torch.randn(1, 4)
-    before = model(x)
-    sv.attach(alpha=2.0)
-    after = model(x)
-    sv.detach()
-print(after - before)   ## = alpha * W_2 v: same shift for every x (linear readout here)
-```
-````
 
 ```{dropdown} Table: Steering Variants
 | Method | Vector | Where added |

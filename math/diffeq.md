@@ -493,40 +493,6 @@ Notations:
 - $B$: Any $d\times d$ matrix. $P$: Any invertible matrix. $\tau$: Second time.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-
-class MatrixExp:
-    def __init__(self, n_terms=12):
-        self.n_terms = n_terms
-
-    def __call__(self, A):
-        ## Scale so ||A / 2^s|| < 1/2 -> short Taylor series is accurate
-        norm = torch.linalg.matrix_norm(A, ord=1).item()
-        s = max(0, math.frexp(norm)[1] + 1)
-        As = A / 2**s
-        ## Truncated Taylor series: sum_n As^n / n!
-        E = torch.eye(A.shape[-1], dtype=A.dtype)
-        term = E.clone()
-        for n in range(1, self.n_terms):
-            term = term @ As / n
-            E = E + term
-        ## Undo the scaling: e^A = (e^{A / 2^s})^{2^s}
-        for _ in range(s):
-            E = E @ E
-        return E
-
-## Example: rotation generator -> e^{tA} rotates by angle t
-A = torch.tensor([[0., 1.], [-1., 0.]], dtype=torch.float64)
-E = MatrixExp()(torch.pi / 2 * A)
-print(E)  ## ~[[0, 1], [-1, 0]]
-print(torch.allclose(E, torch.linalg.matrix_exp(torch.pi / 2 * A)))  ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is $e^{A+B}\ne e^Ae^B$ in general?*
@@ -1012,36 +978,6 @@ $$
 4. $N=T/h$ steps × $O(h^2)$ each → $O(h)$, amplified by at most $e^{LT}$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Euler:
-    def __init__(self, f):
-        self.f = f  ## vector field f(x, t)
-
-    def step(self, x, t, h):
-        ## Follow the tangent at the current point
-        return x + h * self.f(x, t)
-
-    def solve(self, x0, t0, t1, n_steps):
-        ## h < 0 integrates backward in time
-        h = (t1 - t0) / n_steps
-        x, t = x0, t0
-        for _ in range(n_steps):
-            x, t = self.step(x, t, h), t + h
-        return x
-
-## Example: dx/dt = -x, x(0) = 1 -> x(1) = e^{-1}
-f = lambda x, t: -x
-x0 = torch.tensor([1.0], dtype=torch.float64)
-for n in [10, 100, 1000]:
-    err = (Euler(f).solve(x0, 0.0, 1.0, n) - torch.exp(-x0)).abs().item()
-    print(n, err)  ## ~1.9e-2, ~1.8e-3, ~1.8e-4 -> 10x steps, 10x smaller: order 1
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *How does Euler relate to ResNets & GD?*
@@ -1168,30 +1104,6 @@ Adaptive step (embedded pair, e.g., Dormand–Prince 5(4)):
 | RK4 | 4 | 4 | Fixed-step default |
 | Dormand–Prince 5(4) | 5 | 6 (7 stages, last reused) | Adaptive default: SciPy `RK45`, torchdiffeq `dopri5` |
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses Euler (solve loop) from Euler Method above
-class RK4(Euler):
-    def step(self, x, t, h):
-        ## Slopes at start, midpoint (twice), end -> weights 1-2-2-1 (Simpson's rule)
-        s1 = self.f(x, t)
-        s2 = self.f(x + h / 2 * s1, t + h / 2)
-        s3 = self.f(x + h / 2 * s2, t + h / 2)
-        s4 = self.f(x + h * s3, t + h)
-        return x + h / 6 * (s1 + 2 * s2 + 2 * s3 + s4)
-
-## Example: same ODE as Euler, dx/dt = -x
-f = lambda x, t: -x
-x0 = torch.tensor([1.0], dtype=torch.float64)
-for n in [10, 100]:
-    err = (RK4(f).solve(x0, 0.0, 1.0, n) - torch.exp(-x0)).abs().item()
-    print(n, err)  ## ~3e-7, ~3e-11 -> 10x steps, 1e4x smaller: order 4
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1440,42 +1352,6 @@ $$
 Training: minimize $\mathcal{L}(\mathbf{x}(t_1))$; get $\frac{d\mathcal{L}}{d\theta}$ by backprop through the solver or by the [adjoint method](#adjoint-method).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses RK4 from Runge–Kutta Methods above
-class ODEFunc(nn.Module):
-    def __init__(self, dim, hidden=32):
-        super().__init__()
-        ## t is an extra input -> time-dependent vector field
-        self.net = nn.Sequential(nn.Linear(dim + 1, hidden), nn.Tanh(), nn.Linear(hidden, dim))
-
-    def forward(self, x, t):
-        t_col = torch.full_like(x[:, :1], t)
-        return self.net(torch.cat([x, t_col], dim=1))
-
-class NeuralODE(nn.Module):
-    def __init__(self, dim, n_steps=10):
-        super().__init__()
-        self.f = ODEFunc(dim)
-        self.n_steps = n_steps
-
-    def forward(self, x):
-        ## Depth = time [0, 1]; "layers" = solver steps that share params
-        return RK4(self.f).solve(x, 0.0, 1.0, self.n_steps)
-
-## Example
-model = NeuralODE(dim=2)
-x = torch.randn(4, 2)
-y = model(x)
-y.sum().backward()  ## backprop through all RK4 stages -> memory O(#steps)
-print(y.shape, model.f.net[0].weight.grad.shape)  ## torch.Size([4, 2]) torch.Size([32, 3])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1604,46 +1480,6 @@ $$
 3. Sum over steps, $h\to0$ → $-\int\operatorname{tr}J\,dt$.
 - Continuous derivation: [Continuity Equation](#continuity-equation).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses ODEFunc from Neural ODE & RK4 from Runge–Kutta Methods above
-class CNF(nn.Module):
-    def __init__(self, dim, n_steps=10):
-        super().__init__()
-        self.f = ODEFunc(dim)
-        self.n_steps = n_steps
-        self.base = torch.distributions.Normal(0.0, 1.0)
-
-    def aug_f(self, s, t):
-        ## Augmented state s = [x, delta]; d(delta)/dt = -tr(df/dx)
-        x = s[:, :-1]
-        dx = self.f(x, t)
-        ## Exact trace: d autograd calls (Hutchinson: 1 call)
-        tr = sum(torch.autograd.grad(dx[:, i].sum(), x, create_graph=True)[0][:, i]
-                 for i in range(x.shape[1]))
-        return torch.cat([dx, -tr[:, None]], dim=1)
-
-    def log_prob(self, x):
-        ## x needs grad so the trace can differentiate f w.r.t. it
-        s1 = torch.cat([x.detach().requires_grad_(True), torch.zeros(x.shape[0], 1)], dim=1)
-        ## Integrate data (t=1) back to base (t=0); delta(0) = int_0^1 tr dt
-        s0 = RK4(self.aug_f).solve(s1, 1.0, 0.0, self.n_steps)
-        z, delta = s0[:, :-1], s0[:, -1]
-        return self.base.log_prob(z).sum(dim=1) - delta
-
-## Example
-cnf = CNF(dim=2)
-x = torch.randn(5, 2)
-lp = cnf.log_prob(x)
-(-lp.mean()).backward()  ## MLE step
-print(lp.shape)  ## torch.Size([5])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

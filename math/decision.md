@@ -324,33 +324,6 @@ Small risks: $\text{RP}\approx\tfrac12 r_A(\bar w)\operatorname{Var}(W)$.
 4. Equate → $\text{RP}\approx-\tfrac12 v\,u''(\bar w)/u'(\bar w)$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class CertaintyEquivalent:
-    ## CRRA utility; gamma = 1 -> log utility
-    def __init__(self, gamma):
-        self.gamma = gamma
-
-    def u(self, w):
-        return np.log(w) if self.gamma == 1 else w ** (1 - self.gamma) / (1 - self.gamma)
-
-    def u_inv(self, v):
-        return np.exp(v) if self.gamma == 1 else ((1 - self.gamma) * v) ** (1 / (1 - self.gamma))
-
-    def __call__(self, outcomes, probs):
-        w, p = np.asarray(outcomes, float), np.asarray(probs, float)
-        eu = p @ self.u(w)
-        ce = self.u_inv(eu)        ## sure amount with the same utility as the lottery
-        return ce, p @ w - ce      ## (certainty equivalent, risk premium)
-
-## Example: 50/50 lottery over 50 or 150
-print(CertaintyEquivalent(gamma=1)([50, 150], [0.5, 0.5]))  ## CE ≈ 86.60, RP ≈ 13.40
-```
-````
-
 ```{dropdown} Table: Standard Utility Families
 | Family | $u(w)$ | $r_A(w)$ | $r_R(w)$ | Note |
 |:--|:--|:--|:--|:--|
@@ -599,33 +572,6 @@ $$
 - $u_i$ is linear in $\sigma_i$ → mixed best responses = mixtures of pure best responses.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class NormalFormGame:
-    def __init__(self, A, B):
-        self.A = np.asarray(A, float)  ## row player's payoffs [m1, m2]
-        self.B = np.asarray(B, float)  ## column player's payoffs [m1, m2]
-
-    def payoffs(self, x, y):
-        ## mixed strategies are probability vectors; payoffs are bilinear
-        return float(x @ self.A @ y), float(x @ self.B @ y)
-
-    def best_responses(self, x, y):
-        ## pure best responses suffice: payoff is linear in one's own mix
-        r, c = self.A @ y, x @ self.B
-        return np.flatnonzero(np.isclose(r, r.max())), np.flatnonzero(np.isclose(c, c.max()))
-
-## Example: Matching Pennies
-mp = NormalFormGame([[1, -1], [-1, 1]], [[-1, 1], [1, -1]])
-x = y = np.array([0.5, 0.5])
-print(mp.payoffs(x, y))         ## (0.0, 0.0)
-print(mp.best_responses(x, y))  ## (array([0, 1]), array([0, 1]))
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Payoff = money?*
@@ -674,34 +620,6 @@ Row payoffs against two column strategies: $s^1=(3,0)$, $s^2=(0,3)$, $s^3=(1,1)$
 - No pure strategy dominates $s^3$.
 - 50/50 mix of $s^1,s^2$ yields $(1.5,1.5)>(1,1)$ → $s^3$ is strictly dominated.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-## Reuses NormalFormGame from Normal-Form Game above
-class IESDS:
-    ## pure-strategy dominators only; mixed dominators need an LP
-    def __call__(self, game):
-        rows, cols = list(range(game.A.shape[0])), list(range(game.A.shape[1]))
-        while True:
-            A, B = game.A[np.ix_(rows, cols)], game.B[np.ix_(rows, cols)]
-            bad_r = [r for r in range(len(rows))
-                     if any(np.all(A[k] > A[r]) for k in range(len(rows)) if k != r)]
-            bad_c = [c for c in range(len(cols))
-                     if any(np.all(B[:, k] > B[:, c]) for k in range(len(cols)) if k != c)]
-            if not bad_r and not bad_c:
-                return rows, cols
-            ## remove all at once: strict-dominance elimination is order-independent
-            rows = [s for k, s in enumerate(rows) if k not in bad_r]
-            cols = [s for k, s in enumerate(cols) if k not in bad_c]
-
-## Example: Prisoner's Dilemma; 0 = Cooperate, 1 = Defect
-pd = NormalFormGame([[3, 0], [5, 1]], [[3, 5], [0, 1]])
-print(IESDS()(pd))  ## ([1], [1])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -787,56 +705,6 @@ Battle of the Sexes: $A=\begin{bmatrix}2&0\\0&1\end{bmatrix}$, $B=\begin{bmatrix
 - Mixed: $x_0=\frac{2-0}{1-0-0+2}=\frac23$, $y_0=\frac{1-0}{2-0-0+1}=\frac13$.
 - Mixed payoffs: $\frac23$ each → worse than either pure equilibrium for both players.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import itertools
-import numpy as np
-
-## Reuses NormalFormGame from Normal-Form Game above
-class SupportEnumeration:
-    ## All Nash equilibria of a nondegenerate 2-player game (equal-size supports)
-    def __init__(self, game, tol=1e-9):
-        self.A, self.B, self.tol = game.A, game.B, tol
-
-    def _mix(self, M, own, opp, size):
-        ## opponent mix q on 'opp' that makes rows 'own' of M equally good: M q = v, sum q = 1
-        k = len(own)
-        lhs, rhs = np.zeros((k + 1, k + 1)), np.zeros(k + 1)
-        lhs[:k, :k], lhs[:k, k] = M[np.ix_(own, opp)], -1.0
-        lhs[k, :k], rhs[k] = 1.0, 1.0
-        try:
-            sol = np.linalg.solve(lhs, rhs)
-        except np.linalg.LinAlgError:
-            return None
-        q = np.zeros(size)
-        q[list(opp)] = sol[:k]
-        return q if np.all(q >= -self.tol) else None
-
-    def __call__(self):
-        m, n = self.A.shape
-        for k in range(1, min(m, n) + 1):
-            for I in itertools.combinations(range(m), k):
-                for J in itertools.combinations(range(n), k):
-                    y = self._mix(self.A, I, J, n)    ## column mix: row player indifferent on I
-                    x = self._mix(self.B.T, J, I, m)  ## row mix: column player indifferent on J
-                    if x is None or y is None:
-                        continue
-                    ## no profitable deviation outside the supports
-                    if (self.A @ y).max() <= (self.A @ y)[list(I)].max() + self.tol and \
-                       (x @ self.B).max() <= (x @ self.B)[list(J)].max() + self.tol:
-                        yield x, y
-
-## Example: Battle of the Sexes
-bos = NormalFormGame([[2, 0], [0, 1]], [[1, 0], [0, 2]])
-for x, y in SupportEnumeration(bos)():
-    print(np.round(x, 3), np.round(y, 3))
-## [1. 0.] [1. 0.]
-## [0. 1.] [0. 1.]
-## [0.667 0.333] [0.333 0.667]
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1009,32 +877,6 @@ $$
 4. Equality needs convexity of the mixed-strategy sets + bilinearity → LP strong duality.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-from scipy.optimize import linprog
-
-class ZeroSumSolver:
-    ## row player's maximin strategy & game value via LP
-    def __call__(self, A):
-        A = np.asarray(A, float)
-        m, n = A.shape
-        c = np.r_[np.zeros(m), -1.0]               ## variables [x, v]; maximize v
-        A_ub = np.c_[-A.T, np.ones(n)]             ## v <= (A^T x)_j: guarantee vs every pure reply
-        A_eq = np.r_[np.ones(m), 0.0][None, :]     ## x sums to 1
-        bounds = [(0, None)] * m + [(None, None)]
-        res = linprog(c, A_ub=A_ub, b_ub=np.zeros(n), A_eq=A_eq, b_eq=[1.0], bounds=bounds)
-        return res.x[:m], res.x[m]
-
-## Example: Rock-Paper-Scissors
-rps = [[0, -1, 1], [1, 0, -1], [-1, 1, 0]]
-x, v = ZeroSumSolver()(rps)
-print(np.round(x, 3), round(v, 3))  ## [0.333 0.333 0.333] 0.0 (up to solver round-off)
-## column player's strategy: ZeroSumSolver()(-np.asarray(rps).T)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Does minimax hold in general-sum games?*
@@ -1084,41 +926,6 @@ Properties:
 - Linear constraints in $\mu$ → CE set = convex polytope → welfare max = LP.
 - Nash equilibrium = CE with $\mu=\prod_i\sigma_i$ → NE ⊆ CE ⊆ CCE.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import itertools
-import numpy as np
-from scipy.optimize import linprog
-
-## Reuses NormalFormGame from Normal-Form Game above
-class CorrelatedEquilibrium:
-    ## welfare-maximizing CE of a 2-player game via LP over mu[r, c]
-    def __init__(self, game):
-        self.A, self.B = game.A, game.B
-
-    def __call__(self):
-        m, n = self.A.shape
-        cons = []  ## each row g encodes g . mu >= 0
-        for r, r2 in itertools.permutations(range(m), 2):
-            g = np.zeros((m, n))
-            g[r] = self.A[r] - self.A[r2]          ## row told r, considers r2
-            cons.append(g.ravel())
-        for c, c2 in itertools.permutations(range(n), 2):
-            g = np.zeros((m, n))
-            g[:, c] = self.B[:, c] - self.B[:, c2]  ## column told c, considers c2
-            cons.append(g.ravel())
-        welfare = (self.A + self.B).ravel()
-        res = linprog(-welfare, A_ub=-np.array(cons), b_ub=np.zeros(len(cons)),
-                      A_eq=np.ones((1, m * n)), b_eq=[1.0], bounds=[(0, None)] * (m * n))
-        return res.x.reshape(m, n)
-
-## Example: Chicken; 0 = Dare, 1 = Yield
-chicken = NormalFormGame([[0, 7], [2, 6]], [[0, 2], [7, 6]])
-print(np.round(CorrelatedEquilibrium(chicken)(), 3))  ## [[0, 0.25], [0.25, 0.5]] -> 5.25 each
-```
-````
 
 ```{note} Example
 :class: dropdown
@@ -1228,31 +1035,6 @@ Entry game. Entrant: Out → $(0,2)$; In → Incumbent picks Fight $(-1,-1)$ or 
 - (Out, Fight) relies on Fight, which the Incumbent would never choose after entry.
 - SPE: (In, Accommodate) only.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-class BackwardInduction:
-    ## node: ('leaf', payoffs) or (player, {action: child})
-    def __call__(self, node, path=()):
-        if node[0] == 'leaf':
-            return node[1], {}
-        player, children = node
-        plan, best = {}, None
-        for a, child in children.items():
-            value, sub = self(child, path + (a,))
-            plan.update(sub)  ## keep optimal moves at unreached nodes too: SPE needs them
-            if best is None or value[player] > best[1][player]:
-                best = (a, value)
-        plan[path] = best[0]
-        return best[1], plan
-
-## Example: entry game; player 0 = Entrant, 1 = Incumbent
-entry = (0, {'Out': ('leaf', (0, 2)),
-             'In': (1, {'Fight': ('leaf', (-1, -1)), 'Accommodate': ('leaf', (1, 1))})})
-print(BackwardInduction()(entry))  ## ((1, 1), {('In',): 'Accommodate', (): 'In'})
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1467,35 +1249,6 @@ Condorcet paradox: 3 voters rank $a\succ b\succ c$, $b\succ c\succ a$, $c\succ a
 - → Majority rule can output an intransitive "ranking".
 ```
 
-````{important} Code
-:class: dropdown
-```python
-class SocialChoice:
-    def __init__(self, ballots):
-        self.ballots = [list(b) for b in ballots]  ## each ballot: best -> worst
-        self.cands = sorted(self.ballots[0])
-
-    def plurality(self):
-        return {c: sum(b[0] == c for b in self.ballots) for c in self.cands}
-
-    def borda(self):
-        K = len(self.cands)
-        return {c: sum(K - 1 - b.index(c) for b in self.ballots) for c in self.cands}
-
-    def condorcet_winner(self):
-        ## must win every head-to-head majority vote
-        for c in self.cands:
-            if all(2 * sum(b.index(c) < b.index(d) for b in self.ballots) > len(self.ballots)
-                   for d in self.cands if d != c):
-                return c
-        return None
-
-## Example: Condorcet paradox
-cycle = SocialChoice(["abc", "bca", "cab"])
-print(cycle.borda(), cycle.condorcet_winner())  ## {'a': 3, 'b': 3, 'c': 3} None
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Two alternatives?*
@@ -1695,28 +1448,6 @@ $$
 4. Truthful report → mechanism maximizes exactly that bracket → no misreport does better.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class VCG:
-    def __call__(self, values):
-        V = np.asarray(values, float)  ## [agents, outcomes] reported values
-        welfare = V.sum(0)
-        o = int(np.argmax(welfare))    ## efficient outcome
-        pays = []
-        for i in range(V.shape[0]):
-            others = welfare - V[i]    ## others' welfare for each outcome
-            ## Clarke pivot: others' best welfare w/o i minus their welfare at the chosen outcome
-            pays.append(others.max() - others[o])
-        return o, np.array(pays)
-
-## Example: one item, 3 bidders; outcome k = "bidder k wins"
-print(VCG()(np.diag([10.0, 7.0, 4.0])))  ## (0, array([7., 0., 0.])) -> second-price auction
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Cons?*
@@ -1762,32 +1493,6 @@ Axioms:
 - Null player: zero marginal contribution everywhere → $\phi_i=0$.
 - Additivity: $\phi(\nu+\nu')=\phi(\nu)+\phi(\nu')$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import itertools
-
-class ShapleyValue:
-    def __init__(self, players, value_fn):
-        self.players, self.v = list(players), value_fn  ## value_fn: frozenset -> float
-
-    def __call__(self):
-        phi = {p: 0.0 for p in self.players}
-        orders = list(itertools.permutations(self.players))
-        for order in orders:
-            coalition = frozenset()
-            for p in order:
-                ## marginal contribution of p when joining in this order
-                phi[p] += self.v(coalition | {p}) - self.v(coalition)
-                coalition = coalition | {p}
-        return {p: s / len(orders) for p, s in phi.items()}
-
-## Example: glove game; L holds a left glove, R1 & R2 right gloves; a pair is worth 1
-v = lambda T: float('L' in T and ('R1' in T or 'R2' in T))
-print(ShapleyValue(['L', 'R1', 'R2'], v)())  ## {'L': 0.667, 'R1': 0.167, 'R2': 0.167} (rounded)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -2077,28 +1782,6 @@ $$
 2. Gaussian conditioning: $\mathbb{E}[G\mid M=m]=\frac{\operatorname{Cov}(G,M)}{\operatorname{Var}(M)}m=\frac{m}{1+\tau^2}$.
 3. Selection picks large $m$ → the absolute gap $m-\mathbb{E}[G\mid m]=\frac{\tau^2}{1+\tau^2}m$ grows with optimization pressure.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class RegressionalGoodhart:
-    def __init__(self, noise_std, seed=0):
-        self.noise_std, self.rng = noise_std, np.random.default_rng(seed)
-
-    def __call__(self, n, trials=2000):
-        G = self.rng.standard_normal((trials, n))                        ## true goal
-        M = G + self.noise_std * self.rng.standard_normal((trials, n))  ## proxy
-        best = M.argmax(1)                                               ## best-of-n on the proxy
-        rows = np.arange(trials)
-        return M[rows, best].mean(), G[rows, best].mean()                ## winner's proxy vs goal
-
-## Example: more pressure (larger n) -> wider proxy-goal gap; goal ≈ proxy / (1 + noise_std**2)
-for n in [1, 10, 100]:
-    print(n, np.round(RegressionalGoodhart(noise_std=1.0)(n), 2))
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

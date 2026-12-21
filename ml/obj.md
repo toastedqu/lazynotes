@@ -498,29 +498,6 @@ $$
 2. First term is free of $c$ → minimized at $c=\mathbb{E}[y|\mathbf{x}]$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-def mse(y, yhat):
-    return (y - yhat).pow(2).mean()
-
-def mae(y, yhat):
-    return (y - yhat).abs().mean()
-
-## Example: sample 4 is a 10x outlier -> compare how much pull it exerts
-y = torch.tensor([1.0, 2.0, 3.0, 40.0])
-for fn in (mse, mae):
-    yhat = torch.tensor([1.0, 2.0, 3.0, 4.0], requires_grad=True)
-    fn(y, yhat).backward()
-    print(fn.__name__, fn(y, yhat).item(), yhat.grad)
-
-## mse 324.0 tensor([ -0.,  -0.,  -0., -18.])          <- gradient scales with the error
-## mae   9.0 tensor([-0., -0., -0., -0.2500])          <- gradient capped at 1/m
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -656,30 +633,6 @@ Limits: $\delta\to\infty$ → $\frac{1}{2}$MSE (the quadratic branch swallows ev
 3. Solve $\delta\cdot\delta+c=\frac{1}{2}\delta^2$ → $c=-\frac{1}{2}\delta^2$.
 4. → $\ell=\delta\left(|e|-\frac{1}{2}\delta\right)$, which is $C^1$ everywhere (but NOT $C^2$ — $\ell''$ jumps from $1$ to $0$ at $|e|=\delta$).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class HuberLoss:
-    def __init__(self, delta=1.0):
-        self.delta = delta
-
-    def __call__(self, y, yhat):
-        e = y - yhat
-        a = e.abs()
-        quad = 0.5 * e.pow(2)
-        ## the -0.5*delta offset is what makes the two pieces meet in value
-        lin = self.delta * (a - 0.5 * self.delta)
-        return torch.where(a <= self.delta, quad, lin).mean()
-
-## Example: same 10x outlier as in the MSE block
-y = torch.tensor([1.0, 2.0, 3.0, 40.0])
-yhat = torch.tensor([1.0, 2.0, 3.0, 4.0])
-print(HuberLoss(delta=1.0)(y, yhat).item())  ## 8.875  (MSE: 324.0, MAE: 9.0)
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -837,27 +790,6 @@ $$
 $$
 - $\tau=0.5$ → $\ell=\frac{1}{2}|e|$ → MAE (up to the factor $\frac{1}{2}$) → median.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class QuantileLoss:
-    def __init__(self, tau=0.5):
-        self.tau = tau
-
-    def __call__(self, y, yhat):
-        e = y - yhat
-        ## max() picks tau*e when e>0 and (1-tau)*|e| when e<0 -- no branching needed
-        return torch.maximum(self.tau * e, (self.tau - 1) * e).mean()
-
-## Example: tau=0.9 -> under-prediction costs 9x more than over-prediction
-y = torch.tensor([0.0, 0.0])
-yhat = torch.tensor([-1.0, 1.0])          ## sample 1 under-predicts, sample 2 over-predicts
-print(QuantileLoss(0.9)(y, yhat).item())  ## 0.5  == (0.9 + 0.1) / 2
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1024,28 +956,6 @@ $$
 3. → The softmax derivative **cancels** the $\frac{1}{\hat{p}}$ from the log → no saturation, unlike MSE + sigmoid.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class CrossEntropy:
-    def __call__(self, z, y):
-        ## log-sum-exp: subtract the row max so exp() can never overflow
-        M = z.max(dim=-1, keepdim=True).values
-        logZ = M + (z - M).exp().sum(dim=-1, keepdim=True).log()
-        logp = z - logZ                                      ## log-softmax, computed in ONE step
-        ## pick the log-prob of the true class per row
-        return -logp.gather(1, y[:, None]).squeeze(1).mean()
-
-## Example
-z = torch.tensor([[2.0, 1.0, 0.1], [0.5, 3.0, 0.2]])
-y = torch.tensor([0, 1])
-print(CrossEntropy()(z, y).item())                           ## 0.2753
-print(torch.nn.functional.cross_entropy(z, y).item())        ## 0.2753 -- same
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why CE instead of MSE for classification?*
@@ -1175,31 +1085,6 @@ $$
 - $\epsilon=0$ → gap $\to\infty$ → logits diverge.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class LabelSmoothingCE:
-    def __init__(self, eps=0.1):
-        self.eps = eps
-
-    def __call__(self, z, y):
-        K = z.size(-1)
-        logp = F.log_softmax(z, dim=-1)
-        nll = -logp.gather(1, y[:, None]).squeeze(1)   ## ordinary CE term
-        uniform = -logp.mean(dim=-1)                   ## H(u, p_hat), the smoothing term
-        return ((1 - self.eps) * nll + self.eps * uniform).mean()
-
-## Example
-z = torch.tensor([[2.0, 1.0, 0.1], [0.5, 3.0, 0.2]])
-y = torch.tensor([0, 1])
-print(LabelSmoothingCE(0.1)(z, y).item())                 ## 0.4120
-print(F.cross_entropy(z, y, label_smoothing=0.1).item())  ## 0.4120 -- same
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1255,33 +1140,6 @@ $$
 \hat{p}_t\approx0.968\ \Rightarrow\ 1000\times\text{ smaller}
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class FocalLoss:
-    def __init__(self, gamma=2.0, alpha=0.25):
-        self.gamma, self.alpha = gamma, alpha
-
-    def __call__(self, z, y):
-        y = y.float()
-        p = torch.sigmoid(z)
-        ## p_t and alpha_t written arithmetically to avoid any dtype branching
-        p_t = y * p + (1 - y) * (1 - p)
-        a_t = y * self.alpha + (1 - y) * (1 - self.alpha)
-        ce = F.binary_cross_entropy_with_logits(z, y, reduction="none")
-        ## (1 - p_t)^gamma: ~0 for easy examples, ~1 for hard ones
-        return (a_t * (1 - p_t).pow(self.gamma) * ce).mean()
-
-## Example: an easy negative and a hard positive
-z = torch.tensor([-4.0, 0.2])
-y = torch.tensor([0, 1])
-print(FocalLoss()(z, y).item())  ## 0.0152 -- the easy negative contributes ~4e-6 of it
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1553,32 +1411,6 @@ $$\begin{align*}
 \end{align*}$$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class TripletLoss:
-    def __init__(self, alpha=0.2):
-        self.alpha = alpha
-
-    def __call__(self, a, p, n):
-        ## L2-normalize -> distances live in [0, 4], so alpha transfers across runs
-        a, p, n = (F.normalize(t, dim=-1) for t in (a, p, n))
-        d_ap = (a - p).pow(2).sum(-1)
-        d_an = (a - n).pow(2).sum(-1)
-        ## relu() is what makes already-satisfied triplets contribute exactly 0
-        return F.relu(d_ap - d_an + self.alpha).mean()
-
-## Example: triplet 1 already satisfies the margin, triplet 2 does not
-a = torch.tensor([[1.0, 0.0], [1.0, 0.0]])
-p = torch.tensor([[1.0, 0.1], [0.0, 1.0]])
-n = torch.tensor([[0.0, 1.0], [1.0, 0.1]])
-print(TripletLoss()(a, p, n))  ## tensor(1.0950) -- entirely from triplet 2
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is it better than contrastive loss?*
@@ -1642,32 +1474,6 @@ $$
 - Holds when the positive is drawn from the joint $p(\mathbf{q},\mathbf{k})$ and the $N-1$ negatives i.i.d. from the marginal $p(\mathbf{k})$. In-batch negatives violate this → the bound is only approximate in practice.
 - → The bound is capped at $\log N$ → more negatives ⬆️ tightens it.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class InfoNCE:
-    def __init__(self, tau=0.07):
-        self.tau = tau
-
-    def __call__(self, q, k):
-        ## normalize -> the dot product IS cosine similarity
-        q, k = F.normalize(q, dim=-1), F.normalize(k, dim=-1)
-        logits = q @ k.T / self.tau          ## (B, B): row i vs every key
-        ## the positive for row i sits on the diagonal -> label i
-        labels = torch.arange(q.size(0), device=q.device)
-        return F.cross_entropy(logits, labels)
-
-## Example: 4 items, each paired with its own (slightly perturbed) view
-torch.manual_seed(0)
-q = torch.randn(4, 8)
-k = q + 0.01 * torch.randn(4, 8)
-print(InfoNCE()(q, k).item())  ## 0.0163 -- positives already dominate their rows
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1786,31 +1592,6 @@ $$
 $$
 - → Equal & opposite → the pair is pushed apart symmetrically.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-class PairwiseRankingLoss:
-    def __init__(self, kind="hinge", margin=1.0, sigma0=1.0):
-        self.kind, self.margin, self.sigma0 = kind, margin, sigma0
-
-    def __call__(self, s_pos, s_neg):
-        delta = s_pos - s_neg                      ## only the GAP matters, not the levels
-        if self.kind == "hinge":
-            return F.relu(self.margin - delta).mean()
-        ## logistic form == BCE on "is the positive ranked higher"
-        return F.softplus(-self.sigma0 * delta).mean()
-
-## Example: pair 1 is correctly ordered by a wide gap, pair 2 is inverted
-s_pos = torch.tensor([3.0, 0.0])
-s_neg = torch.tensor([0.0, 2.0])
-print(PairwiseRankingLoss("hinge")(s_pos, s_neg).item())     ## 1.5
-print(PairwiseRankingLoss("logistic")(s_pos, s_neg).item())  ## 1.0878
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

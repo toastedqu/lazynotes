@@ -155,6 +155,7 @@ project:
 site:
   options:
     logo: logo.svg
+    favicon: logo.svg
     logo_alt: Lazynotes home
     folders: true
     style: ./handbook.css

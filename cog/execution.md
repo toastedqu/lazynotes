@@ -437,37 +437,6 @@ $$
 - $F_\text{go}^{-1}$: Quantile function of go RT; go omissions replaced by the max RT.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class IndependentRace:
-    def __init__(self, go_mu=500.0, go_sd=100.0, ssrt=200.0, seed=0):
-        self.go_mu, self.go_sd, self.ssrt = go_mu, go_sd, ssrt
-        self.rng = np.random.default_rng(seed)
-
-    def go_rts(self, n):
-        return self.rng.normal(self.go_mu, self.go_sd, n)
-
-    def p_respond(self, ssd, n=100_000):
-        ## stop runner finishes at SSD + SSRT; go wins if it finishes first
-        return np.mean(self.go_rts(n) < ssd + self.ssrt)
-
-    @staticmethod
-    def ssrt_integration(go_rts, ssd, p_resp):
-        ## p_resp quantile of go RTs = finishing time of the stop runner
-        return np.quantile(go_rts, p_resp) - ssd
-
-## Example
-race = IndependentRace()
-ssd = 250.0
-p = race.p_respond(ssd)  ## P(go RT < 450) = Phi(-0.5) ~ 0.31
-print(round(p, 2))
-print(round(race.ssrt_integration(race.go_rts(100_000), ssd, p)))  ## ~200 -> true SSRT recovered
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Assumptions?*
@@ -696,38 +665,6 @@ $$
     2. **Choice layer**: winner-take-all picks the most active item.
     3. Produce it → self-inhibit it → next strongest wins.
     4. Idea first proposed by Grossberg 1978; Houghton named it.
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class CompetitiveQueue:
-    def __init__(self, n_items, gradient=0.8, noise=0.0, seed=0):
-        ## primacy gradient: item k is planned w/ activation gradient**k
-        self.plan = gradient ** np.arange(n_items)
-        self.noise = noise
-        self.rng = np.random.default_rng(seed)
-
-    def __call__(self):
-        n = len(self.plan)
-        done = np.zeros(n, dtype=bool)
-        order = []
-        for _ in range(n):
-            ## all unproduced items compete in parallel; noise perturbs the gradient
-            act = self.plan + self.noise * self.rng.standard_normal(n)
-            act[done] = -np.inf          ## produced items stay suppressed
-            k = int(np.argmax(act))      ## winner-take-all choice layer
-            order.append(k)
-            done[k] = True
-        return order
-
-## Example
-print(CompetitiveQueue(5)())  ## [0, 1, 2, 3, 4]
-q = CompetitiveQueue(5, noise=0.1, seed=1)
-print([q() for _ in range(3)])  ## errors, if any, are mostly swaps of neighbors
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1379,40 +1316,6 @@ $$
 - Simulation values in the paper: $A_f=0.92$, $A_s=0.996$, $B_f=0.03$, $B_s=0.004$.
 - Best fit to the paper's force-field data: slow $A=0.992$, $B=0.02$; fast $A=0.59$, $B=0.21$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import numpy as np
-
-class TwoStateModel:
-    def __init__(self, Af=0.92, Bf=0.03, As=0.996, Bs=0.004):
-        self.Af, self.Bf, self.As, self.Bs = Af, Bf, As, Bs
-        self.xf, self.xs = 0.0, 0.0
-
-    @property
-    def x(self):
-        return self.xf + self.xs  ## net motor output
-
-    def step(self, f, clamp=False):
-        out = self.x
-        e = 0.0 if clamp else f - out  ## error clamp: error forced to 0
-        ## both states learn from the same error; they differ in retention & rate
-        self.xf = self.Af * self.xf + self.Bf * e
-        self.xs = self.As * self.xs + self.Bs * e
-        return out
-
-## Example: adapt -> de-adapt to 0 -> error clamp
-m = TwoStateModel()
-for _ in range(300):
-    m.step(+1.0)                  ## adapt to field +1
-while m.x > 0:
-    m.step(-1.0)                  ## opposite field until net output reaches 0
-print(m.xf < 0, m.xs > 0)         ## True True -> hidden opposing states
-clamp = np.array([m.step(0.0, clamp=True) for _ in range(30)])
-print(clamp.max() > 0)            ## True -> spontaneous recovery
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

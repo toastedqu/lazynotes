@@ -200,33 +200,6 @@ Properties:
 3. Grows if $\lambda_j>\lambda_i$ → only $i=1$ (largest $\lambda$) is stable.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Oja:
-    def __init__(self, n_in, lr=0.01):
-        self.w = torch.nn.functional.normalize(torch.randn(n_in), dim=0)
-        self.lr = lr
-
-    def step(self, x):
-        y = self.w @ x                               ## linear neuron
-        self.w += self.lr * y * (x - y * self.w)     ## Hebb (y x) minus local decay (y^2 w)
-        return y
-
-## Example: 2D data stretched along the 45° diagonal
-torch.manual_seed(0)
-A = torch.tensor([[2.0, 0.0], [0.0, 0.5]])               ## std 2 vs 0.5
-R = torch.tensor([[0.7071, -0.7071], [0.7071, 0.7071]])  ## rotate by 45°
-X = torch.randn(5000, 2) @ A @ R.T                       ## top eigenvector = [0.707, 0.707]
-oja = Oja(2)
-for x in X:
-    oja.step(x)
-print(oja.w, oja.w.norm())  ## ≈ ±[0.707, 0.707], norm ≈ 1
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *More than 1 component?*
@@ -326,43 +299,6 @@ $$
 - Post spike → $w\mathrel{+}=A_+z_\text{pre}$. Pre spike → $w\mathrel{-}=A_-z_\text{post}$.
 - $\delta_\text{pre},\delta_\text{post}$: Spike impulses → each spike adds 1 to its trace.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class STDP:
-    def __init__(self, n_pre, A_plus=0.01, A_minus=0.0105, tau_plus=20.0, tau_minus=20.0, dt=1.0):
-        self.w = torch.full((n_pre,), 0.5)
-        self.z_pre = torch.zeros(n_pre)       ## decaying memory of each input's recent spikes
-        self.z_post = torch.tensor(0.0)       ## decaying memory of the post neuron's recent spikes
-        self.A_plus, self.A_minus = A_plus, A_minus
-        self.d_plus = torch.exp(torch.tensor(-dt / tau_plus))
-        self.d_minus = torch.exp(torch.tensor(-dt / tau_minus))
-
-    def step(self, pre, post):
-        ## pre: (n_pre,) 0/1 spikes; post: 0/1 spike in this time step
-        ## decay traces, update w from PAST spikes only, then register current spikes
-        self.z_pre = self.z_pre * self.d_plus
-        self.z_post = self.z_post * self.d_minus
-        ## post spike → potentiate recently active inputs (pre before post)
-        ## pre spike → depress if the post neuron fired recently (post before pre)
-        self.w += self.A_plus * self.z_pre * post - self.A_minus * self.z_post * pre
-        self.w.clamp_(0.0, 1.0)
-        self.z_pre = self.z_pre + pre
-        self.z_post = self.z_post + post
-        return self.w
-
-## Example: input 0 fires 5 ms before the post spike, input 1 fires 5 ms after; 100 pairings
-stdp = STDP(2)
-for _ in range(100):
-    for t in range(100):                                          ## 100 ms per pairing
-        pre = torch.tensor([float(t == 10), float(t == 20)])
-        stdp.step(pre, float(t == 15))
-print(stdp.w)  ## tensor([1., 0.]) ← per pairing ≈ +0.01 e^(-5/20) vs -0.0105 e^(-5/20) (+ tiny cross-pairing terms), clipped
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -473,31 +409,6 @@ $$
 
 - = SGD on $\frac{1}{2}(\lambda-\mathbf{v}^T\mathbf{u})^2$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class RescorlaWagner:
-    def __init__(self, n_cues, lr=0.2):
-        self.v = torch.zeros(n_cues)    ## associative strength per cue
-        self.lr = lr
-
-    def update(self, u, lam):
-        delta = lam - self.v @ u         ## shared prediction error of all present cues
-        self.v += self.lr * delta * u    ## only present cues (u = 1) change
-        return delta
-
-## Example: blocking. Phase 1: A → reward. Phase 2: A+B → reward.
-rw = RescorlaWagner(2)
-for _ in range(100):
-    rw.update(torch.tensor([1.0, 0.0]), lam=1.0)
-for _ in range(100):
-    rw.update(torch.tensor([1.0, 1.0]), lam=1.0)
-print(rw.v)  ## ≈ tensor([1., 0.]) → B blocked (control: A+B from scratch → [0.5, 0.5])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -634,34 +545,6 @@ $$
 4. $(y-\bar y)\mathbf{x}$ = Hebbian term (pre × post fluctuation). $R-b$ = third factor.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class ThreeFactor:
-    def __init__(self, n_in, tau_e=1000.0, lr=0.1, dt=1.0):
-        self.w = torch.zeros(n_in)
-        self.e = torch.zeros(n_in)                                   ## eligibility trace = synaptic "tag"
-        self.decay = torch.exp(torch.tensor(-dt / tau_e))
-        self.lr = lr
-
-    def step(self, x, y, y_mean, M=0.0):
-        ## Hebbian coincidence (pre x post fluctuation) only tags the synapse (impulse into the trace)
-        self.e = self.e * self.decay + (y - y_mean) * x
-        ## 3rd factor (e.g., dopamine RPE) turns tags into weight changes
-        self.w += self.lr * M * self.e
-        return self.w
-
-## Example: input 0 co-active w/ a post burst at t = 0; reward (M = 1) arrives 500 ms later
-tf = ThreeFactor(2)
-tf.step(torch.tensor([1.0, 0.0]), y=1.0, y_mean=0.0)   ## coincidence on synapse 0 only
-for _ in range(499):
-    tf.step(torch.zeros(2), y=0.0, y_mean=0.0)          ## tag decays, w unchanged
-print(tf.step(torch.zeros(2), y=0.0, y_mean=0.0, M=1.0))  ## ≈ tensor([0.0607, 0.]) = 0.1 * exp(-0.5)
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Biological evidence?*
@@ -778,32 +661,6 @@ $$
 - $e>0$ (output too large) → active synapses depress.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class MarrAlbus:
-    def __init__(self, n_in, n_granule=500, theta=1.0, lr=0.01):
-        self.J = torch.randn(n_granule, n_in)     ## fixed random expansion (mossy → granule)
-        self.w = torch.zeros(n_granule)           ## plastic parallel-fiber → Purkinje weights
-        self.theta, self.lr = theta, lr
-
-    def step(self, m, y_target):
-        g = (self.J @ m - self.theta).clamp(min=0)   ## sparse, high-dim granule code
-        e = self.w @ g - y_target                    ## climbing-fiber error signal
-        self.w -= self.lr * e * g                    ## LMS: only active synapses change
-        return e ** 2
-
-## Example: learn y = m1 * m2 (not linear in m) on [-1, 1]^2
-torch.manual_seed(0)
-model = MarrAlbus(2)
-M = torch.rand(20_000, 2) * 2 - 1
-losses = torch.stack([model.step(m, m[0] * m[1]) for m in M])
-print(losses[:1000].mean(), losses[-1000:].mean())  ## untrained MSE = E[(m1 m2)^2] = 1/9 ≈ 0.11; late average falls well below
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why expand?*
@@ -908,36 +765,6 @@ $$
 - Hidden-layer FA update within 90° of backprop's iff $\mathbf{e}^TW_2D^2B\,\mathbf{e}>0$, $D=\text{diag}\left(\phi'(W_1\mathbf{x})\right)$. Output layer uses the exact gradient.
 - **Direct feedback alignment**: send $\mathbf{e}$ to every layer through its own random matrix.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class FeedbackAlignmentMLP:
-    def __init__(self, n_in, n_hid, n_out, lr=0.005):
-        self.W1 = torch.randn(n_hid, n_in) / n_in ** 0.5
-        self.W2 = torch.randn(n_out, n_hid) / n_hid ** 0.5
-        self.B = torch.randn(n_hid, n_out) / n_out ** 0.5    ## fixed random feedback, replaces W2.T
-        self.lr = lr
-
-    def step(self, x, y_target):
-        h = torch.tanh(self.W1 @ x)
-        e = self.W2 @ h - y_target                           ## output error
-        delta_h = (self.B @ e) * (1 - h ** 2)                ## backprop would use W2.T @ e
-        self.W2 -= self.lr * torch.outer(e, h)               ## local: error x presynaptic activity
-        self.W1 -= self.lr * torch.outer(delta_h, x)
-        return (e ** 2).sum()
-
-## Example: learn a random linear map 10 → 2
-torch.manual_seed(0)
-T = torch.randn(2, 10)
-net = FeedbackAlignmentMLP(10, 32, 2)
-losses = torch.stack([net.step(x, T @ x) for x in torch.randn(5000, 10)])
-print(losses[:200].mean(), losses[-200:].mean())   ## loss typically drops a lot
-print(torch.nn.functional.cosine_similarity(net.W2.flatten(), net.B.T.flatten(), dim=0))  ## typically > 0: proxy for W2 aligning w/ B.T
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

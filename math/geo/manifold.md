@@ -369,34 +369,6 @@ $$
 - $\mathbf{z}=(1,0)$: $G=\operatorname{diag}(5,1)$ → a radial latent step costs $\sqrt5\times$ a tangential one.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-from torch.autograd.functional import jacobian
-
-class PullbackMetric:
-    def __init__(self, f):
-        self.f = f  ## decoder R^n -> R^D
-
-    def G(self, z):
-        J = jacobian(self.f, z)  ## (D, n)
-        return J.T @ J           ## (n, n): G(z) = J^T J
-
-    def curve_length(self, zs):
-        ## zs: (T, n) latent polyline -> length of the decoded polyline
-        xs = self.f(zs)
-        return (xs[1:] - xs[:-1]).norm(dim=-1).sum()
-
-## Example: paraboloid decoder f(z) = (z1, z2, ||z||^2)
-f = lambda z: torch.cat([z, (z ** 2).sum(-1, keepdim=True)], dim=-1)
-M = PullbackMetric(f)
-print(M.G(torch.tensor([1., 0.])))  ## tensor([[5., 0.], [0., 1.]]) = I + 4 z z^T
-line = torch.linspace(0, 1, 101)[:, None] * torch.tensor([1., 0.])
-print(M.curve_length(line))         ## ≈ 1.479 > 1 = Euclidean latent length
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why is linear interpolation in latent space misleading?*
@@ -510,42 +482,6 @@ Flat plane in polar coordinates, $G=\operatorname{diag}(1,r^2)$:
 Unit sphere: geodesics = great circles. Two non-antipodal points → 2 geodesic arcs; only the shorter one minimizes.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses decoder f from Pullback Metric (this page)
-class DiscreteGeodesic:
-    def __init__(self, f, z0, z1, T=16):
-        self.f, self.z0, self.z1 = f, z0, z1
-        t = torch.linspace(0, 1, T + 1)[1:-1, None]           ## interior times
-        self.inner = torch.nn.Parameter((1 - t) * z0 + t * z1)  ## init: latent straight line
-
-    def energy(self):
-        zs = torch.cat([self.z0[None], self.inner, self.z1[None]])
-        xs = self.f(zs)
-        T = len(zs) - 1
-        ## E = 1/2 ∫||dx/dt||^2 dt ≈ 1/2 Σ ||Δx||^2 / Δt, Δt = 1/T
-        return 0.5 * T * ((xs[1:] - xs[:-1]) ** 2).sum()
-
-    def fit(self, steps=500, lr=1e-2):
-        opt = torch.optim.Adam([self.inner], lr=lr)
-        for _ in range(steps):
-            opt.zero_grad()
-            loss = self.energy()
-            loss.backward()
-            opt.step()
-        return self.inner.detach()
-
-## Example
-geo = DiscreteGeodesic(f, torch.tensor([-1., .5]), torch.tensor([1., .5]))
-E0 = geo.energy().item()
-path = geo.fit()            ## (15, 2) interior latent points
-print(geo.energy().item() < E0)  ## True: the latent straight line is not a geodesic
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why minimize energy instead of length?*
@@ -621,36 +557,6 @@ Properties:
 - $\vartheta=\arccos(\mathbf{p}^T\mathbf{q})$: angle between $\mathbf{p}$ & $\mathbf{q}$.
 - $\mathbb{B}^n$: $\|\mathbf{v}\|$ is Euclidean; $\|\mathbf{v}\|_g=\lambda_{\mathbf{0}}\|\mathbf{v}\|=2\|\mathbf{v}\|$ = hyperbolic distance travelled. General base point → [Poincare Ball](#poincare-ball).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class Sphere:
-    ## unit sphere S^{D-1} in R^D w/ the induced metric
-    def exp(self, p, v):
-        nv = v.norm()
-        if nv < 1e-12:
-            return p
-        return torch.cos(nv) * p + torch.sin(nv) * v / nv  ## great circle, arc length ||v||
-
-    def log(self, p, q):
-        c = (p @ q).clamp(-1, 1)
-        if c <= -1 + 1e-6:
-            ## antipode = cut locus: every direction reaches q -> log undefined
-            raise ValueError("log_p(q) undefined for q = -p")
-        u = q - c * p                            ## component of q tangent at p
-        return torch.arccos(c) * u / u.norm().clamp_min(1e-12)
-
-## Example
-S = Sphere()
-p, q = torch.tensor([0., 0., 1.]), torch.tensor([1., 0., 0.])
-v = S.log(p, q)
-print(v)           ## tensor([1.5708, 0., 0.]): length π/2 = d(p, q)
-print(S.exp(p, v)) ## ≈ tensor([1., 0., 0.]) = q
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1012,52 +918,6 @@ $\mathbf{x}=(0.9,0)$, $\mathbf{y}=(0,0.9)$:
 - Euclidean: $\|\mathbf{x}-\mathbf{y}\|\approx1.27$ vs $\|\mathbf{x}\|=0.9$ → no such effect.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class PoincareBall:
-    def __init__(self, eps=1e-5):
-        self.eps = eps  ## keep points at Euclidean norm <= 1 - eps
-
-    def lam(self, x):
-        return 2 / (1 - (x * x).sum(-1, keepdim=True))  ## conformal factor
-
-    def mobius_add(self, x, y):
-        xy = (x * y).sum(-1, keepdim=True)
-        x2 = (x * x).sum(-1, keepdim=True)
-        y2 = (y * y).sum(-1, keepdim=True)
-        return ((1 + 2 * xy + y2) * x + (1 - x2) * y) / (1 + 2 * xy + x2 * y2)
-
-    def dist(self, x, y):
-        sq = ((x - y) ** 2).sum(-1)
-        den = (1 - (x * x).sum(-1)) * (1 - (y * y).sum(-1))
-        return torch.acosh((1 + 2 * sq / den).clamp_min(1.0))  ## clamp: rounding can give < 1
-
-    def expmap0(self, v):
-        n = v.norm(dim=-1, keepdim=True).clamp_min(1e-15)
-        return self.project(torch.tanh(n) * v / n)  ## tanh can round to 1 in float -> keep inside
-
-    def logmap0(self, x):
-        n = x.norm(dim=-1, keepdim=True).clamp_min(1e-15)
-        return torch.atanh(n.clamp_max(1 - self.eps)) * x / n
-
-    def project(self, x):
-        ## pull points that drifted to/over the boundary back inside
-        n = x.norm(dim=-1, keepdim=True).clamp_min(1e-15)
-        r = 1 - self.eps
-        return torch.where(n > r, x / n * r, x)
-
-## Example
-B = PoincareBall()
-o, x, y = torch.zeros(2), torch.tensor([0.9, 0.]), torch.tensor([0., 0.9])
-print(B.dist(o, x))                                   ## ≈ 2.944 = ln 19
-print(B.dist(x, y))                                   ## ≈ 5.201 < 5.889 = path via origin
-print(2 * torch.atanh(B.mobius_add(-x, y).norm()))    ## ≈ 5.201: same distance via ⊕
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why do distances explode near the boundary?*
@@ -1156,44 +1016,6 @@ WordNet nouns, transitive closure (82,115 nouns, 743,241 hypernymy pairs), recon
 | Poincaré | 200 | 3.83 | 0.870 |
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn.functional as F
-
-## Reuses PoincareBall from Poincare Ball (this page)
-class PoincareRSGD:
-    def __init__(self, params, lr, ball):
-        self.params, self.lr, self.ball = params, lr, ball
-
-    @torch.no_grad()
-    def step(self):
-        for p in self.params:
-            ## Riemannian grad = G^{-1} grad_E, G = lambda^2 I
-            scale = (1 - (p * p).sum(-1, keepdim=True)) ** 2 / 4
-            p -= self.lr * scale * p.grad
-            p.copy_(self.ball.project(p))
-            p.grad.zero_()
-
-## Example: root 0, leaves 1..3
-B = PoincareBall()
-emb = torch.nn.Parameter(torch.empty(4, 2, dtype=torch.float64).uniform_(-1e-3, 1e-3))
-pos = torch.tensor([[1, 0], [2, 0], [3, 0]])  ## (child, parent)
-neg = torch.tensor([[2, 3], [1, 3], [1, 2]])  ## unrelated symbols per child
-cand = torch.cat([pos[:, 1:], neg], dim=1)    ## (3, 3): positive in column 0
-opt = PoincareRSGD([emb], lr=0.1, ball=B)
-for t in range(300):
-    d = B.dist(emb[pos[:, 0]].unsqueeze(1), emb[cand])     ## (3, 3)
-    loss = F.cross_entropy(-d, torch.zeros(3, dtype=torch.long))
-    if t == 0:
-        loss0 = loss.item()                                ## ≈ ln 3 at init
-    loss.backward()
-    opt.step()
-print(loss0, loss.item())  ## loss decreases
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1276,37 +1098,6 @@ $$
 - Euclidean MLR rewritten as signed distance to hyperplanes $\{\mathbf{x}:(\mathbf{x}-\mathbf{p}_k)^T\mathbf{a}_k=0\}$ → replace by hyperbolic distance to a hyperbolic hyperplane.
 - $c\to0$ → $p(y=k\mid\mathbf{x})\propto\exp(4(\mathbf{x}-\mathbf{p}_k)^T\mathbf{a}_k)$ → Euclidean softmax.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses PoincareBall from Poincare Ball (this page)
-class MobiusLinear(nn.Module):
-    def __init__(self, d_in, d_out, ball):
-        super().__init__()
-        self.ball = ball
-        self.W = nn.Parameter(0.1 * torch.randn(d_out, d_in))
-        ## bias kept as a tangent vector at 0 -> mapped into the ball -> any Euclidean optimizer works
-        self.b = nn.Parameter(torch.zeros(d_out))
-
-    def forward(self, x):
-        ## M ⊗ x: matvec in the tangent space at the origin
-        h = self.ball.expmap0(self.ball.logmap0(x) @ self.W.T)
-        ## Möbius translation by a ball point: the step that is not Euclidean in disguise
-        out = self.ball.mobius_add(h, self.ball.expmap0(self.b))
-        return self.ball.project(out)
-
-## Example
-B = PoincareBall()
-layer = MobiusLinear(3, 4, B)
-x = B.expmap0(torch.randn(2, 3))  ## 2 points in the 3-D ball
-y = layer(x)
-print(y.shape, bool((y.norm(dim=-1) < 1).all()))  ## torch.Size([2, 4]) True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1402,30 +1193,6 @@ Leading eigenvector as RGD on the sphere:
 - $\nabla\mathcal{L}=-2A\mathbf{p}$ → $\operatorname{grad}=-2(A\mathbf{p}-(\mathbf{p}^TA\mathbf{p})\mathbf{p})$.
 - $\operatorname{grad}=0$ ⇔ $A\mathbf{p}=(\mathbf{p}^TA\mathbf{p})\mathbf{p}$ ⇔ $\mathbf{p}$ is an eigenvector. Minimum → top eigenvector.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses Sphere (exp map) from Exponential Map (this page)
-class SphereRGD:
-    def __init__(self, lr):
-        self.lr, self.S = lr, Sphere()
-
-    def step(self, p, egrad):
-        rgrad = egrad - (p @ egrad) * p        ## project onto T_p S: drop the radial part
-        return self.S.exp(p, -self.lr * rgrad)  ## exact geodesic step
-
-## Example: min -p^T A p on S^2 -> top eigenvector of A
-A = torch.diag(torch.tensor([3., 1., 0.5]))
-p = torch.ones(3) / 3 ** 0.5
-opt = SphereRGD(lr=0.1)
-for _ in range(100):
-    p = opt.step(p, -2 * A @ p)
-print(p)  ## ≈ tensor([1., 0., 0.])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1523,35 +1290,6 @@ $$
 2. → Gram–Schmidt changes it only by $O(\|V\|^2)$ → $\operatorname{qf}(X+V)=X+V+O(\|V\|^2)$.
 3. → $R_X(\mathbf{0})=X$ & $dR_X(\mathbf{0})=\mathrm{id}$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class StiefelQR:
-    @staticmethod
-    def proj(X, Z):
-        ## tangent space needs X^T V skew -> remove the symmetric part of X^T Z
-        XtZ = X.T @ Z
-        return Z - X @ (XtZ + XtZ.T) / 2
-
-    @staticmethod
-    def retract(X, V):
-        Q, R = torch.linalg.qr(X + V)  ## reduced QR: Q (D, r), R (r, r)
-        ## fix column signs so diag(R) > 0 -> unique qf, & R_X(0) = X
-        return Q * torch.sign(torch.diagonal(R)).unsqueeze(0)
-
-## Example: one RGD step for min -tr(X^T A X) (top-r eigenspace)
-torch.manual_seed(0)
-D, r = 5, 2
-A = torch.diag(torch.arange(D, 0, -1).float())  ## eigenvalues 5..1
-X, _ = torch.linalg.qr(torch.randn(D, r))
-egrad = -2 * A @ X
-X = StiefelQR.retract(X, -0.1 * StiefelQR.proj(X, egrad))
-print(torch.allclose(X.T @ X, torch.eye(r), atol=1e-5))  ## True: still orthonormal
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

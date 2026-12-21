@@ -328,32 +328,6 @@ Setup in the mechanism study:
 - Key frequencies of the main run: $k\in\{14,35,41,42,52\}$. Seed-specific.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class FourierModAdd:
-    ## Hand-written version of the circuit a grokked 1-layer transformer learns
-    def __init__(self, P=113, keys=(14, 35, 41, 42, 52)):
-        self.P = P
-        self.w = 2 * torch.pi * torch.tensor(keys, dtype=torch.float64) / P   ## (K,) key freqs
-
-    def __call__(self, a, b):
-        wa, wb = self.w * a[:, None], self.w * b[:, None]                    ## (N, K)
-        ## embed on circles + trig identities -> cos/sin of w_k(a+b)
-        cos_ab = wa.cos() * wb.cos() - wa.sin() * wb.sin()
-        sin_ab = wa.sin() * wb.cos() + wa.cos() * wb.sin()
-        wc = self.w * torch.arange(self.P, dtype=torch.float64)[:, None]    ## (P, K)
-        ## logit(c) = sum_k cos(w_k(a+b-c)), alpha_k = 1
-        return cos_ab @ wc.cos().T + sin_ab @ wc.sin().T                    ## (N, P)
-
-## Example
-a, b = torch.tensor([5, 100]), torch.tensor([7, 50])
-print(FourierModAdd()(a, b).argmax(-1))   ## tensor([12, 37]) = (a + b) % 113
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Is grokking a sudden phase change?*
@@ -444,41 +418,6 @@ $$
 5. → the ETF maximizes the smallest pairwise angle → max-margin geometry for $K$ balanced classes.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-class NeuralCollapse:
-    ## NC1-NC4 metrics from last-layer train features h, labels y, classifier (W, b)
-    def __call__(self, h, y, W, b):
-        K = W.shape[0]
-        mu = torch.stack([h[y == k].mean(0) for k in range(K)])     ## (K, d) class means
-        M = mu - h.mean(0)                                          ## (K, d) centered means
-        ## NC1: within-class scatter relative to between-class scatter
-        Sw = sum((h[y == k] - mu[k]).T @ (h[y == k] - mu[k]) for k in range(K)) / len(h)
-        Sb = M.T @ M / K
-        nc1 = torch.trace(Sw @ torch.linalg.pinv(Sb)) / K
-        ## NC2: pairwise cosines of centered means -> -1/(K-1)
-        Mn = M / M.norm(dim=1, keepdim=True)
-        off = (Mn @ Mn.T)[~torch.eye(K, dtype=torch.bool)]
-        nc2 = (off + 1 / (K - 1)).abs().mean()
-        ## NC3: classifier rows ∝ centered means (self-duality)
-        nc3 = (W / W.norm() - M / M.norm()).norm()
-        ## NC4: agreement of classifier with nearest-class-center rule
-        nc4 = ((h @ W.T + b).argmax(1) == torch.cdist(h, mu).argmin(1)).float().mean()
-        return dict(nc1=nc1.item(), nc2=nc2.item(), nc3=nc3.item(), nc4_agree=nc4.item())
-
-## Example: features already collapsed onto a simplex ETF
-K, d = 3, 4
-etf = torch.eye(K) - 1 / K                              ## rows: equal norms, cos = -1/(K-1)
-M = torch.cat([etf, torch.zeros(K, d - K)], dim=1)      ## (K, d), embed in R^d
-y = torch.arange(K).repeat(10)                          ## 30 balanced samples
-h = M[y] + 0.01 * torch.randn(30, d)
-print(NeuralCollapse()(h, y, W=M, b=torch.zeros(K)))    ## nc1, nc2, nc3 ≈ 0; nc4_agree = 1.0
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does it happen?*
@@ -558,40 +497,6 @@ $$
 3. $T_\alpha$ linear w/ Jacobian $D=\text{diag}(\alpha I,\alpha^{-1}I)$. Differentiate twice: $H(\theta)=D\,H(T_\alpha\theta)\,D$.
 4. → $H(T_\alpha\theta)=D^{-1}H(\theta)D^{-1}$ → $W_2$ block scaled by $\alpha^2$.
 5. $\alpha\to\infty$ → $\lambda_\text{max}\to\infty$ (if the $W_2$ block $\neq0$). Same function, same test error.
-````
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class Sharpness:
-    ## lambda_max(H) by power iteration on Hessian-vector products (never forms H)
-    ## valid at/near a minimum (H PSD); in general it returns the eigenvalue of largest |.|
-    def __init__(self, model, loss_fn, iters=50):
-        self.model, self.loss_fn, self.iters = model, loss_fn, iters
-
-    def __call__(self, x, y):
-        params = [p for p in self.model.parameters() if p.requires_grad]
-        loss = self.loss_fn(self.model(x), y)
-        grads = torch.autograd.grad(loss, params, create_graph=True)   ## keep graph for 2nd derivative
-        v = [torch.randn_like(p) for p in params]
-        for _ in range(self.iters):
-            norm = torch.sqrt(sum((u * u).sum() for u in v))
-            v = [u / norm for u in v]
-            ## Hv = d/dtheta <grad L, v>
-            hv = torch.autograd.grad(grads, params, grad_outputs=v, retain_graph=True)
-            lam = sum((h * u).sum() for h, u in zip(hv, v)).item()       ## Rayleigh quotient v^T H v
-            v = [h.detach() for h in hv]
-        return lam   ## non-PSD H: may be a negative eigenvalue -> use Lanczos for the largest algebraic one
-
-## Example: linear model + MSE -> H = 2 X^T X / m exactly
-X, y = torch.randn(32, 5), torch.randn(32, 1)
-net = nn.Linear(5, 1, bias=False)
-print(Sharpness(net, nn.MSELoss())(X, y))
-print(torch.linalg.eigvalsh(2 * X.T @ X / 32).max().item())   ## ≈ same value
-```
 ````
 
 ```{attention} Q&A
@@ -802,37 +707,6 @@ $$
 - Linearly mode-connected ⇔ barrier ≈ 0 (within noise).
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-from torch.func import functional_call
-
-class LinearBarrier:
-    ## loss barrier on the straight line between 2 weight sets of the same arch
-    def __init__(self, model, loss_fn, n=11):
-        self.model, self.loss_fn = model, loss_fn
-        self.alphas = torch.linspace(0, 1, n)
-
-    @torch.no_grad()
-    def __call__(self, theta1, theta2, x, y):
-        losses = torch.stack([
-            self.loss_fn(functional_call(self.model,
-                {k: a * theta1[k] + (1 - a) * theta2[k] for k in theta1}, (x,)), y)
-            for a in self.alphas])
-        ## worst point on the path minus mean of the 2 endpoints
-        return (losses.max() - 0.5 * (losses[0] + losses[-1])).item(), losses
-
-## Example: 2 nets of the same arch (train them first in practice)
-net1 = nn.Sequential(nn.Linear(4, 16), nn.ReLU(), nn.Linear(16, 1))
-net2 = nn.Sequential(nn.Linear(4, 16), nn.ReLU(), nn.Linear(16, 1))
-x, y = torch.randn(64, 4), torch.randn(64, 1)
-barrier, path = LinearBarrier(net1, nn.MSELoss())(net1.state_dict(), net2.state_dict(), x, y)
-print(barrier, path.shape)   ## scalar, torch.Size([11])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does it matter for the lottery ticket hypothesis?*
@@ -888,55 +762,6 @@ Process:
 
 - Final density $=(1-r)^N$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import copy
-import torch
-import torch.nn as nn
-
-class IMP:
-    def __init__(self, model, train, rate=0.2, rewind_steps=0):
-        self.model, self.train, self.rate = model, train, rate
-        ## mask weight matrices only; biases stay dense
-        self.masks = {n: torch.ones_like(p) for n, p in model.named_parameters() if p.dim() > 1}
-        train(model, self.masks, rewind_steps)              ## 0 -> original LTH; k>0 -> rewinding
-        self.theta_k = copy.deepcopy(model.state_dict())    ## rewind target
-
-    def step(self, steps):
-        self.train(self.model, self.masks, steps)           ## 1. train the masked net
-        for n, p in self.model.named_parameters():          ## 2. prune smallest surviving weights, per layer
-            if n in self.masks:
-                w = p.detach().abs()
-                thr = w[self.masks[n].bool()].quantile(self.rate)
-                self.masks[n] *= (w > thr).float()
-        self.model.load_state_dict(self.theta_k)            ## 3. rewind survivors, NOT re-init
-        with torch.no_grad():
-            for n, p in self.model.named_parameters():
-                if n in self.masks:
-                    p.mul_(self.masks[n])
-        return {n: m.mean().item() for n, m in self.masks.items()}   ## density per layer
-
-def train(model, masks, steps):
-    opt = torch.optim.SGD(model.parameters(), lr=0.1)
-    for _ in range(steps):
-        x, y = torch.randn(16, 4), torch.randn(16, 1)
-        opt.zero_grad()
-        nn.functional.mse_loss(model(x), y).backward()
-        opt.step()
-        with torch.no_grad():                               ## pruned weights stay exactly 0
-            for n, p in model.named_parameters():
-                if n in masks:
-                    p.mul_(masks[n])
-
-## Example
-net = nn.Sequential(nn.Linear(4, 32), nn.ReLU(), nn.Linear(32, 1))
-imp = IMP(net, train, rate=0.2, rewind_steps=5)
-for _ in range(3):
-    print(imp.step(steps=50))   ## density ≈ 0.8 -> 0.64 -> 0.51 per layer
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1041,37 +866,6 @@ $$
 - Function change $O(1)$ needs each weight to move only $O(1/\sqrt{\text{width}})$.
 - → Jacobian $\nabla_\theta f$ changes $\to0$ → $\Theta_s=\Theta_0$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-from torch.func import functional_call, jacrev, vmap
-
-class EmpiricalNTK:
-    ## Theta(x, x') = <df(x)/dtheta, df(x')/dtheta> at the current params, scalar output
-    def __init__(self, model):
-        self.model = model
-        self.params = {k: v.detach() for k, v in model.named_parameters()}
-
-    def _f(self, params, x):
-        return functional_call(self.model, params, (x.unsqueeze(0),)).squeeze()   ## 1 sample -> scalar
-
-    def __call__(self, x1, x2):
-        ## per-sample Jacobians: {name: (N, *param_shape)}
-        jac = vmap(jacrev(self._f), in_dims=(None, 0))
-        j1, j2 = jac(self.params, x1), jac(self.params, x2)
-        ## sum of inner products over every param tensor
-        return sum(j1[k].flatten(1) @ j2[k].flatten(1).T for k in j1)
-
-## Example
-net = nn.Sequential(nn.Linear(3, 64), nn.ReLU(), nn.Linear(64, 1))
-x = torch.randn(4, 3)
-K = EmpiricalNTK(net)(x, x)
-print(K.shape, torch.allclose(K, K.T))   ## torch.Size([4, 4]) True -> symmetric PSD Gram matrix
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

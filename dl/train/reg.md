@@ -86,41 +86,6 @@ $$
 - Adam ($\mathbf{u}_t=\hat{\mathbf{m}}_t/(\sqrt{\hat{\mathbf{v}}_t}+\epsilon)$, moments of $\mathbf{g}$ only) = AdamW. Same decay rate $\eta\lambda$ for every weight.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import copy
-import torch
-import torch.nn as nn
-
-class DecoupledWeightDecay:
-    def __init__(self, opt, wd):
-        ## opt must use weight_decay=0 -> its grads stay pure loss grads
-        self.opt, self.wd = opt, wd
-
-    @torch.no_grad()
-    def step(self):
-        for group in self.opt.param_groups:
-            for p in group["params"]:
-                ## Shrink OUTSIDE the adaptive rescaling -> same relative decay for every weight
-                p.mul_(1 - group["lr"] * self.wd)
-        self.opt.step()
-
-## Example: Adam + decoupled decay == torch AdamW; Adam + coupled L2 differs
-torch.manual_seed(0)
-a = nn.Linear(4, 2)
-b, c = copy.deepcopy(a), copy.deepcopy(a)
-opt_a = DecoupledWeightDecay(torch.optim.Adam(a.parameters(), lr=0.1), wd=0.1)
-opt_b = torch.optim.AdamW(b.parameters(), lr=0.1, weight_decay=0.1)
-opt_c = torch.optim.Adam(c.parameters(), lr=0.1, weight_decay=0.1)  ## coupled L2
-x = torch.randn(3, 4)
-for m, opt in [(a, opt_a), (b, opt_b), (c, opt_c)]:
-    m(x).pow(2).sum().backward()
-    opt.step()
-print(torch.allclose(a.weight, b.weight), torch.allclose(a.weight, c.weight))  ## True False
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *L2 = weight decay?*
@@ -313,37 +278,6 @@ $$
 2. $p_L=0.5$ → $L-\frac{L+1}{4}=\frac{3L-1}{4}$ → ≈ ¾ of the blocks run per step → ≈25% less training compute.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class StochasticDepth(nn.Module):
-    def __init__(self, branch, p_survive):
-        super().__init__()
-        self.branch, self.p = branch, p_survive
-
-    def forward(self, h):
-        if not self.training:
-            return h + self.branch(h)  ## all blocks active at test
-        ## One coin per SAMPLE (DropPath style); shape (B, 1, ..., 1) broadcasts over features
-        b = torch.rand(h.shape[0], *([1] * (h.dim() - 1)), device=h.device) < self.p
-        ## Inverted scaling -> E[train output] = test output
-        return h + b * self.branch(h) / self.p
-
-def linear_decay(L, p_L=0.5):
-    ## p_l = 1 - (l / L)(1 - p_L), l = 1..L -> early blocks survive more often
-    return [1 - l / L * (1 - p_L) for l in range(1, L + 1)]
-
-## Example
-ps = linear_decay(4)
-blocks = nn.Sequential(*[StochasticDepth(nn.Linear(8, 8), p) for p in ps])
-h = torch.randn(2, 8)
-print(ps, blocks(h).shape)  ## [0.875, 0.75, 0.625, 0.5] torch.Size([2, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why does it need residual connections?*
@@ -487,32 +421,6 @@ $$
 - Linear $f$: $H=0$, $\nabla f=\mathbf{w}$ → exact ridge.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class GaussianNoise(nn.Module):
-    def __init__(self, sigma):
-        super().__init__()
-        self.sigma = sigma
-
-    def forward(self, x):
-        if not self.training:
-            return x  ## noise only in training -> deterministic inference
-        return x + self.sigma * torch.randn_like(x)  ## fresh noise on every call
-
-## Example: linear model -> noisy MSE = clean MSE + sigma^2 * ||w||^2 (unhalved MSE)
-torch.manual_seed(0)
-w, x, y = torch.tensor([1.0, -2.0]), torch.tensor([0.5, 0.5]), torch.tensor(0.0)
-xs = GaussianNoise(0.1).train()(x.repeat(100_000, 1))
-noisy = ((xs @ w - y) ** 2).mean().item()
-clean = ((x @ w - y) ** 2).item()
-print(round(noisy, 2), round(clean + 0.1**2 * w.pow(2).sum().item(), 2))  ## 0.3 0.3
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Assumptions?*
@@ -599,36 +507,6 @@ $$
 \tilde{\mathbf{g}}_t=\mathbf{g}_t+\mathcal{N}(\mathbf{0},\sigma_t^2I),\qquad\sigma_t^2=\frac{c}{(1+t)^\gamma}
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class GradientNoise:
-    def __init__(self, params, c=0.01, gamma=0.55):
-        self.params, self.c, self.gamma, self.t = list(params), c, gamma, 0
-
-    @torch.no_grad()
-    def __call__(self):
-        ## Annealed std: large early (explore), -> 0 later (converge)
-        std = (self.c / (1 + self.t) ** self.gamma) ** 0.5
-        for p in self.params:
-            if p.grad is not None:
-                p.grad.add_(torch.randn_like(p.grad) * std)
-        self.t += 1
-
-## Example
-model = nn.Linear(4, 2)
-opt = torch.optim.SGD(model.parameters(), lr=0.1)
-noise = GradientNoise(model.parameters(), c=0.3)
-model(torch.randn(3, 4)).sum().backward()
-noise()     ## perturb AFTER backward, BEFORE step
-opt.step()
-print(noise.t)  ## 1
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

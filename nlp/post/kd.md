@@ -69,39 +69,6 @@ $$
     - $\mathbf{e}_{y_t}$: One-hot at the target token.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class TokenLevelKD(nn.Module):
-    def __init__(self, tau=2.0, alpha=0.9, ignore=-100):
-        super().__init__()
-        self.tau, self.alpha, self.ignore = tau, alpha, ignore
-
-    def forward(self, s_logits, t_logits, labels):
-        ## logits (B, T, V) & labels (B, T) are ALREADY next-token aligned
-        ## t_logits come from a frozen teacher under torch.no_grad()
-        ## soften BOTH sides w/ the same temperature
-        s_log = F.log_softmax(s_logits / self.tau, dim=-1)
-        t_log = F.log_softmax(t_logits / self.tau, dim=-1)
-        ## KL(teacher || student) per position, summed over the vocab
-        kl = (t_log.exp() * (t_log - s_log)).sum(-1)                 ## (B, T)
-        keep = labels != self.ignore
-        soft = (kl * keep).sum() / keep.sum()
-        hard = F.cross_entropy(s_logits.flatten(0, 1), labels.flatten(), ignore_index=self.ignore)
-        ## tau^2 restores the gradient scale that the division by tau removed
-        return self.alpha * self.tau**2 * soft + (1 - self.alpha) * hard
-
-## Example
-B, T, V = 2, 3, 10
-loss = TokenLevelKD()(torch.randn(B, T, V), torch.randn(B, T, V), torch.randint(0, V, (B, T)))
-print(loss.shape)  ## torch.Size([])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -174,36 +141,6 @@ $$
     - Attention matrix shape = seq length × seq length → independent of width → no projection.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class FeatureKD(nn.Module):
-    def __init__(self, d_s, d_t, layer_map):
-        super().__init__()
-        self.layer_map = layer_map                     ## {student layer: teacher layer}
-        ## 1 learned projection per distilled layer: student width -> teacher width
-        self.proj = nn.ModuleDict({str(l): nn.Linear(d_s, d_t, bias=False) for l in layer_map})
-
-    def forward(self, s_hiddens, t_hiddens):
-        ## s_hiddens[l]: (B, T, d_s); t_hiddens[g]: (B, T, d_t) from a frozen teacher
-        loss = 0.0
-        for l, g in self.layer_map.items():
-            ## mse_loss averages over B, T & d_t -> the 1/d_T factor in the Math block
-            loss = loss + F.mse_loss(self.proj[str(l)](s_hiddens[l]), t_hiddens[g])
-        return loss
-
-## Example
-B, T = 2, 3
-s_h = [torch.randn(B, T, 4) for _ in range(2)]        ## 2-layer student, width 4
-t_h = [torch.randn(B, T, 8) for _ in range(4)]        ## 4-layer teacher, width 8
-print(FeatureKD(4, 8, {0: 1, 1: 3})(s_h, t_h).shape)  ## torch.Size([])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -259,42 +196,6 @@ $$
 
         - $\hat{y}$: Beam-search output → point-mass approximation of $p_T(\cdot|x)$, ❌an estimator.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SequenceLevelKD(nn.Module):
-    def __init__(self, teacher, max_new=4):
-        super().__init__()
-        self.teacher, self.max_new = teacher, max_new
-
-    @torch.no_grad()
-    def generate(self, x):
-        ## teacher writes the target: y ~ p_T(.|x), token by token -> only TEXT survives
-        y = x
-        for _ in range(self.max_new):
-            probs = F.softmax(self.teacher(y)[:, -1], dim=-1)
-            y = torch.cat([y, torch.multinomial(probs, 1)], dim=1)
-        return y
-
-    def forward(self, student, x):
-        seq = self.generate(x)
-        logits = student(seq[:, :-1])                  ## position i predicts token i+1
-        ## plain SFT on RESPONSE tokens -> MC estimate of KL(p_T || p_S) up to a constant
-        resp = logits[:, x.size(1) - 1:]
-        return F.cross_entropy(resp.flatten(0, 1), seq[:, x.size(1):].flatten())
-
-## Example
-V, d = 10, 8
-lm = lambda: nn.Sequential(nn.Embedding(V, d), nn.Linear(d, V))   ## toy LM: (B, L) -> (B, L, V)
-x = torch.randint(0, V, (2, 3))
-print(SequenceLevelKD(lm())(lm(), x).shape)  ## torch.Size([])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -455,24 +356,6 @@ $$
     - $\log\frac{p_T}{p_S}$ acts as a reward → RL machinery, ⬆️variance.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class RKLD(nn.Module):
-    def forward(self, t_logits, s_logits):
-        t_log, s_log = F.log_softmax(t_logits, -1), F.log_softmax(s_logits, -1)
-        ## expectation under the STUDENT -> zero-forcing; token level = exact sum over V, no sampling
-        return (s_log.exp() * (s_log - t_log)).sum(-1)          ## (B, T)
-
-## Example
-print(RKLD()(torch.randn(2, 3, 10), torch.randn(2, 3, 10)).shape)  ## torch.Size([2, 3])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Is "RKLD is mode-seeking, FKLD is mode-covering" true?*
@@ -538,33 +421,6 @@ $$
 5. → Small $\beta$ shrinks the loss scale → retune LR w/ $\beta$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class JSD(nn.Module):
-    def __init__(self, beta=0.5):
-        super().__init__()
-        self.beta = min(max(beta, 1e-9), 1 - 1e-9)   ## keep both logs finite
-
-    def forward(self, t_logits, s_logits):
-        t_log, s_log = F.log_softmax(t_logits, -1), F.log_softmax(s_logits, -1)
-        b = self.beta
-        ## log M = log(b * p_T + (1 - b) * p_S), computed in log-space for stability
-        log_m = torch.logsumexp(torch.stack([t_log + math.log(b), s_log + math.log(1 - b)]), dim=0)
-        kl_t = (t_log.exp() * (t_log - log_m)).sum(-1)
-        kl_s = (s_log.exp() * (s_log - log_m)).sum(-1)
-        return b * kl_t + (1 - b) * kl_s                  ## (B, T)
-
-## Example
-print(JSD()(torch.randn(2, 3, 10), torch.randn(2, 3, 10)).shape)  ## torch.Size([2, 3])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Cost of boundedness?*
@@ -603,23 +459,6 @@ $$
 
     - → Small KL forces small TVD; ❌the reverse. A tiny TVD allows an infinite KL.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class TVD(nn.Module):
-    def forward(self, t_logits, s_logits):
-        ## L1 on PROBABILITIES, not log-probs -> no ratio, bounded in [0, 1]
-        return 0.5 * (F.softmax(t_logits, -1) - F.softmax(s_logits, -1)).abs().sum(-1)   ## (B, T)
-
-## Example
-print(TVD()(torch.randn(2, 3, 10), torch.randn(2, 3, 10)).shape)  ## torch.Size([2, 3])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -679,33 +518,6 @@ $$
 - SRKL & the $\alpha=0.1$ optimum for LLM KD: DistiLLM. {cite:p}`ko2024distillm`
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SkewKL(nn.Module):
-    def __init__(self, alpha=0.1, reverse=False):
-        super().__init__()
-        self.alpha, self.reverse = alpha, reverse      ## 0 < alpha < 1
-
-    def forward(self, t_logits, s_logits):
-        t_log, s_log = F.log_softmax(t_logits, -1), F.log_softmax(s_logits, -1)
-        ## SKL: KL(p_T || .), SRKL: KL(p_S || .)
-        p, q = (s_log, t_log) if self.reverse else (t_log, s_log)
-        ## denominator alpha*p + (1-alpha)*q >= alpha*p -> ratio p/mix <= 1/alpha
-        log_mix = torch.logsumexp(torch.stack([p + math.log(self.alpha), q + math.log(1 - self.alpha)]), dim=0)
-        return (p.exp() * (p - log_mix)).sum(-1)       ## (B, T)
-
-## Example
-t, s = torch.randn(2, 3, 10), torch.randn(2, 3, 10)
-print(SkewKL()(t, s).shape, SkewKL(reverse=True)(t, s).shape)  ## torch.Size([2, 3]) torch.Size([2, 3])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *SKL's $\alpha$ vs JSD's $\beta$: same knob?*
@@ -760,37 +572,6 @@ $$
 - $y\sim p_S(\cdot|x)$: Sampled, then detached → no gradient through sampling.
 - $\lambda=0$ → supervised KD; $\lambda=1$ → fully on-policy.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses JSD from nlp/post/kd.md
-class GKD(nn.Module):
-    def __init__(self, beta=0.5, lam=0.5):
-        super().__init__()
-        self.div, self.lam = JSD(beta), lam
-
-    def forward(self, teacher, student, fixed_seq, student_seq, prompt_len):
-        ## *_seq: prompt + response ids (B, L); student_seq was sampled by the STUDENT -> detached DATA
-        ## positions prompt_len-1 .. L-2 predict the response tokens -> keep only those
-        resp = slice(prompt_len - 1, -1)
-        with torch.no_grad():
-            t_on, t_off = teacher(student_seq)[:, resp], teacher(fixed_seq)[:, resp]
-        on = self.div(t_on, student(student_seq)[:, resp]).mean()
-        off = self.div(t_off, student(fixed_seq)[:, resp]).mean()
-        ## paper picks 1 source per step w/ prob lam; weighting both has the same expected loss
-        return (1 - self.lam) * off + self.lam * on
-
-## Example
-V, d = 10, 8
-lm = lambda: nn.Sequential(nn.Embedding(V, d), nn.Linear(d, V))
-fixed, sampled = torch.randint(0, V, (2, 5)), torch.randint(0, V, (2, 5))
-print(GKD()(lm(), lm(), fixed, sampled, prompt_len=2).shape)  ## torch.Size([])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -873,45 +654,6 @@ Process:
     - Long-term part: REINFORCE → carries the variance; implemented w/ a PPO-style clipped ratio.
 5. Update w/ this gradient + $\nabla_\theta\mathcal{L}_\text{PT}$ (LM loss on pretraining text).
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class MiniLLM(nn.Module):
-    ## surrogate loss: its gradient = single-step + normalized long-term terms
-    ## omits PPO clipping & the pretraining LM loss
-    def __init__(self, alpha=0.2):
-        super().__init__()
-        self.alpha = alpha
-
-    def forward(self, s_logits, t_logits, y):
-        ## s_logits, t_logits: (B, T, V) at the positions that predict y: (B, T)
-        ## y was sampled from the teacher-mixed sampler -> detached data
-        s_log, t_log = F.log_softmax(s_logits, -1), F.log_softmax(t_logits, -1)
-        ## single-step: r_t = -KL(p_S || p_T) at each position, exact over V, grad flows
-        r = (s_log.exp() * (t_log - s_log)).sum(-1)                         ## (B, T)
-        lp_s = s_log.gather(-1, y.unsqueeze(-1)).squeeze(-1)                ## log p_S(y_t)
-        with torch.no_grad():
-            lp_t = t_log.gather(-1, y.unsqueeze(-1)).squeeze(-1)
-            ## truncated importance weight p_S / p_mix at the sampled token
-            w = lp_s.exp() / (self.alpha * lp_t.exp() + (1 - self.alpha) * lp_s.exp())
-            ## future reward: mean of log(p_T / p_S) over t' > t
-            ratio = lp_t - lp_s
-            future = ratio.flip(-1).cumsum(-1).flip(-1) - ratio
-            n_future = (y.size(1) - 1 - torch.arange(y.size(1), device=y.device)).clamp_min(1)
-            R = future / n_future                                           ## last position -> 0
-        return -(w * (r + R * lp_s)).sum(-1).mean()
-
-## Example
-B, T, V = 2, 4, 10
-y = torch.randint(0, V, (B, T))
-print(MiniLLM()(torch.randn(B, T, V), torch.randn(B, T, V), y).shape)  ## torch.Size([])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1024,38 +766,6 @@ $$
 - Inner sum $=2D_\text{TV}$ between the 2 sorted profiles.
 - Paper presents it as a closed-form $\mathcal{W}_1$ (padding + uniform transport cost); that equivalence is loose → treat it as a rank-sorted $L_1$ heuristic.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class ULD(nn.Module):
-    def __init__(self, lam=1.5):
-        super().__init__()
-        self.lam = lam
-
-    def forward(self, s_logits, t_logits, labels):
-        ## s_logits (B, T_s, V_s), t_logits (B, T_t, V_t): vocab sizes MAY differ
-        L = min(s_logits.size(1), t_logits.size(1))        ## pair positions by index
-        s, t = s_logits[:, :L], t_logits[:, :L]
-        ## sort descending -> token identity gone, distribution shape kept
-        p_s = F.softmax(s, -1).sort(-1, descending=True).values
-        p_t = F.softmax(t, -1).sort(-1, descending=True).values
-        ## zero-pad the smaller vocab -> equal support size
-        V = max(p_s.size(-1), p_t.size(-1))
-        p_s, p_t = F.pad(p_s, (0, V - p_s.size(-1))), F.pad(p_t, (0, V - p_t.size(-1)))
-        w1 = (p_s - p_t).abs().sum(-1).mean()
-        ce = F.cross_entropy(s.flatten(0, 1), labels[:, :L].flatten())   ## student's own tokens
-        return ce + self.lam * w1
-
-## Example
-s, t = torch.randn(2, 5, 10), torch.randn(2, 4, 16)
-print(ULD()(s, t, torch.randint(0, 10, (2, 5))).shape)  ## torch.Size([])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

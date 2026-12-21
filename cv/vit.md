@@ -65,33 +65,6 @@ $$\begin{align*}
 Training: [cross entropy](../ml/obj.md#cross-entropy) on image labels.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses PatchEmbed from cv/image.md
-class ViT(nn.Module):
-    def __init__(self, img_size=224, P=16, C=3, D=768, L=12, heads=12, K=1000):
-        super().__init__()
-        self.embed = PatchEmbed(img_size, P, C, D)                  ## (B, N+1, D): [CLS] + patches + positions
-        layer = nn.TransformerEncoderLayer(D, heads, 4 * D, activation="gelu",
-                                           batch_first=True, norm_first=True)   ## the NLP block, unchanged
-        self.encoder = nn.TransformerEncoder(layer, L)
-        self.norm = nn.LayerNorm(D)
-        self.head = nn.Linear(D, K)
-
-    def forward(self, X):
-        z = self.encoder(self.embed(X))                             ## no mask: all patches see all patches
-        return self.head(self.norm(z[:, 0]))                        ## classify from the [CLS] row only
-
-## Example: 32x32 image, P=8 -> 16 patches + [CLS]
-model = ViT(img_size=32, P=8, D=64, L=2, heads=4, K=10)
-print(model(torch.randn(2, 3, 32, 32)).shape)                       ## torch.Size([2, 10])
-```
-````
-
 ```{dropdown} Table: ViT sizes
 | | $L$ | $D$ | MLP size | Heads | #Params |
 |:--|:--|:--|:--|:--|:--|
@@ -167,44 +140,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-## Reuses ViT from #vit above
-class DeiT(ViT):
-    def __init__(self, **kw):
-        super().__init__(**kw)
-        D, K = self.head.in_features, self.head.out_features
-        self.dist = nn.Parameter(torch.randn(1, 1, D) * 0.02)       ## distillation token; its position folded in
-        self.head_dist = nn.Linear(D, K)                            ## 2nd head, own weights
-
-    def forward(self, X):
-        z = self.embed(X)                                           ## [CLS] + patches, w/ positions
-        z = torch.cat([z[:, :1], self.dist.expand(len(z), -1, -1), z[:, 1:]], dim=1)   ## [CLS, DIST, patches]
-        z = self.norm(self.encoder(z))
-        return self.head(z[:, 0]), self.head_dist(z[:, 1])
-
-    def loss(self, X, y, teacher_logits):
-        z_cls, z_dist = self(X)
-        y_t = teacher_logits.argmax(-1)                             ## hard distillation: teacher's top-1 = a label
-        return 0.5 * F.cross_entropy(z_cls, y) + 0.5 * F.cross_entropy(z_dist, y_t)
-
-    @torch.no_grad()
-    def predict(self, X):
-        z_cls, z_dist = self(X)
-        return (z_cls.softmax(-1) + z_dist.softmax(-1)).argmax(-1)  ## late fusion of both heads
-
-## Example: 32x32 images, 10 classes, stand-in teacher logits
-model = DeiT(img_size=32, P=8, D=64, L=2, heads=4, K=10)
-X, y = torch.randn(2, 3, 32, 32), torch.tensor([3, 7])
-print(model.loss(X, y, torch.randn(2, 10)).item() > 0, model.predict(X).shape)   ## True torch.Size([2])
-```
-````
-
 ```{dropdown} Table: DeiT results
 | | $D$ | Heads | #Params | No distill | ⚗ Distilled |
 |:--|:--|:--|:--|:--|:--|
@@ -269,33 +204,6 @@ $$
 
 - Output: keep rows $0..N$ of $\mathbf{z}_L$ ([CLS] + patches). Discard the last $R$ rows.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses ViT from #vit above
-class ViTWithRegisters(ViT):
-    def __init__(self, R=4, **kw):
-        super().__init__(**kw)
-        D = self.head.in_features
-        ## random init: identical tokens w/o positions would get identical updates & stay identical
-        self.reg = nn.Parameter(torch.randn(1, R, D) * 0.02)
-
-    def forward(self, X):
-        z = self.embed(X)                                           ## (B, N+1, D) w/ positions
-        z = torch.cat([z, self.reg.expand(len(z), -1, -1)], dim=1)  ## registers: no position embedding
-        z = self.norm(self.encoder(z))[:, : -self.reg.shape[1]]     ## drop registers at the output
-        return self.head(z[:, 0]), z[:, 1:]                         ## class logits, clean patch features
-
-## Example
-model = ViTWithRegisters(R=4, img_size=32, P=8, D=64, L=2, heads=4, K=10)
-logits, feats = model(torch.randn(2, 3, 32, 32))
-print(logits.shape, feats.shape)                                    ## torch.Size([2, 10]) torch.Size([2, 16, 64])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -376,59 +284,6 @@ $$
 - $4hwD'^2$: Q, K, V & output projections.
 - $2(hw)^2D'$ vs $2M^2hwD'$: each token attends to $M^2$ tokens, ❌all $hw$ → linear in #tokens for fixed $M$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SwinAttention(nn.Module):
-    def __init__(self, D, heads, M=7, shift=False):
-        super().__init__()
-        self.h, self.M, self.s = heads, M, (M // 2 if shift else 0)
-        self.qkv, self.out = nn.Linear(D, 3 * D), nn.Linear(D, D)
-        self.G_hat = nn.Parameter(torch.zeros(heads, 2 * M - 1, 2 * M - 1))   ## bias table per head
-        u, v = torch.meshgrid(torch.arange(M), torch.arange(M), indexing="ij")
-        u, v = u.flatten(), v.flatten()                                        ## row/col of each window slot
-        self.register_buffer("du", u[:, None] - u[None] + M - 1)              ## offsets shifted to >= 0
-        self.register_buffer("dv", v[:, None] - v[None] + M - 1)
-
-    def windows(self, x):                                                      ## (B, h, w, c) -> (B*#win, M*M, c)
-        B, h, w, c = x.shape
-        M = self.M
-        x = x.view(B, h // M, M, w // M, M, c).transpose(2, 3)
-        return x.reshape(-1, M * M, c)
-
-    def forward(self, x):                                                      ## x: (B, h, w, D), h & w divisible by M
-        B, h, w, D = x.shape
-        M, s = self.M, self.s
-        if s:                                                                  ## cyclic shift: new windows straddle old borders
-            x = x.roll((-s, -s), dims=(1, 2))
-        q, k, v = (t.unflatten(-1, (self.h, -1)).transpose(1, 2)
-                   for t in self.qkv(self.windows(x)).chunk(3, dim=-1))        ## (B*#win, heads, M*M, d_k)
-        bias = self.G_hat[:, self.du, self.dv]                                 ## (heads, M*M, M*M)
-        if s:                                                                  ## mask pairs that were NOT neighbors before the roll
-            reg = torch.zeros(h, w)
-            cuts = (slice(0, -M), slice(-M, -s), slice(-s, None))
-            for a, rows in enumerate(cuts):
-                for b, cols in enumerate(cuts):
-                    reg[rows, cols] = 3 * a + b                                ## region id in the shifted frame
-            reg = self.windows(reg[None, :, :, None]).squeeze(-1)              ## (#win, M*M)
-            mask = (reg[:, :, None] != reg[:, None, :]).float() * -1e9
-            bias = (bias[None] + mask[:, None]).repeat(B, 1, 1, 1)             ## (B*#win, heads, M*M, M*M)
-        o = F.scaled_dot_product_attention(q, k, v, attn_mask=bias)
-        o = self.out(o.transpose(1, 2).flatten(2))                             ## (B*#win, M*M, D)
-        o = o.view(B, h // M, w // M, M, M, D).transpose(2, 3).reshape(B, h, w, D)   ## undo windows
-        return o.roll((s, s), dims=(1, 2)) if s else o                         ## undo the shift
-
-## Example: 14x14 token grid, M=7 -> 4 windows per image. W-MSA then SW-MSA (LN, MLP, residual omitted)
-x = torch.randn(2, 14, 14, 32)
-w_msa, sw_msa = SwinAttention(32, 4, M=7), SwinAttention(32, 4, M=7, shift=True)
-print(sw_msa(w_msa(x)).shape)                                                  ## torch.Size([2, 14, 14, 32])
-```
-````
 
 ```{dropdown} Table: Swin variants
 | | $D$ | Blocks per stage | #Params | ImageNet-1k top-1 |
@@ -513,32 +368,6 @@ $$
 - RoPE-Mixed: rotate pair $n$ by angle $u\,\theta^u_n+v\,\theta^v_n$, w/ $\theta^u_n,\theta^v_n$ learnable → still relative.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses RoPE from nlp/pos.md
-class AxialRoPE2D(nn.Module):
-    def __init__(self, d_k, base=10000.0):
-        super().__init__()
-        self.rope = RoPE(d_k // 2, base)                            ## 1D RoPE on each half, same frequencies
-
-    def forward(self, x, u, v):                                     ## x: (..., N, d_k); u, v: (N,) row & column idx
-        h = x.shape[-1] // 2
-        return torch.cat([self.rope(x[..., :h], u), self.rope(x[..., h:], v)], dim=-1)
-
-## Example: logit depends only on the 2D offset (1, 2)
-rope2d = AxialRoPE2D(8)
-q, k = torch.randn(1, 8), torch.randn(1, 8)
-t = lambda a: torch.tensor([a])
-s1 = (rope2d(q, t(0), t(0)) * rope2d(k, t(1), t(2))).sum()
-s2 = (rope2d(q, t(2), t(1)) * rope2d(k, t(3), t(3))).sum()
-print(torch.allclose(s1, s2, atol=1e-5))                            ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why not 1D RoPE on the raster idx $u\cdot(W/P)+v$?*
@@ -595,45 +424,6 @@ $$
 - $\mathbf{x}_p^t E$: Patch projection of token $t$, as in [Patch Embedding](image.md#patch-embedding).
 - $\mathbf{h}_i$: Pooled vector of image $i$. Mean pooling shown. Other masked poolings work the same way.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class NaViT(nn.Module):
-    def __init__(self, P=16, C=3, D=768, max_side=64, heads=12, L=12):
-        super().__init__()
-        self.P = P
-        self.proj = nn.Linear(P * P * C, D)
-        self.pos_u = nn.Embedding(max_side, D)                      ## factorized: 1 row table + 1 column table
-        self.pos_v = nn.Embedding(max_side, D)
-        layer = nn.TransformerEncoderLayer(D, heads, 4 * D, activation="gelu",
-                                           batch_first=True, norm_first=True)
-        self.encoder = nn.TransformerEncoder(layer, L)
-
-    def tokens(self, X):                                            ## X: (C, H, W); H, W divisible by P, any ratio
-        C, H, W = X.shape
-        P, gh, gw = self.P, H // self.P, W // self.P
-        patches = X.reshape(C, gh, P, gw, P).permute(1, 3, 0, 2, 4).reshape(gh * gw, C * P * P)
-        u = torch.arange(gh).repeat_interleave(gw)                  ## row idx of each patch
-        v = torch.arange(gw).repeat(gh)                             ## column idx
-        return self.proj(patches) + self.pos_u(u) + self.pos_v(v)
-
-    def forward(self, images):                                      ## list of (C, H_i, W_i)
-        toks = [self.tokens(X) for X in images]
-        ids = torch.cat([torch.full((len(t),), i) for i, t in enumerate(toks)])   ## image id per token
-        z = torch.cat(toks)[None]                                   ## (1, sum N_i, D): 1 packed sequence
-        z = self.encoder(z, mask=ids[:, None] != ids[None, :])[0]   ## True = blocked: other image
-        onehot = (ids[None, :] == torch.arange(len(images))[:, None]).float()      ## (#img, sum N_i)
-        return onehot @ z / onehot.sum(1, keepdim=True)             ## masked mean pooling -> (#img, D)
-
-## Example: a 32x48 & a 16x16 image, P=8 -> 24 + 4 = 28 tokens in 1 sequence
-model = NaViT(P=8, D=32, heads=4, L=2)
-print(model([torch.randn(3, 32, 48), torch.randn(3, 16, 16)]).shape)   ## torch.Size([2, 32])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -741,50 +531,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-## Reuses PatchEmbed from cv/image.md
-class MAE(nn.Module):
-    def __init__(self, img_size=224, P=16, C=3, D=768, L=12, heads=12,
-                 D_dec=512, L_dec=8, heads_dec=16, ratio=0.75):
-        super().__init__()
-        self.pe, self.ratio = PatchEmbed(img_size, P, C, D), ratio
-        N = (img_size // P) ** 2
-        layer = lambda d, h: nn.TransformerEncoderLayer(d, h, 4 * d, activation="gelu",
-                                                        batch_first=True, norm_first=True)
-        self.encoder = nn.TransformerEncoder(layer(D, heads), L)
-        self.to_dec = nn.Linear(D, D_dec)
-        self.mask_token = nn.Parameter(torch.zeros(1, 1, D_dec))    ## 1 shared learned vector
-        self.dec_pos = nn.Parameter(torch.randn(1, N, D_dec) * 0.02)
-        self.decoder = nn.TransformerEncoder(layer(D_dec, heads_dec), L_dec)   ## narrow & shallow
-        self.to_pix = nn.Linear(D_dec, P * P * C)
-
-    def forward(self, X):
-        target = self.pe.patchify(X)                                ## (B, N, P*P*C)
-        z = self.pe.proj(target) + self.pe.pos[:, 1:]               ## patch tokens + positions, no [CLS]
-        B, N, D = z.shape
-        vis = torch.rand(B, N).argsort(dim=1)[:, : int(N * (1 - self.ratio))]   ## random 25% kept per image
-        h = self.encoder(z.gather(1, vis[..., None].expand(-1, -1, D)))         ## encoder sees ONLY visible tokens
-        h = self.to_dec(h)
-        full = self.mask_token.expand(B, N, -1).clone()
-        full.scatter_(1, vis[..., None].expand(-1, -1, h.shape[-1]), h)         ## visible back in place, mask token elsewhere
-        pred = self.to_pix(self.decoder(full + self.dec_pos))      ## (B, N, P*P*C)
-        mu, var = target.mean(-1, keepdim=True), target.var(-1, keepdim=True)
-        target = (target - mu) / (var + 1e-6).sqrt()                ## per-patch normalized pixels
-        masked = torch.ones(B, N, dtype=torch.bool)
-        masked[torch.arange(B)[:, None], vis] = False
-        return ((pred - target) ** 2).mean(-1)[masked].mean()       ## MSE on masked patches only
-
-## Example: 32x32 images, P=8 -> 16 patches, 4 visible
-mae = MAE(img_size=32, P=8, D=64, L=2, heads=4, D_dec=32, L_dec=1, heads_dec=4)
-print(mae(torch.randn(2, 3, 32, 32)).item() > 0)                    ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why 75% for images vs 15% in BERT?*
@@ -863,55 +609,6 @@ $$
 \theta_t\leftarrow\lambda\theta_t+(1-\lambda)\theta_s,\qquad \mathbf{c}\leftarrow m\,\mathbf{c}+(1-m)\frac{1}{B}\sum_{i=1}^{B}g_{\theta_t}(\mathbf{X}_i)
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class DINOLoss(nn.Module):
-    def __init__(self, K_o, tau_s=0.1, tau_t=0.04, m=0.9):
-        super().__init__()
-        self.tau_s, self.tau_t, self.m = tau_s, tau_t, m
-        self.register_buffer("c", torch.zeros(K_o))
-
-    def forward(self, s_out, t_out):
-        ## s_out: list of (B, K_o) student logits for ALL crops; first 2 = global crops
-        ## t_out: list of 2 (B, K_o) teacher logits for the global crops, computed under no_grad
-        t_prob = [F.softmax((t - self.c) / self.tau_t, dim=-1) for t in t_out]   ## center, then sharpen
-        loss, n = 0.0, 0
-        for i, p_t in enumerate(t_prob):
-            for j, s in enumerate(s_out):
-                if j == i:                                          ## skip: same crop on both sides
-                    continue
-                loss = loss + (-p_t * F.log_softmax(s / self.tau_s, dim=-1)).sum(-1).mean()
-                n += 1
-        with torch.no_grad():                                       ## center = EMA of the teacher batch mean
-            self.c.mul_(self.m).add_((1 - self.m) * torch.cat(t_out).mean(0))
-        return loss / n
-
-    @staticmethod
-    @torch.no_grad()
-    def update_teacher(teacher, student, lam=0.996):
-        for pt, ps in zip(teacher.parameters(), student.parameters()):
-            pt.mul_(lam).add_((1 - lam) * ps)                       ## teacher = EMA of student, never backprop
-
-## Example: stand-in backbone + head (any input size); 2 global + 4 local crops, K_o = 16
-net = lambda: nn.Sequential(nn.AdaptiveAvgPool2d(4), nn.Flatten(), nn.Linear(3 * 16, 16))
-student, teacher = net(), net()
-teacher.load_state_dict(student.state_dict())
-crops = [torch.randn(2, 3, 32, 32) for _ in range(2)] + [torch.randn(2, 3, 12, 12) for _ in range(4)]
-crit = DINOLoss(K_o=16)
-with torch.no_grad():
-    t_out = [teacher(x) for x in crops[:2]]                         ## teacher: global crops only
-loss = crit([student(x) for x in crops], t_out)
-loss.backward()
-DINOLoss.update_teacher(teacher, student)
-print(loss.item() > 0)                                              ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1080,36 +777,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class CLIPLoss(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.log_t = nn.Parameter(torch.tensor(math.log(1 / 0.07)))   ## learnable logit scale t = 1/tau
-
-    def forward(self, img_emb, txt_emb):                               ## (B, D_e) each; row i = pair i
-        e_i, e_t = F.normalize(img_emb, dim=-1), F.normalize(txt_emb, dim=-1)
-        t = self.log_t.exp().clamp(max=100)                            ## logits scaled by at most 100
-        S = t * e_i @ e_t.T                                            ## (B, B): image i vs text j
-        labels = torch.arange(len(S), device=S.device)                 ## positives on the diagonal
-        ## InfoNCE (ml/obj.md) in both directions: image->text over rows, text->image over columns
-        return (F.cross_entropy(S, labels) + F.cross_entropy(S.T, labels)) / 2
-
-## Example: 4 pairs, 8-dim joint space
-img, txt = torch.randn(4, 8), torch.randn(4, 8)
-print(CLIPLoss()(img, txt).item() > 0)                                 ## True
-## zero-shot: 3 class-prompt embeddings -> nearest per image
-prompts = F.normalize(torch.randn(3, 8), dim=-1)
-print((F.normalize(img, dim=-1) @ prompts.T).argmax(-1))               ## 4 predicted class ids
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why contrastive, ❌caption prediction?*
@@ -1169,31 +836,6 @@ $$
 \mathcal{L}=-\frac{1}{B}\sum_{i=1}^{B}\sum_{j=1}^{B}\log\sigma\Big(z_{ij}\left(t\,\mathbf{e}^{I\top}_i\mathbf{e}^T_j+b\right)\Big),\qquad z_{ij}=\begin{cases}1 & i=j\\-1 & i\neq j\end{cases}
 $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SigLIPLoss(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.t_prime = nn.Parameter(torch.tensor(math.log(10.0)))      ## t = exp(t'), init t = 10
-        self.b = nn.Parameter(torch.tensor(-10.0))                      ## init: every pair looks like a non-match
-
-    def forward(self, img_emb, txt_emb):
-        e_i, e_t = F.normalize(img_emb, dim=-1), F.normalize(txt_emb, dim=-1)
-        logits = self.t_prime.exp() * e_i @ e_t.T + self.b              ## (B, B): each pair scored alone
-        z = 2 * torch.eye(len(logits), device=logits.device) - 1        ## +1 on the diagonal, -1 elsewhere
-        return -F.logsigmoid(z * logits).sum() / len(logits)            ## no softmax -> no batch-wide normalizer
-
-## Example: 4 pairs, 8-dim joint space
-print(SigLIPLoss()(torch.randn(4, 8), torch.randn(4, 8)).item() > 0)   ## True
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -1267,38 +909,6 @@ Process:
 - $c_i=\varnothing$ terms: log-prob down-weighted by 10 ← class imbalance (most queries match $\varnothing$).
 - Loss terms normalized by #objects in the batch.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-from scipy.optimize import linear_sum_assignment
-from torchvision.ops import generalized_box_iou
-
-class HungarianMatcher(nn.Module):
-    def __init__(self, w_cls=1.0, w_l1=5.0, w_giou=2.0):
-        super().__init__()
-        self.w_cls, self.w_l1, self.w_giou = w_cls, w_l1, w_giou
-
-    @torch.no_grad()
-    def forward(self, logits, boxes, gt_cls, gt_boxes):
-        ## logits: (N_q, K+1) incl. "no object"; boxes: (N_q, 4) xyxy in [0, 1]
-        ## gt_cls: (G,), gt_boxes: (G, 4); G <= N_q real objects, the rest of the queries -> no object
-        p = logits.softmax(-1)[:, gt_cls]                           ## (N_q, G): prob. of each GT's class
-        cost = (-self.w_cls * p                                     ## probability, not log-prob
-                + self.w_l1 * torch.cdist(boxes, gt_boxes, p=1)
-                - self.w_giou * generalized_box_iou(boxes, gt_boxes))   ## L_GIoU = 1 - GIoU; constant dropped
-        q_idx, g_idx = linear_sum_assignment(cost.numpy())          ## Hungarian: min total cost, 1-to-1
-        return torch.as_tensor(q_idx), torch.as_tensor(g_idx)       ## loss (Math) is then computed on these pairs
-
-## Example: 5 queries, 3 classes + no-object, 2 GT objects
-xy = torch.rand(5, 2) * 0.5
-boxes = torch.cat([xy, xy + 0.3], dim=1)                            ## valid xyxy boxes
-gt = torch.tensor([[0.1, 0.1, 0.4, 0.4], [0.5, 0.5, 0.9, 0.9]])
-print(HungarianMatcher()(torch.randn(5, 4), boxes, torch.tensor([2, 0]), gt))   ## 2 (query, GT) pairs
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

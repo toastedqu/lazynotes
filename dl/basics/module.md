@@ -135,31 +135,6 @@ $$
 - ❌Grad w.r.t. $t$ ← discrete input.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class Embedding(nn.Module):
-    def __init__(self, V, d):
-        super().__init__()
-        self.E = nn.Parameter(torch.randn(V, d))  ## N(0,1), PyTorch's default init
-
-    def forward(self, ids):
-        ## row lookup = one_hot(ids) @ E, w/o building the V-dim one-hot or the O(Vd) matmul
-        return self.E[ids]
-
-## Example
-emb = Embedding(V=10, d=4)
-ids = torch.tensor([[1, 3, 3]])                                    ## ID 3 appears twice
-print(torch.allclose(emb(ids), F.one_hot(ids, 10).float() @ emb.E))  ## True
-emb(ids).sum().backward()
-print(emb.E.grad.abs().sum(dim=1))  ## tensor([0., 4., 0., 8., 0., 0., 0., 0., 0., 0.]) -> sparse rows, repeats add up
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why not one-hot × Linear?*
@@ -249,31 +224,6 @@ $$\begin{align*}
 3. Stack $L$ layers → product of $L$ such factors → GTU grads vanish faster.
     - Dauphin et al.: GLU = "multiplicative skip connection".
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class GLU(nn.Module):
-    def __init__(self, d_in, d_out, act=torch.sigmoid):
-        super().__init__()
-        self.W = nn.Linear(d_in, d_out)  ## value path
-        self.V = nn.Linear(d_in, d_out)  ## gate path
-        self.act = act                   ## sigmoid -> GLU; relu / gelu / silu -> ReGLU / GEGLU / SwiGLU
-
-    def forward(self, x):
-        ## value stays linear; only the gate goes through act -> grad to W skips any act derivative
-        return self.W(x) * self.act(self.V(x))
-
-## Example
-x = torch.randn(2, 4)
-print(GLU(4, 6)(x).shape)              ## torch.Size([2, 6])
-print(GLU(4, 6, act=F.gelu)(x).shape)  ## GEGLU: torch.Size([2, 6])
-```
-````
 
 ```{dropdown} Table: GLU Variants
 | Variant | Gate $\phi$ | Layer (biases omitted) | Used in |
@@ -696,34 +646,6 @@ $$\begin{align*}
 - Same closed form as BatchNorm & LayerNorm backward; only the set being averaged changes.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class InstanceNorm(nn.Module):
-    def __init__(self, C, eps=1e-5):
-        super().__init__()
-        self.gamma = nn.Parameter(torch.ones(C))
-        self.beta = nn.Parameter(torch.zeros(C))
-        self.eps = eps
-
-    def forward(self, x):  ## x: (m, C, H, W)
-        ## stats per (sample, channel) over H, W only -> each image's own contrast is removed
-        mu = x.mean(dim=(2, 3), keepdim=True)
-        var = x.var(dim=(2, 3), unbiased=False, keepdim=True)
-        z = (x - mu) / torch.sqrt(var + self.eps)
-        return self.gamma.view(1, -1, 1, 1) * z + self.beta.view(1, -1, 1, 1)
-
-## Example
-x = torch.randn(2, 3, 8, 8) * 5 + 2
-y = InstanceNorm(3)(x)
-print(y.shape)                         ## torch.Size([2, 3, 8, 8])
-print(y.mean(dim=(2, 3)).abs().max())  ## ~0: every (sample, channel) map is centered
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *IN vs BN at test time?*
@@ -800,40 +722,6 @@ Backward:
     \frac{\partial\mathcal{L}}{\partial x_{icp}}=\frac{1}{\sqrt{\sigma_{i\mathcal{G}}^2+\epsilon}}\left(\hat{g}_{icp}-\frac{1}{M}\sum_{c'\in\mathcal{G}}\sum_{p'=1}^{P}\hat{g}_{ic'p'}-z_{icp}\frac{1}{M}\sum_{c'\in\mathcal{G}}\sum_{p'=1}^{P}\hat{g}_{ic'p'}z_{ic'p'}\right)
     $$
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class GroupNorm(nn.Module):
-    def __init__(self, G, C, eps=1e-5):
-        super().__init__()
-        assert C % G == 0
-        self.G, self.eps = G, eps
-        self.gamma = nn.Parameter(torch.ones(C))  ## per-channel affine, as in BN
-        self.beta = nn.Parameter(torch.zeros(C))
-
-    def forward(self, x):  ## x: (m, C, H, W)
-        m, C, H, W = x.shape
-        ## channels of 1 group are contiguous -> (m, G, C/G * H * W)
-        xg = x.reshape(m, self.G, -1)
-        ## stats per (sample, group): no batch dim -> batch size 1 works
-        mu = xg.mean(dim=-1, keepdim=True)
-        var = xg.var(dim=-1, unbiased=False, keepdim=True)
-        z = ((xg - mu) / torch.sqrt(var + self.eps)).reshape(m, C, H, W)
-        return self.gamma.view(1, C, 1, 1) * z + self.beta.view(1, C, 1, 1)
-
-## Example
-x = torch.randn(2, 6, 4, 4)
-gn = GroupNorm(G=3, C=6)
-print(gn(x).shape)                                           ## torch.Size([2, 6, 4, 4])
-print(torch.allclose(gn(x), F.group_norm(x, 3), atol=1e-5))  ## True
-## G=1 -> LayerNorm over (C, H, W) w/ per-channel affine; G=C -> InstanceNorm
-```
-````
 
 ```{dropdown} Table: Normalization Axes
 | Method | Stats over (image $m\times C\times H\times W$) | Stats over (tokens $m\times L\times d$) | Batch-dependent | Mean-centered | Typical use |
@@ -939,41 +827,6 @@ $$\begin{align*}
 - ⚠️ Exact only for GD w/o momentum (paper's assumption). Momentum/Adam → approximate.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class WeightNormLinear(nn.Module):
-    def __init__(self, d_in, d_out):
-        super().__init__()
-        self.v = nn.Parameter(torch.randn(d_out, d_in) * 0.05)  ## direction, 1 row per output neuron
-        self.alpha = nn.Parameter(torch.ones(d_out))             ## length (paper's g)
-        self.b = nn.Parameter(torch.zeros(d_out))
-
-    def forward(self, x):
-        ## w = alpha * v / ||v|| row-wise -> ||w_row|| = |alpha|, whatever the scale of v
-        w = self.alpha[:, None] * self.v / self.v.norm(dim=1, keepdim=True)
-        return x @ w.T + self.b
-
-    @torch.no_grad()
-    def data_init(self, x):
-        ## data-dependent init: first-batch pre-activations -> mean 0, std 1 per neuron
-        t = x @ (self.v / self.v.norm(dim=1, keepdim=True)).T
-        mu, std = t.mean(dim=0), t.std(dim=0)
-        self.alpha.copy_(1 / std)
-        self.b.copy_(-mu / std)
-
-## Example
-x = torch.randn(64, 4) * 3 + 1
-layer = WeightNormLinear(4, 3)
-layer.data_init(x)
-y = layer(x)
-print(y.mean(dim=0), y.std(dim=0))  ## ~[0, 0, 0], ~[1, 1, 1]
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Pros?*
@@ -1066,40 +919,6 @@ $$
 2. $d\bar{W}=\frac{dW}{\hat{\sigma}}-\frac{W}{\hat{\sigma}^2}d\hat{\sigma}=\frac{1}{\hat{\sigma}}\left(dW-\bar{W}\langle\mathbf{u}\mathbf{v}^T,dW\rangle_F\right)$.
 3. $d\mathcal{L}=\langle G,d\bar{W}\rangle_F=\frac{1}{\hat{\sigma}}\left(\langle G,dW\rangle_F-\langle G,\bar{W}\rangle_F\langle\mathbf{u}\mathbf{v}^T,dW\rangle_F\right)$ → result.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class SpectralNormLinear(nn.Module):
-    def __init__(self, d_in, d_out):
-        super().__init__()
-        self.W = nn.Parameter(torch.randn(d_out, d_in))
-        self.b = nn.Parameter(torch.zeros(d_out))
-        ## u, v persist across steps -> warm start, so 1 power-iteration step per call suffices
-        self.register_buffer("u", F.normalize(torch.randn(d_out), dim=0))
-        self.register_buffer("v", F.normalize(torch.randn(d_in), dim=0))
-
-    def forward(self, x):
-        if self.training:
-            with torch.no_grad():  ## u, v = constants for autograd
-                self.v.copy_(F.normalize(self.W.T @ self.u, dim=0))
-                self.u.copy_(F.normalize(self.W @ self.v, dim=0))
-        u, v = self.u.clone(), self.v.clone()
-        sigma = u @ self.W @ v     ## grad flows into W: d sigma / dW = u v^T
-        return x @ (self.W / sigma).T + self.b
-
-## Example
-layer = SpectralNormLinear(4, 3)
-for _ in range(100):  ## each call = 1 more power-iteration step
-    layer(torch.randn(2, 4))
-W_sn = layer.W / (layer.u @ layer.W @ layer.v)
-print(torch.linalg.matrix_norm(W_sn, ord=2))  ## ~1.0
-```
-````
 
 ```{attention} Q&A
 :class: dropdown

@@ -124,32 +124,6 @@ Properties:
     $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class SinusoidalPE(nn.Module):
-    def __init__(self, d, max_len=4096):
-        super().__init__()
-        i = torch.arange(max_len)[:, None]                     ## (max_len, 1)
-        omega = 10000 ** (-torch.arange(0, d, 2) / d)          ## (d/2,): fast -> slow
-        pe = torch.zeros(max_len, d)
-        pe[:, 0::2] = torch.sin(i * omega)                     ## even dims
-        pe[:, 1::2] = torch.cos(i * omega)                     ## odd dims
-        self.register_buffer("pe", pe)                         ## fixed, not a parameter
-
-    def forward(self, x):
-        ## x: (B, m, d) -> add the first m position vectors
-        return x + self.pe[: x.shape[1]]
-
-## Example
-x = torch.randn(2, 5, 8)
-print(SinusoidalPE(8)(x).shape)  ## torch.Size([2, 5, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why both sin & cos?*
@@ -177,28 +151,6 @@ print(SinusoidalPE(8)(x).shape)  ## torch.Size([2, 5, 8])
 - **What**: Trainable table $P\in\mathbb{R}^{L\times d}$. Row $i$ = position vector. {cite:p}`gehring2017convolutional`
 - **Why**: Let data decide the position code. ❌Hand-designed prior.
 - **How**: $\mathbf{x}_i\leftarrow\mathbf{x}_i+P_i$. Train $P$ with the rest of the model.
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class LearnedPE(nn.Module):
-    def __init__(self, d, L):
-        super().__init__()
-        self.P = nn.Parameter(torch.randn(L, d) * 0.02)  ## one trainable row per position
-
-    def forward(self, x):
-        m = x.shape[1]
-        assert m <= self.P.shape[0], "no row exists for positions >= L"
-        return x + self.P[:m]
-
-## Example
-x = torch.randn(2, 5, 8)
-print(LearnedPE(8, L=16)(x).shape)  ## torch.Size([2, 5, 8])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -243,37 +195,6 @@ $$\begin{align*}
 \end{align*}$$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class RelativePositionAttention(nn.Module):
-    def __init__(self, d_k, c):
-        super().__init__()
-        self.c = c
-        self.wK = nn.Embedding(2 * c + 1, d_k)  ## one vector per clipped offset
-        self.wV = nn.Embedding(2 * c + 1, d_k)
-
-    def forward(self, q, k, v):
-        ## q, k, v: (m, d_k), single head
-        m, d_k = q.shape
-        i = torch.arange(m)[:, None]
-        j = torch.arange(m)[None, :]
-        r = (j - i).clamp(-self.c, self.c) + self.c       ## (m, m) offset label in [0, 2c]
-        aK, aV = self.wK(r), self.wV(r)                   ## (m, m, d_k)
-        ## content term + query-offset term
-        s = (q @ k.T + torch.einsum("id,ijd->ij", q, aK)) / d_k ** 0.5
-        a = s.softmax(-1)
-        return a @ v + torch.einsum("ij,ijd->id", a, aV)
-
-## Example
-q, k, v = (torch.randn(5, 8) for _ in range(3))
-print(RelativePositionAttention(8, c=2)(q, k, v).shape)  ## torch.Size([5, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Results?*
@@ -299,46 +220,6 @@ print(RelativePositionAttention(8, c=2)(q, k, v).shape)  ## torch.Size([5, 8])
     2. Look up scalar $\beta_{\text{bucket},u}$ for head $u$.
     3. $s_{ij}\leftarrow s_{ij}+\beta_{\text{bucket}(j-i),u}$.
     - Shared across layers. Each head has its own scalars.
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-import torch.nn as nn
-
-class T5Bias(nn.Module):
-    def __init__(self, h, n_buckets=32, max_dist=128, bidirectional=True):
-        super().__init__()
-        self.nb, self.md, self.bi = n_buckets, max_dist, bidirectional
-        self.emb = nn.Embedding(n_buckets, h)  ## one scalar per (bucket, head)
-
-    def bucket(self, rel):  ## rel = j - i
-        nb, ret = self.nb, torch.zeros_like(rel)
-        if self.bi:
-            nb //= 2
-            ret += (rel > 0).long() * nb       ## keys after the query get their own half
-            rel = rel.abs()
-        else:
-            rel = (-rel).clamp(min=0)          ## causal: only j <= i matters
-        exact = nb // 2
-        ## offsets >= exact share log-spaced buckets; everything past max_dist hits the last one
-        large = exact + (torch.log(rel.float().clamp(min=1) / exact)
-                         / math.log(self.md / exact) * (nb - exact)).long()
-        return ret + torch.where(rel < exact, rel, large.clamp(max=nb - 1))
-
-    def forward(self, m):
-        i = torch.arange(m)[:, None]
-        j = torch.arange(m)[None, :]
-        return self.emb(self.bucket(j - i)).permute(2, 0, 1)  ## (h, m, m), add to logits
-
-## Example
-b = T5Bias(h=4)
-print(b.bucket(torch.tensor([-200, -128, -20, -3, 0, 3, 20, 128, 200])))
-## tensor([15, 15, 10,  3,  0, 19, 26, 31, 31])
-print(b(5).shape)  ## torch.Size([4, 5, 5])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -385,31 +266,6 @@ $$
 - $h=8$ → $\mu=\frac{1}{2},\frac{1}{4},\dots,\frac{1}{256}$.
 - The bias is not divided by $\sqrt{d_k}$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class ALiBi(nn.Module):
-    def __init__(self, h):
-        super().__init__()
-        u = torch.arange(1, h + 1)
-        self.register_buffer("mu", 2.0 ** (-8.0 * u / h))  ## fixed slopes, not learned
-
-    def forward(self, m):
-        i = torch.arange(m)[:, None]
-        j = torch.arange(m)[None, :]
-        dist = (i - j).clamp(min=0)                        ## future keys are masked anyway
-        return -self.mu[:, None, None] * dist              ## (h, m, m), add to logits
-
-## Example
-bias = ALiBi(h=8)(4)
-print(bias.shape)  ## torch.Size([8, 4, 4])
-print(bias[0, 3])  ## tensor([-1.5000, -1.0000, -0.5000, -0.0000]) -> slope 1/2
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -491,38 +347,6 @@ Equivalent complex form: pair $n$ = $z=q_{2n}+\mathrm{i}\,q_{2n+1}\in\mathbb{C}$
 3. Generalize to $d_k$ dims: apply independent 2D rotations to $d_k/2$ pairs, each with its own $\theta_n$.
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-import torch.nn as nn
-
-class RoPE(nn.Module):
-    def __init__(self, d_k, base=10000.0):
-        super().__init__()
-        n = torch.arange(d_k // 2)
-        self.register_buffer("theta", base ** (-2 * n / d_k))  ## theta_n: fast -> slow
-
-    def forward(self, x, pos):
-        ## x: (..., m, d_k), pos: (m,) positions (float OK -> used by interpolation)
-        ang = pos[:, None].float() * self.theta                ## (m, d_k/2): angle i * theta_n
-        cos, sin = ang.cos(), ang.sin()
-        x1, x2 = x[..., 0::2], x[..., 1::2]                    ## pair n = dims (2n, 2n+1)
-        out = torch.empty_like(x)
-        out[..., 0::2] = x1 * cos - x2 * sin                   ## 2D rotation per pair
-        out[..., 1::2] = x1 * sin + x2 * cos
-        return out
-
-## Example: logit depends only on the offset j - i
-rope = RoPE(8)
-q, k = torch.randn(1, 8), torch.randn(1, 8)
-p = lambda i: torch.tensor([i])
-s1 = (rope(q, p(3)) * rope(k, p(5))).sum()    ## offset 2
-s2 = (rope(q, p(10)) * rope(k, p(12))).sum()  ## offset 2
-print(torch.allclose(s1, s2, atol=1e-5))      ## True
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Why rotate $\mathbf{q},\mathbf{k}$ but not $\mathbf{v}$?*
@@ -573,26 +397,6 @@ $$
 $$
 ```
 
-````{important} Code
-:class: dropdown
-```python
-import torch
-
-## Reuses RoPE from above
-class PIRoPE(RoPE):
-    def __init__(self, d_k, L, L_new, base=10000.0):
-        super().__init__(d_k, base)
-        self.ratio = L / L_new
-
-    def forward(self, x, pos):
-        return super().forward(x, pos * self.ratio)  ## fractional positions, all < L
-
-## Example
-pi = PIRoPE(8, L=2048, L_new=8192)
-print(pi(torch.randn(10, 8), torch.arange(10)).shape)  ## torch.Size([10, 8])
-```
-````
-
 ```{attention} Q&A
 :class: dropdown
 *Results?*
@@ -634,20 +438,6 @@ $$
 2. Raise both sides to $-d_k/(d_k-2)$: $b'=b\cdot s^{d_k/(d_k-2)}$.
 3. Ratio for pair $n$: $\theta'_n/\theta_n=(b'/b)^{-2n/d_k}=s^{-2n/(d_k-2)}$ → smooth from $1$ to $1/s$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-## Reuses RoPE from above
-class NTKRoPE(RoPE):
-    def __init__(self, d_k, s, base=10000.0):
-        super().__init__(d_k, base * s ** (d_k / (d_k - 2)))  ## base change only
-
-## Example: per-pair frequency ratio vs plain RoPE
-print(NTKRoPE(8, s=4).theta / RoPE(8).theta)
-## tensor([1.0000, 0.6300, 0.3969, 0.2500]) -> fast pair kept, slowest = 1/s
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
@@ -700,32 +490,6 @@ $$
 
 - $\sqrt{1/t}$ is fit on LLaMA 7B–65B. Implementation: multiply both $\tilde{\mathbf{q}}$ & $\tilde{\mathbf{k}}$ by $\sqrt{1/t}$.
 ```
-
-````{important} Code
-:class: dropdown
-```python
-import math
-import torch
-
-## Reuses RoPE from above
-class YaRN(RoPE):
-    def __init__(self, d_k, L, s, base=10000.0, alpha=1.0, beta=32.0):
-        super().__init__(d_k, base)
-        r = L * self.theta / (2 * math.pi)                ## r = L / wavelength = #turns within L
-        gamma = ((r - alpha) / (beta - alpha)).clamp(0, 1)
-        ## gamma = 0 -> interpolate (theta / s), gamma = 1 -> keep theta
-        self.theta = (1 - gamma) * self.theta / s + gamma * self.theta
-        self.mscale = 0.1 * math.log(s) + 1               ## sqrt(1/t), applied to q AND k
-
-    def forward(self, x, pos):
-        return super().forward(x, pos) * self.mscale
-
-## Example
-yarn = YaRN(8, L=4096, s=4)
-print(yarn.theta / RoPE(8).theta)  ## tensor([1.0000, 1.0000, 0.3835, 0.2500])
-print(yarn(torch.randn(10, 8), torch.arange(10)).shape)  ## torch.Size([10, 8])
-```
-````
 
 ```{attention} Q&A
 :class: dropdown
