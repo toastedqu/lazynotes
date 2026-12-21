@@ -41,6 +41,43 @@ article:has(.decoding-index, .handbook-index) {
   }
 }
 
+article:has(.decoding-index) {
+  & .myst-tab-set {
+    margin-block: 0.5rem;
+  }
+
+  & .myst-tab-item-text {
+    min-width: 0;
+    padding-inline: 1rem;
+  }
+
+  & .myst-tab-item-text :is(ul, ol) {
+    padding-inline-start: 1.35em;
+    margin-block: 0.4rem;
+  }
+
+  & .myst-tab-item-text li > p {
+    margin-block: 0.25rem;
+  }
+
+  @media (max-width: 540px) {
+    & .myst-tab-set-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    & .myst-tab-item-header {
+      padding: 0.45rem 0.1rem;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    & .myst-tab-item-text {
+      padding-inline: 0.5rem;
+    }
+  }
+}
+
 article .concept-label {
   color: #11695f;
   font-weight: 700;
