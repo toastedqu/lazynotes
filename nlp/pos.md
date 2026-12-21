@@ -27,8 +27,6 @@ Notations:
 - $s=L'/L$: Context scale factor
 - $b$: RoPE base
 
-Override: $m$ = #tokens (global $m$ = #samples). $i,j$ = positions (global $i,j$ = sample/feature idx).
-
 &nbsp;
 
 ## Permutation Equivariance

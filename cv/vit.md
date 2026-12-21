@@ -25,8 +25,6 @@ Notations:
 - $B$: Batch size
 - $K$: #classes
 
-Override: $W$ = image width (❌weight matrix, ❌window). $D$ = model dim (NLP pages: $d$). Both match [Image Input](image.md) & the ViT paper.
-
 &nbsp;
 
 ## Plain ViT

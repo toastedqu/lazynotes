@@ -21,8 +21,7 @@ Notations:
 - $z$: Latent variable
 - $p(z)$: Latent prior, usually $\mathcal{N}(0,I)$
 - $c$: Condition (class label, text, image)
-
-Overrides of global notation: $x$, $z$ = whole vectors (non-bold). $x_j$ = $j$-th dim of $x$.
+- $x_j$: Coordinate $j$ of $x$
 
 &nbsp;
 

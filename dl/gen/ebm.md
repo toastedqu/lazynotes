@@ -26,8 +26,7 @@ Notations:
 - $\sigma(\cdot)$: Logistic sigmoid
 - $\langle\cdot\rangle_\text{data}$: Expectation w/ visible units clamped to data
 - $\langle\cdot\rangle_\text{model}$: Expectation under the free-running model
-
-Overrides of global notation: $x$, $b$ = whole vectors (non-bold). $i,j$ = unit idx, ❌sample/feature idx.
+- $i,j$: Unit indices
 
 &nbsp;
 
@@ -393,7 +392,7 @@ Notations:
     - $v\in\{0,1\}^{d_v}$: Visible units.
     - $h\in\{0,1\}^{d_h}$: Hidden units.
 - Params:
-    - $W\in\mathbb{R}^{d_v\times d_h}$: Visible–hidden weights. Overrides the page-level square $W$.
+    - $W\in\mathbb{R}^{d_v\times d_h}$: Visible–hidden weights.
     - $a\in\mathbb{R}^{d_v}$: Visible bias.
     - $b\in\mathbb{R}^{d_h}$: Hidden bias.
 

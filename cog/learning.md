@@ -24,8 +24,6 @@ Notations:
 - $V_i$: Associative strength of cue $i$ (how strongly cue $i$ predicts the US).
 - $\lambda$: Max associative strength the US on a trial supports; $\lambda=0$ on no-US trials.
 
-Override: $V_i$ is a scalar (standard conditioning notation), not a matrix or random variable.
-
 &nbsp;
 
 ## Non-Associative Learning
@@ -564,8 +562,6 @@ Notations:
     - $B_1,B_2$: Response rates on options 1 & 2.
     - $R_1,R_2$: Obtained reinforcement rates on options 1 & 2.
 
-Override: uppercase $B$, $R$ are scalar rates, as in the matching-law literature.
-
 Strict matching:
 
 $$
@@ -1001,8 +997,6 @@ Notations:
     - $b$: Range of improvement.
     - $N_0$: Prior practice (trial equivalents).
     - $c$: Learning rate.
-
-Override: uppercase $N$, $T_N$ are scalars (standard practice-law notation).
 
 Power vs exponential:
 

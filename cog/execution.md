@@ -1178,8 +1178,8 @@ Wolpert, Ghahramani & Jordan 1995:
 :class: dropdown
 Notations:
 - IO:
-    - $\mathbf{x}_t$: Body/world state, expressed relative to the goal state (error state; overrides $x$ = input).
-    - $\mathbf{y}_t$: Sensory feedback (overrides $y$ = output).
+    - $\mathbf{x}_t$: Body/world state, expressed relative to the goal state (error state).
+    - $\mathbf{y}_t$: Sensory feedback.
     - $\mathbf{u}_t$: Motor command.
 - Params:
     - $A,B$: Dynamics matrices.
@@ -1294,7 +1294,7 @@ $$
 Notations:
 - IO:
     - $f(n)$: Perturbation on trial $n$.
-    - $x(n)$: Net adaptive motor output (overrides $x$ = input).
+    - $x(n)$: Net adaptive motor output.
 - Params:
     - $A_f,A_s$: Retention factors.
     - $B_f,B_s$: Learning rates.

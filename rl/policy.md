@@ -44,8 +44,7 @@ Notations:
 - $\operatorname{sg}$: Stop-gradient; numerical identity w/ zero derivative.
 - $\widehat{\mathbb E}$: Empirical average over a stated sample batch.
 - $\omega_t$: Actor sample weight; $\gamma^t$ for the exact episodic discounted gradient, $1$ for the usual rollout surrogate.
-
-RL overrides: $s$ & $a$ = states & actions, possibly vectors. $t,l$ = time & time offset. $A^\pi$ = advantage function, not a matrix.
+- $l$: Time offset.
 
 &nbsp;
 
@@ -65,7 +64,7 @@ Notations:
 - Misc:
     - $z_\theta(s)\in\mathbb R^C$: Logit vector.
     - $C$: #actions.
-    - $j$: Action idx; overrides the global feature idx.
+    - $j$: Action idx.
     - $q$: Summation idx over actions.
 
 Forward:
@@ -1494,7 +1493,7 @@ Notations:
     - $j$: Critic idx.
     - $a'$: Next action.
     - $y_t$: Bellman target.
-    - $f_\theta(s,\epsilon)$: Reparameterized stochastic actor; overrides the deterministic $f_\theta(s)$.
+    - $f_\theta(s,\epsilon)$: Reparameterized stochastic actor.
 
 Process:
 

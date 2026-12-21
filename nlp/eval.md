@@ -26,10 +26,6 @@ Notations:
 - $n$: N-gram order.
 - $k$: Sample budget per input, or rank cutoff.
 
-Override: $n$ = n-gram order (❌#features).
-
-Override: $k$ = sample budget / rank cutoff (❌class idx).
-
 &nbsp;
 
 ## Protocol
@@ -785,7 +781,7 @@ Properties:
 :class: dropdown
 Notations:
 - Misc:
-    - $\ell(y)$: Length of $y$ in characters. Overrides page-level $|y|$ (token count).
+    - $\ell(y)$: Length of $y$ in characters.
     - $d_{i,j}$: Edit distance between the first $i$ characters of $y$ & the first $j$ characters of $y^*$.
 
 $$

@@ -29,8 +29,6 @@ Notations:
 - $y_t$: $t$-th target token
 - $P_\text{drop}$: Dropout rate
 
-Override: $m$ = #target tokens (global $m$ = #samples).
-
 &nbsp;
 
 ## Architecture

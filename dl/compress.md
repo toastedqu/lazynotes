@@ -22,8 +22,8 @@ Notations:
 - $z$: Zero-point
 - $q$: Integer code
 - $M\in\{0,1\}^{d_\text{out}\times d_\text{in}}$: Pruning mask (1 = keep)
-
-Overrides of global notation: $m$ = #calibration tokens. $X$ stores samples as columns (matches $\mathbf{y}=W\mathbf{x}$). $i$ = row (output-channel) idx of $W$, ❌sample idx. $\hat{\ }$ = compressed approximation, ❌statistical estimator.
+- $m$: #calibration tokens
+- $i$: Output-channel index (row of $W$)
 
 &nbsp;
 
@@ -618,8 +618,10 @@ Notations:
 - Misc:
     - $\boldsymbol{\delta}$: Weight change.
     - $\mathbf{e}_q$: $q$-th unit vector.
+    - $q$: Index of the removed weight.
+    - $H$: Loss Hessian with respect to $\mathbf{w}$.
 
-Overrides: here $H$ = Hessian of the loss w.r.t. $\mathbf{w}$. Layer-wise loss → $H=2XX^T$ & the Taylor expansion is exact. $q$ = idx of the removed weight, ❌integer code.
+For the quadratic layer-wise loss, $H=2XX^T$ and the Taylor expansion through second order is exact.
 
 Objective:
 
@@ -806,7 +808,9 @@ $$
 
 ```{note} Math
 :class: dropdown
-Override: $N$ = #nonzeros per block, $M$ = block width (❌mask).
+
+- $N$: #nonzeros per block.
+- $M$: Block width.
 
 Constraint:
 

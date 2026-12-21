@@ -680,6 +680,7 @@ $$
 ```{note} Math
 :class: dropdown
 Notations:
+- [Bayesian linear regression](#bayesian-linear-regression): $X$ has $m$ observations and $n$ features; $\mathbf{y}$ holds responses, $\mathbf{x}_*$ is a new input, and $\mathbf{b}_0$ is the prior mean of the coefficients $\boldsymbol{\beta}$.
 - Hyperparams:
     - $a_0>0$: Inverse-Gamma shape.
     - $b_0>0$: Inverse-Gamma scale.
@@ -700,7 +701,7 @@ p(v)&=\frac{b_0^{a_0}}{\Gamma(a_0)}v^{-a_0-1}e^{-b_0/v},\\
 \end{align*}
 $$
 
-- Overrides the parent's fixed $\sigma^2$ and variance-independent coefficient prior; $X,\mathbf{y},\mathbf{x}_*,\boldsymbol{\beta},\mathbf{b}_0$ retain their meanings.
+- The prior covariance of $\boldsymbol{\beta}$ scales with the unknown noise variance $\sigma^2$.
 
 Inference:
 

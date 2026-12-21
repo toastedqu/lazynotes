@@ -29,8 +29,7 @@ Notations:
 - $d$: Dilation
 - $G$: #groups
 - $F(\cdot)$: Residual branch of a block
-
-Overrides of global notation: $k$ = kernel size, ❌class idx. $W$ = width, ❌weight matrix. Batch dim omitted in math. Code uses `(B, C, H, W)`. Indices are 0-based.
+- $c,h,w$: Zero-based indices; shapes omit the batch dimension.
 
 &nbsp;
 

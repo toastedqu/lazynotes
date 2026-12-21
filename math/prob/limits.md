@@ -22,8 +22,7 @@ Notations:
 - $\bar{X}_n=\frac{1}{n}\sum_{i=1}^nX_i$: Sample mean.
 - $S_n=\sum_{i=1}^nX_i$: Sum.
 - $\varepsilon>0$: Deviation threshold.
-
-Overrides Tier 1: $n$ = #samples here (not #features).
+- $n$: Sample size.
 
 &nbsp;
 

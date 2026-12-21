@@ -23,8 +23,7 @@ Notations:
 - $B$: Batch size
 - $H=\nabla_\theta^2\mathcal{L}(\theta)$: Loss Hessian
 - $\lambda_\text{max}$: Largest eigenvalue of $H$ (**sharpness**)
-
-Overrides of global notation: $m$ = #training samples, ❌#samples per batch (batch size = $B$). $B$ = scalar batch size, ❌matrix. $\theta$ = vector, non-bold.
+- $m$: #training samples
 
 &nbsp;
 

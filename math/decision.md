@@ -44,8 +44,6 @@ Notations:
 - $\mathcal{C}$: Set of alternatives (candidates) in collective choice.
 - $\succsim_i$: Ranking of voter/player $i$.
 
-Overrides of global notation: $i$ indexes players, not samples. $x$, $y$ are mixed-strategy vectors, not input/output; they stay unbolded.
-
 &nbsp;
 
 ## Rational Choice
@@ -843,8 +841,8 @@ $$
 :class: dropdown
 Notations:
 - Misc:
-    - $m$: #row strategies (overrides #samples).
-    - $n$: #column strategies (overrides #features).
+    - $m$: #row strategies.
+    - $n$: #column strategies.
     - $\Delta_m$: Probability simplex in $\mathbb{R}^m$.
     - $v$: Game value.
 

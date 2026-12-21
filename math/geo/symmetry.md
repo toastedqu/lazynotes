@@ -36,8 +36,6 @@ Notations:
 - $E(n)$: Translations, rotations & reflections of $\mathbb{R}^n$.
 - $GL(V)$: Invertible linear maps on vector space $V$.
 
-Overrides: $n$ = space dimension in $SO(n),O(n),E(n)$ & group order in $\mathbb{Z}_n$, ❌#features. $N$ = set size. $\rho$ = action / representation everywhere on this page.
-
 &nbsp;
 
 ## Groups & Actions
@@ -175,7 +173,7 @@ $$
     $$
 
     - $a\in\mathbb{Z}_n$: Group element.
-    - $k$: Frequency (overrides class idx).
+    - $k$: Frequency.
 - $\mathbb{Z}_n$ over $\mathbb{R}$: merge $k$ & $n-k$ → 2-D rotation irrep $\rho_k(a)=R(2\pi ka/n)$; plus trivial ($k=0$) & sign ($k=n/2$, $n$ even).
     - $R(\theta)$: 2-D rotation matrix by angle $\theta$.
 - **Fourier transform** on $\mathbb{Z}_n$ = coordinates of a signal in the irrep basis:
@@ -483,7 +481,7 @@ $$\begin{align*}
 *Params vs compute?*
 
 - Lifting filter: same #params as a planar filter. Group-conv filter: $|H|\times$ more (one $k\times k$ slice per input orientation).
-    - $k$: Kernel size (overrides class idx).
+    - $k$: Kernel size.
 - At equal #feature channels:
     - Activations ×$|H|$ ← each filter outputs $|H|$ maps.
     - Lifting compute ×$|H|$.
@@ -676,7 +674,7 @@ Representation theorems:
 Notations:
 - IO:
     - $\mathbf{h}_i^l$: Node-$i$ features at layer $l$ ($E(n)$-invariant).
-    - $\mathbf{x}_i^l\in\mathbb{R}^n$: Node-$i$ coordinates at layer $l$ ($E(n)$-equivariant). Overrides input $x$.
+    - $\mathbf{x}_i^l\in\mathbb{R}^n$: Node-$i$ coordinates at layer $l$ ($E(n)$-equivariant).
     - $a_{ij}$: Edge attribute.
 - Params:
     - $\phi_e,\phi_h$: MLPs.
@@ -756,7 +754,7 @@ Notations:
 - $\mathcal{W}$: Set of world states.
 - $w\in\mathcal{W}$: World state.
 - $\mathcal{Z}$: Latent space.
-- $f:\mathcal{W}\to\mathcal{Z}$: Observation process followed by the encoder. Overrides model $f$.
+- $f:\mathcal{W}\to\mathcal{Z}$: Observation process followed by the encoder.
 - $K$: #subgroups.
 
 Definition — $f$ is disentangled w.r.t. $G=G_1\times\dots\times G_K$ if:

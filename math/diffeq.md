@@ -918,7 +918,7 @@ Logistic map $x_{k+1}=rx_k(1-x_k)$, $r=4$ → chaotic, $\lambda=\ln2$.
 | Supercritical Hopf | $\dot\rho=r\rho-\rho^3$, $\dot\theta=\omega$ | Stable spiral → unstable spiral + stable limit cycle of radius $\sqrt r$ |
 
 - $r$: Bifurcation parameter.
-- $\rho,\theta$: Polar coordinates (local override).
+- $\rho,\theta$: Polar coordinates.
 - $\omega$: Rotation frequency.
 - Subcritical versions (sign of the cubic flipped) → jump to a distant state & hysteresis.
 ```
@@ -1184,7 +1184,7 @@ Harmonic oscillator $U=\frac12q^2$, $h=0.1$:
 :class: dropdown
 Notations:
 - Misc:
-    - $u(x,y)$: Unknown function of 2 independent variables $x,y$ (local override).
+    - $u(x,y)$: Unknown function of 2 independent variables $x,y$.
     - $a,b,c$: Coefficients of the 2nd-order terms.
     - $\nu$: Wave speed. $\mathbf{v}$: Transport velocity.
     - $\Delta=\sum_j\partial_j^2$: Laplacian.

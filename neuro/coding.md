@@ -21,8 +21,6 @@ Notations:
 - $N$: #neurons in a population
 - $a,b$: Neuron indices
 
-Overrides of global notation: $n$ = spike count, ❌#features.
-
 &nbsp;
 
 ## Spikes

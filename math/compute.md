@@ -32,7 +32,6 @@ Notations:
 - $\mu$: Computable probability measure (data source or environment).
 - $\xi$: Solomonoff universal mixture.
 
-- **Overrides**: $x,y$ are data strings, not model input/output. $T$ & $M$ are a theory & a machine, not matrices.
 - **Conventions**: $\log=\log_2$. $O(1)$: additive constant that depends on $U$ & on the fixed objects named in the statement, never on $x$.
 
 &nbsp;

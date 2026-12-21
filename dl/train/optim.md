@@ -1024,7 +1024,7 @@ Notations:
     - $\eta$: LR.
     - $\epsilon$: Init (damping) of the stats.
 - Misc:
-    - $G_t\in\mathbb{R}^{p\times q}$: Grad matrix $\frac{\partial\mathcal{L}}{\partial W_{t-1}}$. Overrides Adam's $G_t$ (2nd moment) in this section.
+    - $G_t\in\mathbb{R}^{p\times q}$: Grad matrix $\frac{\partial\mathcal{L}}{\partial W_{t-1}}$.
     - $L_t\in\mathbb{R}^{p\times p}$: Left stats.
     - $R_t\in\mathbb{R}^{q\times q}$: Right stats.
     - $I_k$: $k\times k$ identity.

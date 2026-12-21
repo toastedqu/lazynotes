@@ -25,8 +25,6 @@ Notations:
 - $\mathcal{V}$: Vocabulary
 - $\mathbf{x}\in\mathbb{R}^{d}$: Hidden vector of 1 token
 
-Override: $m$ = #tokens (global $m$ = #samples), matching [Attention](attn.md).
-
 &nbsp;
 
 ## Encoder-only

@@ -20,8 +20,10 @@ Notations:
 - $g_X$: Conductance of channel type $X$
 - $E_X$: Reversal potential of $X$ (the $V$ at which its current changes sign)
 - $\tau_m$: Membrane time constant
-
-Overrides of global notation: $E$ = reversal potential, ❌expectation. $C$ = capacitance. $R$ = resistance. $m,n$ (HH) = gating variables, ❌#samples / #features. $x$ (cable) = position along the cable.
+- $C$: Capacitance
+- $R$: Resistance
+- $m,n$: Hodgkin–Huxley gating variables
+- $x$: Position along the cable
 
 &nbsp;
 

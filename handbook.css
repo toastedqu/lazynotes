@@ -42,8 +42,45 @@ article:has(.decoding-index, .handbook-index) {
 }
 
 article:has(.decoding-index) {
+  --tab-accent: #0a7d91;
+  --tab-panel: #fff;
+  --tab-idle: #f3f4f5;
+
   & .myst-tab-set {
     margin-block: 0.5rem;
+  }
+
+  & .myst-tab-set-row {
+    border: 0;
+    gap: 0.25rem;
+    overflow: visible;
+  }
+
+  & .myst-tab-item-header {
+    border: 2px solid transparent;
+    border-radius: 0.25rem 0.25rem 0 0;
+    background: var(--tab-idle);
+    color: inherit;
+  }
+
+  & .myst-tab-item-header-inactive:hover {
+    color: var(--tab-accent);
+    text-decoration: underline;
+  }
+
+  & .myst-tab-item-header-active {
+    color: var(--tab-accent);
+    border-color: var(--tab-accent);
+    border-bottom-color: var(--tab-panel);
+    background: var(--tab-panel);
+    transform: translateY(2px);
+  }
+
+  & .myst-tab-item-body {
+    border: 2px solid var(--tab-accent);
+    border-radius: 0.2rem;
+    background: var(--tab-panel);
+    box-shadow: none;
   }
 
   & .myst-tab-item-text {
@@ -72,10 +109,23 @@ article:has(.decoding-index) {
       text-align: center;
     }
 
+    /* An active tab in the first row cannot share the panel edge. */
+    & .myst-tab-item-header-active:nth-child(-n+3) {
+      transform: none;
+      border-bottom-color: var(--tab-accent);
+      border-radius: 0.25rem;
+    }
+
     & .myst-tab-item-text {
       padding-inline: 0.5rem;
     }
   }
+}
+
+.dark article:has(.decoding-index) {
+  --tab-accent: #3fb1c5;
+  --tab-panel: #222832;
+  --tab-idle: #29313d;
 }
 
 article .concept-label {

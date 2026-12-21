@@ -19,8 +19,10 @@ Notations:
 - $\mathbf{h}$: External input
 - $\phi$: Rate nonlinearity
 - $\tau$: Time constant
-
-Overrides of global notation: $i,j$ = unit indices; $k$ = eigenmode index. $I$ = inhibitory activity (Wilson–Cowan); identity matrix = $I_N$.
+- $i,j$: Unit indices
+- $k$: Eigenmode index
+- $I$: Inhibitory activity in Wilson–Cowan
+- $I_N$: Identity matrix of size $N$
 
 &nbsp;
 

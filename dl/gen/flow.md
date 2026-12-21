@@ -23,8 +23,8 @@ Notations:
 - $J_f(x)=\partial f/\partial x\in\mathbb{R}^{d\times d}$: Jacobian of $f$
 - $K$: #flow layers
 - $\odot$: Elementwise product
-
-Overrides of global notation: $x$, $z$ = whole vectors (non-bold), ❌scalars. Subscripts $i,j$ = dimension idx ($x_j$), ❌sample/feature idx. Subscript $k$ = layer idx, ❌class idx.
+- $i,j$: Coordinate indices
+- $k$: Layer index
 
 &nbsp;
 
@@ -558,7 +558,7 @@ Notations:
     - $z(t)\in\mathbb{R}^d$: Flow state. $z(0)\sim p_Z$, $z(1)=x$.
 - Params:
     - $f_\theta(z,t)$: NN vector field.
-- Override: $t=0$ base, $t=1$ data. [Flow Matching](diffusion.md#flow-matching) uses the reverse: $t=0$ data, $t=1$ noise.
+    - $t$: Time from base ($0$) to data ($1$); the [SD3 flow matching convention](diffusion.md#flow-matching) reverses this direction.
 
 Instantaneous change of variables:
 

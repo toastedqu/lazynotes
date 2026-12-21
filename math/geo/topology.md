@@ -32,8 +32,7 @@ Notations:
 - $T^2$: Torus.
 - $\cong$: Homeomorphic (spaces) / isomorphic (vector spaces).
 - $\simeq$: Homotopy equivalent.
-
-- **Overrides**: $k$ = simplex or homology dim, ❌class idx. $K$ = simplicial complex, ❌matrix. $X,Y$ = spaces, ❌RVs or input/output.
+- $k$: Simplex or homology dimension.
 
 &nbsp;
 

@@ -135,8 +135,7 @@ Notations:
     - $c>0$: Arbitrary scale factor.
     - $\hat{\mathbf{w}}=\mathbf{w}/\|\mathbf{w}\|$: Weight direction.
     - $\Delta\theta_t$: Angle between $\mathbf{w}_t$ & $\mathbf{w}_{t+1}$.
-
-Override: here $\mathbf{w}$ = only the scale-invariant weights (e.g., one layer that feeds a norm layer).
+    - $\mathbf{w}$: Scale-invariant weights only (e.g., a layer feeding a normalization layer).
 
 Definition: $\mathcal{L}$ is **scale-invariant** in $\mathbf{w}$ if
 

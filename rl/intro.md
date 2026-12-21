@@ -31,12 +31,6 @@ Notations:
 - $Q^\pi(s,a)$: Action value under $\pi$.
 - $J(\pi)$: Expected return from $\rho_0$.
 
-Override: $a$ = action, not a generic scalar.
-
-Override: $r$ = reward.
-
-Override: $V,Q,A$ = scalar-valued functions, not matrices or random variables.
-
 &nbsp;
 
 ## Decision Problems

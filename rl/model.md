@@ -34,8 +34,6 @@ Notations:
 - $o_t$: Observation at time $t$.
 - $z_t$: Learned latent state at time $t$.
 
-Override: $a$ denotes an RL action, possibly vector-valued, rather than a generic scalar.
-
 &nbsp;
 
 ## Foundations
@@ -969,7 +967,7 @@ $$
 
 - $v_\phi$: Predicted game outcome value.
 - $\phi$: Value-head params.
-- $z$: Self-play outcome from the player-to-move perspective at stored state $s$. Paper notation; overrides page latent $z_t$ locally.
+- $z$: Self-play outcome from the player-to-move perspective at stored state $s$.
 - $\pi_{\text{search}}$: Normalized root-visit target, optionally temperature-adjusted.
 - $\theta$: Policy-head params.
 - $\vartheta$: All shared/network params.
@@ -1031,7 +1029,7 @@ $$
 
 - $o_{\le t}$: Observation history through time $t$.
 - $z_t^j$: Latent state after $j$ hypothetical actions from root $t$; $z_t^0$ = page's $z_t$.
-- $j$: Unroll step; overrides Tier-1 feature idx locally.
+- $j$: Unroll step.
 - $h_\psi$: Representation network.
 - $g_\psi$: Latent dynamics/reward network.
 - $f_\psi$: Policy/value prediction network.

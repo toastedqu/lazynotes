@@ -25,8 +25,6 @@ Notations:
 - $P$: #Params
 - $\mathbf{q}_t,\mathbf{k}_t,\mathbf{v}_t$: Query/Key/Value vectors of token $t$
 
-Override: $m$ = #tokens (global $m$ = #samples), matching `## KV Cache` below.
-
 &nbsp;
 
 ## KV Cache

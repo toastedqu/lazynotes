@@ -26,7 +26,6 @@ Notations:
 - $m$: #points.
 - $k$: Target dim of a projection.
 
-- **Overrides**: $d$ = ambient dim (Tier-1 $n$). $k$ = target dim, ❌class idx.
 - **Conventions**: $\ln$ = natural log. $c,C>0$: absolute constants, independent of $d,m,k$; value can change between lines.
 
 &nbsp;

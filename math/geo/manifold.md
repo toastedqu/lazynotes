@@ -44,8 +44,7 @@ Notations:
 - $\lambda_{\mathbf{x}}$: Conformal factor of $\mathbb{B}^n$ at $\mathbf{x}$.
 - $\mathbf{x}$: Point of $\mathbb{B}^n$.
 - $\mathbf{y}$: Second point of $\mathbb{B}^n$.
-
-- **Overrides**: $n$ = manifold dimension, ❌#features. $i,j,k,l$ = coordinate indices, ❌sample/feature/class idx. $\mathbf{x},\mathbf{y}$ = points of $\mathbb{B}^n$, ❌model input/output. $K$ = scalar curvature value, ❌matrix.
+- $i,j,k,l$: Coordinate indices.
 - **Conventions**: Einstein summation over a repeated upper & lower index ($\Gamma^k_{ij}\dot z^i\dot z^j=\sum_{i,j}\Gamma^k_{ij}\dot z^i\dot z^j$). $\|\cdot\|$ = Euclidean norm. Hyperbolic curvature $=-1$ unless stated.
 
 &nbsp;

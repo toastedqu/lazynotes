@@ -21,8 +21,7 @@ Notations:
 - $X\in\mathbb{R}^{m\times d_1}$: Representation matrix of system 1. Row $i$ = response to stimulus $i$.
 - $Y\in\mathbb{R}^{m\times d_2}$: Representation matrix of system 2 for the same $m$ stimuli.
 - $\delta(a,b)$: Dissimilarity between stimuli $a$ & $b$ in a representation or psychological space.
-
-- **Overrides**: $Y$ = 2nd representation, ❌output. $n$ counts latent features, ❌input columns. $d_1,d_2$ = widths of $X,Y$.
+- $d_1,d_2$: Widths of $X,Y$, respectively.
 
 &nbsp;
 

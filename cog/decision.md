@@ -25,8 +25,6 @@ Notations:
 - $\mu$: Drift rate (mean evidence per unit time).
 - $t_0$: Non-decision time (encoding + motor).
 
-Overrides of global notation: $x$ is an outcome, not an input. $A$ is a reward amount, not a matrix.
-
 &nbsp;
 
 ## Heuristics & Biases
@@ -582,7 +580,7 @@ $c=0.61$ (gains):
 Notations:
 - Misc:
     - $x_1\leq\dots\leq x_K$: Outcomes sorted ascending; $K$ = #outcomes.
-    - $i$: Outcome rank (overrides sample index).
+    - $i$: Outcome rank.
     - $w^{+}$, $w^{-}$: Weighting function w/ $c=\gamma$ (gains) / $c=\delta$ (losses).
     - $\pi_i^{+}$, $\pi_i^{-}$: Decision weights.
 

@@ -21,10 +21,8 @@ Notations:
 - $\mathcal{D}$: Tokenizer training corpus
 - $\#a$: #occurrences of $a$ in $\mathcal{D}$
 - $\#(a,b)$: #occurrences of $a$ immediately followed by $b$
-
-Override: $k$ = #tokens in $s$ (global: class idx).
-
-Override: $i$ = token position in $s$ (global: sample idx).
+- $k$: #tokens in $s$
+- $i$: Token position in $s$
 
 &nbsp;
 

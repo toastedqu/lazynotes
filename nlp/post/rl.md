@@ -894,7 +894,7 @@ $$
 :class: dropdown
 Notations:
 - Misc:
-    - $s_i(\theta)$: Length-normalized sequence likelihood ratio. Overrides $s_t$ (state) in this section only.
+    - $s_i(\theta)$: Length-normalized sequence likelihood ratio.
 
 Objective:
 

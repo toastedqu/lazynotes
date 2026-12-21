@@ -460,7 +460,7 @@ $$
 :class: dropdown
 Notations:
 - IO:
-    - $\mathbf{x}\in\mathbb{R}^n$: Feature vector (overrides page-level input). $x_i=0$ w/ prob $S$, else $x_i\sim U[0,1]$.
+    - $\mathbf{x}\in\mathbb{R}^n$: Feature vector. $x_i=0$ w/ prob $S$, else $x_i\sim U[0,1]$.
 - Params:
     - $W\in\mathbb{R}^{d\times n}$, $d<n$: Embedding. Column $\mathbf{w}_i$ = direction of feature $i$.
     - $\mathbf{b}\in\mathbb{R}^n$: Output bias.

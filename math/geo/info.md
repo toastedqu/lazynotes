@@ -28,7 +28,6 @@ Notations:
 - $\eta=\nabla\psi(\theta)$: Expectation params.
 - $\varphi(\eta)$: Legendre dual of $\psi$ (negative entropy).
 
-- **Overrides**: $x$ = outcome (sample) of $p_\theta$, ❌model input. $i,j$ = param coordinate idx, ❌sample/feature idx. $\eta$ = expectation params, ❌LR.
 - **Conventions**: $\log=\ln$ (nats) unless stated. Vectors are columns.
 
 &nbsp;

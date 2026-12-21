@@ -31,10 +31,9 @@ Notations:
 - $M$: Additive mask matrix
 - $A=\mathrm{softmax}(S+M)$: Attention weights
 - $\mathcal{A}_i$: Keys visible to query $i$
-
-Override: $m$ = #tokens (global $m$ = #samples), matching [Cache](infer/cache.md).
-Override: $i$ = query position, $j$ = key position (global: sample idx, feature idx).
-Subscripted $W_Q,W_K,W_V,W_O$ are projection matrices, not window sizes.
+- $i$: Query position
+- $j$: Key position
+- $W_Q,W_K,W_V,W_O$: Projection matrices
 
 &nbsp;
 
@@ -635,7 +634,7 @@ $$
 Notations:
 - Hyperparams:
     - $H^I$: #Indexer heads.
-    - $k$: #Selected tokens (overrides global $k$ = class idx).
+    - $k$: #Selected tokens.
 - Misc:
     - $\mathbf{q}^I_{ir}$: Indexer query of head $r$ at position $i$.
     - $\mathbf{k}^I_j$: Indexer key of token $j$ (1 head, shared by all indexer heads).
@@ -689,7 +688,7 @@ Notations:
 - Misc:
     - $t$: Curr position.
     - $\phi$: Feature map.
-    - $S_t\in\mathbb{R}^{d_v\times d_k}$: Matrix state (overrides page $S$ = logits).
+    - $S_t\in\mathbb{R}^{d_v\times d_k}$: Matrix state.
     - $\mathbf{z}_t\in\mathbb{R}^{d_k}$: Normalizer state.
 
 Forward:
@@ -742,7 +741,7 @@ Notations:
     - $t$: Curr position.
     - $\alpha_t\in(0,1)$: Decay gate.
     - $\beta_t\in(0,1)$: Write strength.
-    - $S_t\in\mathbb{R}^{d_v\times d_k}$: Matrix state (overrides page $S$ = logits).
+    - $S_t\in\mathbb{R}^{d_v\times d_k}$: Matrix state.
 
 Forward:
 

@@ -22,8 +22,6 @@ Notations:
 - $\mathcal{L}$: Training loss (expectation over data)
 - $\mathbf{g}=\nabla_\theta\mathcal{L}$: True (full-data) grad
 
-Overrides of global notation: $B$ = scalar batch size, ❌upper bound.
-
 &nbsp;
 
 ## Weight Initialization
@@ -665,7 +663,7 @@ Notations:
     - $\eta$: Master LR, tuned at base width.
     - $n_0$: Base (proxy) width.
 - Misc:
-    - $n$: Width. Overrides Tier-1 $n$ (#features).
+    - $n$: Width.
     - $\tilde{n}=n/n_0$: Width multiplier.
     - $d_\text{in}$: Input dim, fixed.
     - $d_\text{out}$: Output dim, fixed.

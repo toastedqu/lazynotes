@@ -854,7 +854,7 @@ Guppy:
 :class: dropdown
 Notations:
 - IO:
-    - $y$: New test object (overrides Tier-1 $y$ = output).
+    - $y$: New test object.
 - Misc:
     - $C$: Unknown target concept.
 

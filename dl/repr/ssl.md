@@ -27,11 +27,10 @@ Notations:
 - $\theta$: Online params (updated by grads)
 - $\xi$: Target params (❌grads)
 - $\lambda$: EMA rate: $\xi\leftarrow\lambda\xi+(1-\lambda)\theta$
+    - [DINO](../../cv/vit.md#dino): $\lambda$; MoCo: $m$; BYOL: $\tau$
 - $\tau$: Temperature
 - $\text{sim}(\mathbf{a},\mathbf{b})=\frac{\mathbf{a}^\top\mathbf{b}}{\|\mathbf{a}\|\|\mathbf{b}\|}$: Cosine similarity
 - $\text{sg}(\cdot)$: Stop-gradient (treat as constant in backprop)
-
-Overrides of global notation: $B$ = batch size (❌$m$). $d$ = embedding dim (❌$n$). $\lambda$ = EMA rate, as in [DINO](../../cv/vit.md#dino) (MoCo paper: $m$. BYOL paper: $\tau$).
 
 &nbsp;
 
@@ -682,7 +681,7 @@ $$
 :class: dropdown
 Notations:
 - IO:
-    - $x$, $y$: Context & target signal (override: page $\mathbf{x}$ = whole input, Tier-1 $y$ = output).
+    - $x$, $y$: Context & target signal.
 - Misc:
     - $\mathbf{s}_x,\mathbf{s}_y$: Embeddings of $x$, $y$.
     - $\mathbf{r}\in\mathcal{R}$: Latent variable (paper's $z$ ← page $\mathbf{z}$ = embedding).

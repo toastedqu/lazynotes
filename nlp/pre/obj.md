@@ -23,8 +23,6 @@ Notations:
 - $\theta$: Model params
 - $p_\theta$: Model distribution
 
-Overrides of global notation: $x$ = 1 whole token seq; $i$ = token position, ❌sample idx; $m$ & $n$ = section-local symbols, ❌#samples & ❌#features.
-
 &nbsp;
 
 ## CLM
@@ -757,7 +755,6 @@ Notations:
 - Misc:
     - $t\sim U[0,1]$: Mask ratio (diffusion time).
     - $\text{M}$: Mask token.
-- Override: subscript on $x$ = diffusion time, ❌position. Position = superscript $i$.
 
 Objective:
 

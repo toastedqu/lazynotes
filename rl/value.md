@@ -42,7 +42,6 @@ Notations:
 - $\bar\phi$: Target-network params.
 - $\mathcal{D}$: Replay buffer.
 
-RL overrides: $a$ = action; $r$ = reward; $V/Q$ = scalar-valued functions, not matrices.
 Code: reward at index `t` = $r_{t+1}$; `terminated` = $d_t$.
 
 &nbsp;

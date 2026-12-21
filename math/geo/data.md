@@ -27,8 +27,7 @@ Notations:
 - $D=\mathrm{diag}(W\mathbf{1})$: Degree matrix
 - $L=D-W$: Graph Laplacian
 - $\epsilon$: Gaussian kernel bandwidth
-
-Overrides of global notation: $n$ = ambient dim. $k$ = #neighbors, ❌class idx. $j$ = neighbor rank or point idx, ❌feature idx. $\mathbf{y}_i$ = embedding, ❌label. $D$ = degree matrix, ❌distance.
+- $n$: Ambient dimension
 
 &nbsp;
 
@@ -659,7 +658,7 @@ $$
 :class: dropdown
 Notations:
 - Params:
-    - $W\in\mathbb{R}^{m\times m}$: Reconstruction weights. Override: not the symmetric graph weights; row $i$ holds the weights of $\mathbf{x}_i$'s neighbors.
+    - $W\in\mathbb{R}^{m\times m}$: Reconstruction weights. Row $i$ holds the weights of $\mathbf{x}_i$'s neighbors.
 - Hyperparams:
     - $\gamma$: Regularization strength.
 - Misc:
@@ -840,7 +839,7 @@ Notations:
 - Misc:
     - $K\in\mathbb{R}^{m\times m}$: Gaussian kernel matrix.
     - $K^{(\alpha)}$: Density-normalized kernel.
-    - $D=\mathrm{diag}(K^{(\alpha)}\mathbf{1})$: Degree matrix of $K^{(\alpha)}$ (override of Tier 2).
+    - $D=\mathrm{diag}(K^{(\alpha)}\mathbf{1})$: Degree matrix of $K^{(\alpha)}$.
     - $P=D^{-1}K^{(\alpha)}$: Markov transition matrix.
     - $\boldsymbol\psi_\ell$: $\ell$-th right eigenvector of $P$.
     - $\boldsymbol\phi_\ell$: $\ell$-th left eigenvector of $P$.

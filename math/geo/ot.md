@@ -38,8 +38,8 @@ Notations:
 - $\mathrm{OT}_c(\mu,\nu)$: Min Kantorovich cost w/ ground cost $c$.
 - $\mathbf{1}$: All-ones vector.
 - $\rho_t$: Density at time $t$ (measures w/ a density are identified w/ the density).
-
-Overrides of global notation: $x,y$ = source/target points, ❌model input/output. $n$/$m$ = #source/#target atoms, $i$/$j$ = source/target atom idx, ❌sample/feature. $T$ = map, $\pi$ = coupling, ❌matrix, ❌policy.
+- $n,m$: Numbers of source and target atoms, respectively.
+- $i,j$: Source and target atom indices, respectively.
 
 &nbsp;
 

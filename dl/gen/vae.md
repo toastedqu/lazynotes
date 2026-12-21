@@ -28,8 +28,6 @@ Notations:
 - $I$: Identity matrix
 - $D_\text{KL}$: [KL divergence](../../ml/obj.md#kl-divergence)
 
-Overrides of global notation: $x$, $z$ = whole vectors (non-bold). Subscripts on $z$ ($z_e$, $z_q$) name a variant, ❌sample idx.
-
 &nbsp;
 
 ## Autoencoder

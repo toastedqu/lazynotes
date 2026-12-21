@@ -27,8 +27,6 @@ Notations:
 - $\bar{A}$: Discretized state matrix
 - $\bar{B}$: Discretized input matrix
 
-Override: $m$ = #tokens (global: #samples), matching [Attention](attn.md).
-
 &nbsp;
 
 ## Basics
@@ -285,7 +283,7 @@ Notations:
 - Misc:
     - $\mathbf{c}(t)\in\mathbb{R}^N$: Projection coefficients (= state).
     - $P_n$: $n$-th Legendre polynomial.
-    - $n,k$: Coefficient idx, $0\le n,k<N$ (overrides global $k$ = class idx).
+    - $n,k$: Coefficient idx, $0\le n,k<N$.
 
 Definition (HiPPO-LegS):
 
@@ -473,8 +471,8 @@ Init ($n=0,1,\dots$):
 Notations:
 - Params:
     - $\Lambda\in\mathbb{C}^{N\times N}$: Diagonal state matrix.
-    - $B\in\mathbb{C}^{N\times d}$: Input matrix (overrides page $N\times1$).
-    - $C\in\mathbb{C}^{d\times N}$: Output matrix (overrides page $1\times N$).
+    - $B\in\mathbb{C}^{N\times d}$: Input matrix.
+    - $C\in\mathbb{C}^{d\times N}$: Output matrix.
     - $D\in\mathbb{R}^{d\times d}$: Diagonal skip matrix.
 
 Forward:
@@ -632,7 +630,7 @@ Notations:
     - $Q$: Chunk length.
 - Misc:
     - $a_t\in(0,1)$: Scalar decay per head.
-    - $\mathbf{x}_t\in\mathbb{R}^P$: Head input (overrides page scalar $x_t$).
+    - $\mathbf{x}_t\in\mathbb{R}^P$: Head input.
     - $\mathbf{y}_t\in\mathbb{R}^P$: Head output.
     - $B_t,C_t\in\mathbb{R}^N$: Input & output vectors; $\Delta_t$ folded into $B_t$.
     - $H_t\in\mathbb{R}^{N\times P}$: Head state.

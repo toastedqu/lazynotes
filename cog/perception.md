@@ -25,8 +25,6 @@ Notations:
 - $s$: Distal world state (e.g., true size, true location).
 - $x$: Noisy sensory measurement of $s$.
 
-Overrides of global notation: $I$, $S$, $H$, $F$ are scalars, not matrices or random variables.
-
 &nbsp;
 
 ## Psychophysics

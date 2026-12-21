@@ -31,8 +31,7 @@ Notations:
 - $\epsilon_\theta(x_t,t)$: Noise-prediction network
 - $c$: Condition (class label, text)
 - $\varnothing$: Null condition
-
-Overrides of global notation: $x$ = whole data vector (non-bold), ❌scalar. Subscript on $x$ = diffusion time, ❌sample/feature idx. $\sigma$ w/o subscript = VE noise level ($x=x_0+\sigma\epsilon$).
+- $\sigma$: VE noise level, $x=x_0+\sigma\epsilon$
 
 &nbsp;
 
@@ -603,7 +602,7 @@ $$
 :class: dropdown
 Notations:
 - Misc:
-    - $t\in[0,1]$: Continuous time (override of discrete $t$).
+    - $t\in[0,1]$: Continuous time.
     - $f(x,t)$: Drift.
     - $g(t)$: Diffusion coefficient.
     - $w$: Wiener process.
@@ -696,7 +695,7 @@ Notations:
     - $N$: #noise levels at sampling.
 - Misc:
     - $D_\theta(x;\sigma)$: Denoiser ≈ $\mathbb{E}[x_0|x]$.
-- Override: $\sigma$ = VE noise level, $x=x_0+\sigma\epsilon$. VP ↔ VE: $\sigma=\sigma_t/a_t$, $x=x_t/a_t$.
+    - $\sigma$: VE noise level, $x=x_0+\sigma\epsilon$. VP ↔ VE: $\sigma=\sigma_t/a_t$, $x=x_t/a_t$.
 
 Model:
 
@@ -935,7 +934,7 @@ Notations:
 - Misc:
     - $t_1<\dots<t_N$: Discretized noise levels.
     - $d(\cdot,\cdot)$: Distance (L2, L1, LPIPS).
-- Override: $t$ = VE noise level, $x_t=x_0+t\epsilon$ ([EDM](#edm) style).
+    - $t$: VE noise level, $x_t=x_0+t\epsilon$ ([EDM](#edm) style).
 
 Model:
 
@@ -1423,7 +1422,7 @@ Notations:
     - $v_\theta(x,t)$: Velocity model.
 - Misc:
     - $v^*(x,t)$: Marginal (true) velocity field.
-- Override: continuous $t\in[0,1]$, $t=0$ data, $t=1$ noise (SD3 convention). Lipman et al. reverse time: $t=0$ noise, $t=1$ data.
+    - $t\in[0,1]$: Continuous time, data → noise (SD3); Lipman et al. use noise → data.
 
 Training:
 

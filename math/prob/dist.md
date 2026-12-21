@@ -1377,7 +1377,7 @@ $$\begin{align*}
 
 - Support: $x\in(0,\infty)$.
 - Params:
-    - $k>0$: Degrees of freedom (dof); integer in the sum-of-squares story. Overrides $k$ = class idx.
+    - $k>0$: Degrees of freedom (dof); integer in the sum-of-squares story.
 - $\Gamma$, $\gamma$: Complete & lower incomplete Gamma functions (see Gamma).
 
 Shape:

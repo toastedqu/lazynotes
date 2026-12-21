@@ -30,8 +30,7 @@ Notations:
 - $\alpha$: Significance level (type I error budget).
 - $\Phi$: Standard Normal CDF.
 - $z_q=\Phi^{-1}(q)$: Standard Normal $q$-quantile.
-
-Overrides Tier 1: $n$ = #samples here (not #features).
+- $n$: Sample size.
 
 &nbsp;
 
@@ -1579,8 +1578,8 @@ Notations:
     - $d$: #params estimated from data to get $E_k$.
     - $r$: #rows of contingency table.
     - $c$: #columns of contingency table.
-    - $i$: Row idx (overrides Tier 1 sample idx).
-    - $j$: Column idx (overrides Tier 1 feature idx).
+    - $i$: Row idx.
+    - $j$: Column idx.
     - $O_{ij}$: Observed count in cell $(i,j)$.
     - $O_{i\cdot}$: Row total.
     - $O_{\cdot j}$: Column total.
@@ -1738,7 +1737,7 @@ $$
 :class: dropdown
 Notations:
 - Misc:
-    - $m$: #hypotheses (overrides Tier 1 #samples).
+    - $m$: #hypotheses.
     - $m_0$: #true nulls.
     - $V$: #false rejections.
     - $R$: #rejections.
@@ -1957,7 +1956,7 @@ Notations:
     - $\beta$: Type II error rate. Power $=1-\beta$.
     - $\delta$: MDE (minimum detectable effect), absolute.
 - Misc:
-    - $n$: Units per arm, equal split (overrides page $n$).
+    - $n$: Units per arm, equal split.
     - $s_T^2$: Sample variance of treatment-arm metric.
     - $s_C^2$: Sample variance of control-arm metric.
 
@@ -2083,7 +2082,7 @@ Notations:
     - $Y$: Per-unit metric during the experiment.
     - $X$: Per-unit pre-experiment covariate.
 - Misc:
-    - $\theta$: Adjustment coeff (overrides page-level $\theta$ = model param).
+    - $\theta$: Adjustment coeff.
     - $\rho=\text{Corr}(X,Y)$.
     - $\bar{Y}_T$: Treatment-arm mean of $Y$.
     - $\bar{Y}_C$: Control-arm mean of $Y$.

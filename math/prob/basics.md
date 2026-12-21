@@ -135,8 +135,8 @@ $$
 :class: dropdown
 Notations:
 - Misc:
-    - $A_i$: $i$-th event; $i$ = event idx (overrides sample idx).
-    - $n$: #events (overrides #features).
+    - $A_i$: $i$-th event; $i$ = event idx.
+    - $n$: #events.
     - $\mathcal{I}$: Subset of event indices.
     - $C$: Conditioning event w/ $P(C)>0$.
     - $Z$: Third RV.
@@ -638,7 +638,7 @@ Notations:
     - $c$: Scalar constant.
     - $d$: Scalar constant.
     - $\mathbf{a}\in\mathbb{R}^n$: Constant vector.
-    - $W\in\mathbb{R}^{k\times n}$: Constant matrix; $k$ = #outputs (overrides class idx).
+    - $W\in\mathbb{R}^{k\times n}$: Constant matrix; $k$ = #outputs.
     - $\mathbf{b}\in\mathbb{R}^k$: Constant vector.
 
 Definition:

@@ -24,8 +24,6 @@ Notations:
 - $\theta$: Generator params
 - $\phi$: Discriminator params
 
-Overrides of global notation: $x$, $z$ = whole vectors (non-bold), ❌scalar. $D$, $G$ = networks, ❌matrix/random variable.
-
 &nbsp;
 
 ## GAN
@@ -434,12 +432,11 @@ Notations:
     - $x\in\mathcal{X}$: Image from domain $\mathcal{X}$.
     - $y\in\mathcal{Y}$: Image from domain $\mathcal{Y}$.
 - Params:
+    - $G$: Forward generator $\mathcal{X}\to\mathcal{Y}$.
     - $F$: Inverse generator $\mathcal{Y}\to\mathcal{X}$.
     - $D_\mathcal{X},D_\mathcal{Y}$: Discriminators per domain.
 - Hyperparams:
     - $\lambda$: Cycle-loss weight.
-
-Overrides: $G:\mathcal{X}\to\mathcal{Y}$ maps images, ❌noise. $y$ = target-domain image, ❌label.
 
 Training:
 

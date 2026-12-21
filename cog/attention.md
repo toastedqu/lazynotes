@@ -595,8 +595,6 @@ Notations:
 - Hyperparams:
     - $\sigma\geq0$: Semi-saturation constant.
 
-Override: $i,j$ index units, not samples or features.
-
 Model (discretized; exponents omitted):
 
 $$

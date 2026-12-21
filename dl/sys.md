@@ -25,8 +25,7 @@ Notations:
 - $s$: Sequence length (tokens)
 - $b$: Micro-batch size (sequences)
 - $F$: Peak FLOP/s per device
-
-Overrides of global notation: in collective & parallelism sections, $i,j,k$ = device / chunk idx, ❌sample / feature / class idx.
+- $i,j,k$: Device or chunk indices in collectives and parallelism
 
 &nbsp;
 
@@ -719,7 +718,7 @@ $$
 :class: dropdown
 Notations:
 - Misc:
-    - $m$: #Microbatches per pipeline per step (as in [Pipeline Parallelism](#pipeline-parallelism); overrides global #samples).
+    - $m$: #Microbatches per pipeline per step (as in [Pipeline Parallelism](#pipeline-parallelism)).
     - $v$: #Model chunks per device (interleaved schedule).
     - $B$: Global batch size (sequences).
 

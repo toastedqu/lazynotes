@@ -29,8 +29,6 @@ Notations:
 - $W_t$: Standard Brownian motion.
 - $\lambda$: Event rate.
 
-Overrides: $i,j$ = states, ❌sample/feature idx. $n$ = #steps, ❌#features. $P$ = transition matrix; probability uses $\mathbb{P}$. $X_t$ = random state, ❌matrix.
-
 &nbsp;
 
 ## Foundations
@@ -502,7 +500,7 @@ $$
 Notations:
 - Misc:
     - $d(n)$: Worst-case distance to $\pi$ after $n$ steps.
-    - $\lambda$: Eigenvalue of $P$ (overrides rate $\lambda$ in this section).
+    - $\lambda$: Eigenvalue of $P$.
     - $\lambda_\star$: Largest $|\lambda|$ over eigenvalues $\lambda\ne1$.
     - $t_\text{rel}=1/(1-\lambda_\star)$: Relaxation time.
     - $\pi_\text{min}=\min_i\pi_i$.
