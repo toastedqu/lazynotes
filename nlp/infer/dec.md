@@ -15,14 +15,16 @@ site:
 
 Decoding turns next-token scores into an output sequence, one choice at a time.
 
-**Common notation**
+Notations:
 
 - $X$: input prompt.
 - $Y=(y_1,\ldots,y_T)$: output of length $T$, including the end-of-sequence token (EOS) if generated.
 - $Y_{<t}$: output before step $t$.
-- $\mathcal V$: vocabulary of tokens $v_i$.
+- $\mathcal V$: vocabulary of $V$ tokens $v_1,\ldots,v_V$.
 - $z_i$: logit of $v_i$ at the current step.
 - $p_i$: probability of $v_i$ given $X$ and $Y_{<t}$.
+- $p_{(i)}$ and $q_{(i)}$: probabilities before and after filtering for the token originally at rank $i$.
+- $\mathbf 1[B]$: 1 if condition $B$ holds, 0 otherwise.
 - $\tau$: temperature; $\tau=1$ leaves the logits unchanged.
 - $N$: number of sampled solutions in test-time search.
 
@@ -50,33 +52,87 @@ Decoding turns next-token scores into an output sequence, one choice at a time.
 - $\tau>1$ → gaps ↓ → flatter probabilities.
 :::
 :::{tab-item} Math
-**Boltzmann distribution**
+Temperature changes how strongly a logit difference favors one token over another.
 
-- State $i$ ↔ token $i$.
-- Energy $E_i$ ↔ **negative** logit $-z_i$: low energy and high logit both favor selection.
-- Boltzmann constant $k_B$ × absolute temperature $T_{\mathrm{phys}}$ ↔ $\tau$.
+**Notations**
+
+- $p_i(\tau)$: probability of $v_i$ at temperature $\tau$.
+- $Z(\tau)$: sum of the token weights at that temperature.
+
+**Definitions**
+
+- **Pairwise odds** compare two probabilities. Odds of 2:1 mean the first token is twice as likely as the second.
+
+**Assumptions**
+
+- Use $\tau>0$ and hold the logits fixed.
+- Compare tokens with finite logits. Masked tokens have zero probability.
+
+**Equations**
+
+[Temperature scaling](https://arxiv.org/abs/1503.02531) divides each logit by $\tau$ before softmax.
+Softmax exponentiates each scaled logit to get a positive weight, then divides by the sum of all weights:
 
 $$
-p_i\propto e^{-E_i/(k_BT_{\mathrm{phys}})}
-\quad\Rightarrow\quad
-p_i(\tau)=\frac{e^{z_i/\tau}}{\sum_j e^{z_j/\tau}}.
+Z(\tau)=\sum_j e^{z_j/\tau},
+\qquad p_i(\tau)=\frac{e^{z_i/\tau}}{Z(\tau)}.
 $$
 
-**From probabilities instead of logits**
-
-1. At $\tau=1$, let $Z=\sum_j e^{z_j}$ → $e^{z_i}=Zp_i(1)$.
-2. Raise to $1/\tau$ → the common factor $Z^{1/\tau}$ cancels on normalization.
+The common denominator cancels when we compare two tokens:
 
 $$
-p_i(\tau)=\frac{p_i(1)^{1/\tau}}{\sum_j p_j(1)^{1/\tau}},
-\qquad
 \frac{p_i(\tau)}{p_j(\tau)}=e^{(z_i-z_j)/\tau}.
+$$
+
+Halving the temperature **squares the odds**. A lead of 2:1 becomes 4:1 without changing the winner.
+
+**Derivations**
+
+If only the original probabilities are available, recover the new distribution without the logits:
+
+1. At $\tau=1$, rearrange the softmax equation to get $e^{z_i}=Z(1)p_i(1)$.
+2. Raise both sides to $1/\tau$ to obtain the new weight $e^{z_i/\tau}$.
+3. Divide by the sum of all new weights. The common factor $Z(1)^{1/\tau}$ cancels:
+
+$$
+p_i(\tau)=\frac{p_i(1)^{1/\tau}}{\sum_j p_j(1)^{1/\tau}}.
 $$
 
 **Limits**
 
-- $\tau\to0^+$ → uniform over tied maxima, deterministic for a unique maximum.
-- $\tau\to\infty$ → uniform over finite logits; masked tokens stay excluded.
+- As $\tau\to0^+$, only the highest logits retain probability. Tied winners share it equally.
+- As $\tau\to\infty$, all finite logits give equal weights. Masked tokens stay excluded.
+:::
+:::{tab-item} Q&A
+**Pros**
+
+- One control for concentration across the entire vocabulary.
+
+**Cons**
+
+- High $\tau$ can give implausible tokens too much probability.
+- No rank change → can't dislodge a repetitive greedy winner.
+
+*Does setting $\tau=0$ divide by zero?*
+
+The formula is undefined at zero. Systems that support zero typically switch to greedy selection instead.
+
+*Can I rescale just the five probabilities returned by an API?*
+
+You can recover their new **odds**; exact probabilities need the omitted tail's contribution to the normalizer.
+
+*Why call it temperature?*
+
+The Boltzmann distribution gives a physical state with energy $E_i$ a weight of $e^{-E_i/(k_B T_{\mathrm{phys}})}$.
+Here $k_B$ is the Boltzmann constant and $T_{\mathrm{phys}}$ is absolute temperature.
+
+- Replace energy with the negative logit $-z_i$ and $k_B T_{\mathrm{phys}}$ with $\tau$.
+- The weight becomes $e^{z_i/\tau}$. Higher temperature reduces the advantage of low energy in physics and high logits in decoding.
+
+**Related topics**
+
+- [Multinomial sampling](#multinomial)
+- [Sampler pipeline](#sampler-pipeline)
 :::
 :::{tab-item} Example
 ```{figure} ../../images/nlp-decoding/temperature.svg
@@ -86,39 +142,12 @@ $$
 Lower temperature magnifies the lead of *sat*. Higher temperature spreads probability across alternatives.
 ```
 
-1. At $\tau=1$, *sat* vs. *ran* → $40:20=2:1$.
-2. Halve $\tau$ → square each probability → divide by their sum, $0.275$.
-3. *Sat* rises to $0.40^2/0.275\approx58.2\%$ → odds **4:1**.
-4. Double $\tau$ from 1 instead → square roots → *sat* ≈ 30%, odds **$\sqrt2:1$**.
-:::
-:::{tab-item} Pros & Cons
-**Pros**
-
-- One control for concentration across the entire vocabulary.
-
-**Cons**
-
-- High $\tau$ can give implausible tokens too much probability.
-- No rank change → can't dislodge a repetitive greedy winner.
-:::
-:::{tab-item} Q&A
-**Does setting $\tau=0$ divide by zero?**
-
-APIs that support zero typically switch to greedy selection instead of evaluating the formula.
-
-**Can I rescale just the five probabilities returned by an API?**
-
-You can recover their new **odds**; exact probabilities need the omitted tail's contribution to the normalizer.
-:::
-:::{tab-item} Refs
-**Related topics**
-
-- [Multinomial sampling](#multinomial)
-- [Sampler pipeline](#sampler-pipeline)
-
-**References**
-
-- [Temperature scaling in Transformers](https://huggingface.co/docs/transformers/en/internal/generation_utils#transformers.TemperatureLogitsWarper)
+1. After *The cat*, the model gives *sat* 40%, *slept* 25%, *ran* 20%, *hid* 10%, and *ate* 5% at temperature 1.
+2. At this setting, *sat* is twice as likely as *ran*. Keep the prompt and scores fixed to isolate the effect of temperature.
+3. At **0.5**, square each probability. The five weights now sum to 0.275, so divide each weight by 0.275.
+4. The chance of *sat* rises to $0.40^2/0.275\approx58.2\%$. It is now **four times** as likely as *ran*.
+5. At **2**, take square roots of the original probabilities instead and divide by their sum.
+6. The chance of *sat* falls to about 30%. It still ranks first, but a sample is more likely to give an alternative than before.
 :::
 ::::
 
@@ -143,14 +172,23 @@ You can recover their new **odds**; exact probabilities need the omitted tail's 
 - **Repetition** → scale each seen logit toward a lower score.
 :::
 :::{tab-item} Math
-**History · vLLM convention**
+Each rule changes a token's score according to a different property of its history.
 
-- $z_i$: current logit of token $v_i$.
+**Notations**
+
 - $n_i$: count of $v_i$ in the output so far.
 - $H$: tokens seen in the prompt **or** output.
-- $\alpha,\beta\ge0$: frequency and presence costs; $\rho>1$: repetition factor.
+- $\alpha,\beta\ge0$: frequency and presence costs, respectively.
+- $\rho>1$: repetition factor.
 
-**Adjusted logits · each rule applied separately**
+**Assumptions**
+
+- Use the [vLLM history convention](https://github.com/vllm-project/vllm/blob/v0.10.2/vllm/model_executor/layers/utils.py). Only the repetition rule includes the prompt.
+- Apply each rule separately to the original logit.
+
+**Equations**
+
+The adjusted logit determines how the token ranks against unchanged alternatives.
 
 | Penalty | New logit |
 |:--|:--|
@@ -160,27 +198,12 @@ You can recover their new **odds**; exact probabilities need the omitted tail's 
 | | $\rho z_i$ if $v_i\in H$ and $z_i\le0$ |
 | | $z_i$ if $v_i\notin H$ |
 
-**Sign check**
+**Why the sign matters**
 
 - Positive: $2/2=1$ → less likely relative to an unchanged token.
 - Negative: $-2\times2=-4$ → dividing instead would **reward** the repeat.
 :::
-:::{tab-item} Example
-```{figure} ../../images/nlp-decoding/penalty.svg
-:alt: For a token with logit 2, frequency penalty 0.5 lowers the logit to 1.5 after one occurrence and 0.5 after three. Presence penalty 0.5 holds it at 1.5. Repetition factor 2 holds it at 1.
-:width: 100%
-
-Only the frequency penalty grows with every occurrence. The other two depend on whether the token has appeared at all.
-```
-
-1. Start with logit 2 for *sat* and 1.2 for unseen *slept*.
-2. Suppose *sat* appeared three times in the output.
-3. Apply one rule at a time:
-    - Frequency $0.5$ → $2-3(0.5)=0.5$ → **slept** leads.
-    - Presence $0.5$ → $2-0.5=1.5$ → **sat** leads.
-    - Repetition factor 2 → $2/2=1$ → **slept** leads.
-:::
-:::{tab-item} Pros & Cons
+:::{tab-item} Q&A
 **Pros**
 
 - Can change the winner without flattening the whole distribution.
@@ -190,21 +213,31 @@ Only the frequency penalty grows with every occurrence. The other two depend on 
 
 - Counts can't distinguish loops from required names, keywords or punctuation.
 - Prompt-inclusive penalties can suppress a source term before its first output occurrence.
-:::
-:::{tab-item} Q&A
-**Why does adding the same subtraction to every token have no effect?**
+
+*Why does subtracting the same amount from every logit have no effect?*
 
 Softmax depends on differences: subtracting the same constant from every logit leaves all pairwise odds unchanged.
-:::
-:::{tab-item} Refs
+
 **Related topics**
 
 - [Temperature](#temperature)
 - [Sampler pipeline](#sampler-pipeline)
+:::
+:::{tab-item} Example
+```{figure} ../../images/nlp-decoding/penalty.svg
+:alt: For a token with logit 2, frequency penalty 0.5 lowers the logit to 1.5 after one occurrence and 0.5 after three. Presence penalty 0.5 holds it at 1.5. Repetition factor 2 holds it at 1.
+:width: 100%
 
-**References**
+Only the frequency penalty grows with every occurrence. The other two depend on whether the token has appeared at all.
+```
 
-- [vLLM penalty definitions and history masks](https://github.com/vllm-project/vllm/blob/v0.10.2/vllm/model_executor/layers/utils.py)
+1. The model must choose between *sat* and *slept*. Their logits are 2 and 1.2, so *sat* initially leads.
+2. The output already contains *sat* three times. Neither the prompt nor the output contains *slept*, so its score stays at 1.2.
+3. Start from the original scores for each comparison:
+    - **Frequency:** Subtract 0.5 for each of the three occurrences. The score for *sat* falls to 0.5, below *slept*.
+    - **Presence:** Subtract 0.5 only once. The score for *sat* stays ahead at 1.5.
+    - **Repetition:** Divide the positive score by 2. The score for *sat* falls to 1, below *slept*.
+4. A greedy decoder chooses **slept** with the frequency or repetition penalty. Only the presence penalty leaves **sat** ahead here.
 :::
 ::::
 
@@ -222,31 +255,71 @@ Softmax depends on differences: subtracting the same constant from every logit l
 **How**: Pick the maximum → append it → discard alternatives → repeat until EOS or a limit.
 :::
 :::{tab-item} Math
-**Local objective**
+Greedy search maximizes the probability of the **next token**, not the probability of the **whole sequence**.
+
+**Notations**
+
+- $Y_*$: a most probable sequence among the allowed outputs.
+
+**Assumptions**
+
+- Compare outputs under the same prompt, stopping rule, and length limit.
+- Break ties consistently.
+
+**Equations**
+
+At step $t$, choose the token with the highest probability after the current prefix:
 
 $$
 y_t=\arg\max_{v\in\mathcal V}P(v\mid X,Y_{<t}).
 $$
 
-**Sequence probability · chain rule**
+Softmax preserves rank, so the largest allowed logit gives the same choice.
 
-$$
-P(Y\mid X)=\prod_{t=1}^{T}P(y_t\mid X,Y_{<t}).
-$$
-
-**Maximum-probability search**
+In contrast, a search for the most probable output must compare complete sequences:
 
 $$
 Y_*=\arg\max_Y P(Y\mid X).
 $$
 
-- Each factor depends on earlier choices → maximizing each factor separately need not maximize the product.
-- Sampling has a different objective: reproduce a distribution, not just its mode.
+**Derivations**
 
-**Shortcut**
+1. Split the joint probability into the first token's probability and the probability of the remaining tokens given that choice.
+2. Repeat this split for each remaining token. The probability chain rule gives:
 
-- Softmax preserves rank → select the largest allowed logit $z_i$ directly.
-- Ties require a tie-breaking rule.
+$$
+P(Y\mid X)=\prod_{t=1}^{T}P(y_t\mid X,Y_{<t}).
+$$
+
+Changing the first token changes the later factors. A smaller first factor can therefore give a larger product.
+:::
+:::{tab-item} Q&A
+**Pros**
+
+- One active prefix; no random draw or branching.
+
+**Cons**
+
+- Local optimum ≠ global optimum.
+- No recovery once a choice triggers a loop.
+
+*Why not reuse the first distribution for the second token?*
+
+That would score *down* after *The cat*, not after *The cat sat*: the two predictions condition on different prefixes.
+
+*Can two greedy runs disagree without any sampling?*
+
+Yes: near-tied logits can swap order under different rounding, and exact ties can be broken differently.
+
+*Does sampling also search for the most likely sequence?*
+
+No. Sampling aims to reproduce a distribution, not just its most probable outcome.
+
+**Related topics**
+
+- [Beam search](#beam-search)
+- [Penalty](#penalty)
+- [Prefill](cache.md#prefill) → [decode](cache.md#decode)
 :::
 :::{tab-item} Example
 ```{figure} ../../images/nlp-decoding/greedy.svg
@@ -256,40 +329,11 @@ $$
 The first choice discards *slept* before its continuations are scored.
 ```
 
-1. *The cat* → *sat* 40% beats *slept* 25% → discard *slept*.
-2. *The cat sat* → *down* leads at 50% → **sat down** scores 20%.
-3. The unvisited path *slept soundly* scores $25\%\times90\%=22.5\%$ → the best first token lost over two steps.
-:::
-:::{tab-item} Pros & Cons
-**Pros**
-
-- One active prefix; no random draw or branching.
-
-**Cons**
-
-- Local optimum ≠ global optimum.
-- No recovery once a choice triggers a loop.
-:::
-:::{tab-item} Q&A
-**Why not reuse the first distribution for the second token?**
-
-That would score *down* after *The cat*, not after *The cat sat*: the two predictions condition on different prefixes.
-
-**Can two greedy runs disagree without any sampling?**
-
-Yes: near-tied logits can swap order under different rounding, and exact ties can be broken differently.
-:::
-:::{tab-item} Refs
-**Related topics**
-
-- [Beam search](#beam-search)
-- [Penalty](#penalty)
-- [Prefill](cache.md#prefill) → [decode](cache.md#decode)
-
-**References**
-
-- [Greedy decoding in Transformers](https://huggingface.co/docs/transformers/en/generation_strategies#greedy-search)
-- Transformer decoder and output probabilities · {cite:p}`vaswani2017attention`
+1. Complete *The cat* with two tokens. The most likely first token is *sat* at 40%, followed by *slept* at 25%.
+2. Greedy search commits to *sat*. It never asks the model what would follow *slept*.
+3. After *The cat sat*, the most likely next token is *down* at 50%.
+4. The decoder returns **The cat sat down**. The model assigns this continuation a probability of $0.40\times0.50=20\%$.
+5. For comparison, *soundly* has a 90% chance after *The cat slept*. That gives *slept soundly* a higher probability of $0.25\times0.90=22.5\%$.
 :::
 ::::
 
@@ -313,27 +357,68 @@ Yes: near-tied logits can swap order under different rounding, and exact ties ca
 5. All beams finished or length limit reached → return the highest-scoring result.
 :::
 :::{tab-item} Math
-**Candidate pool**
+Beam search compares entire prefixes so that a strong continuation can compensate for a weaker start.
+
+**Notations**
 
 - $Y_t=(y_1,\ldots,y_t)$: a length-$t$ prefix.
-- $k$ live prefixes × $|\mathcal V|$ vocabulary tokens → $k|\mathcal V|$ extensions.
-- In a fixed-width beam, carry finished hypotheses forward without appending tokens or changing their scores.
+- $k\ge1$: beam width, an integer.
+- $S(Y_t)$: cumulative log probability of the prefix.
+- $\alpha\ge0$: strength of length normalization.
 
-**Cumulative log probability**
+**Definitions**
+
+- A **live** prefix can accept another token. Each live prefix contributes up to $V$ extensions.
+- A **finished** prefix ends in EOS. In this variant, it keeps its score and competes for one of the $k$ slots.
+
+**Equations**
+
+Start with score zero for the empty prefix. Add the next token's log probability to score each extension:
 
 $$
-\begin{aligned}
-S(Y_t)&=\log P(Y_t\mid X)\\
-&=\sum_{i=1}^t\log P(y_i\mid X,Y_{<i})\\
-&=S(Y_{t-1})+\log P(y_t\mid X,Y_{<t}).
-\end{aligned}
+S(Y_t)=S(Y_{t-1})+\log P(y_t\mid X,Y_{<t}).
 $$
 
-**Length normalization**
+Each added term is nonpositive, so raw scores can favor short outputs. For $t\ge1$, divide by $t^\alpha$ to adjust for length:
 
-- Each added log probability is $\le0$ → raw scores can favor short completions.
-- Power normalization: divide $S(Y_t)$ by $t^\alpha$ → $\alpha=0$ gives the raw sum, $\alpha=1$ the mean log probability.
-- Google's neural machine translation system (GNMT) instead divides by $((5+t)/6)^\alpha$ and adds a separate coverage penalty.
+- $\alpha=0$ keeps the raw sum.
+- $\alpha=1$ gives the mean log probability per token.
+- [Google's neural machine translation system](https://arxiv.org/abs/1609.08144) instead divides by $((5+t)/6)^\alpha$ and adds a separate coverage penalty.
+
+**Derivations**
+
+1. Use the probability chain rule to express the prefix probability as a product.
+2. Take the logarithm. It preserves the ranking of positive probabilities and turns multiplication into addition:
+
+$$
+S(Y_t)=\log P(Y_t\mid X)
+=\sum_{i=1}^t\log P(y_i\mid X,Y_{<i}).
+$$
+
+All but the last term already belong to the parent score. Only the last term is new.
+:::
+:::{tab-item} Q&A
+**Pros**
+
+- A weaker start can recover without exploring the entire sequence tree.
+
+**Cons**
+
+- More beams → more forward work and cached state.
+- Pruned prefixes can't recover; even a wide beam can miss the optimum.
+
+*Why does length normalization leave the ranking unchanged for equal lengths?*
+
+Every candidate score has the same positive divisor.
+
+*Can both surviving beams come from the same parent?*
+
+Yes: pruning is global, not one winner per parent.
+
+**Related topics**
+
+- [Greedy search](#greedy-search)
+- [KV cache](cache.md#kv-cache)
 :::
 :::{tab-item} Example
 ```{figure} ../../images/nlp-decoding/beam.svg
@@ -343,40 +428,12 @@ $$
 Same first step as greedy search. At a two-token horizon, *slept soundly* wins despite its weaker start.
 ```
 
-1. Width 2 after *The cat* → keep *sat* (40%) and *slept* (25%).
-2. Compare the strongest child of each:
-    - *sat down* → $0.40\times0.50=0.20$.
-    - *slept soundly* → $0.25\times0.90=0.225$.
-3. Stop after two tokens → **slept soundly** wins despite its weaker start.
-:::
-:::{tab-item} Pros & Cons
-**Pros**
-
-- A weaker start can recover without exploring the entire sequence tree.
-
-**Cons**
-
-- More beams → more forward work and cached state.
-- Pruned prefixes can't recover; even a wide beam can miss the optimum.
-:::
-:::{tab-item} Q&A
-**Why didn't length normalization change the ranking at step 2?**
-
-Every candidate had the same length → division by the same positive number preserves the order.
-
-**Can both surviving beams come from the same parent?**
-
-Yes: pruning is global, not one winner per parent.
-:::
-:::{tab-item} Refs
-**Related topics**
-
-- [Greedy search](#greedy-search)
-- [KV cache](cache.md#kv-cache)
-
-**References**
-
-- Neural machine translation, beam search and length penalties · {cite:p}`wu2016google`
+1. Complete *The cat* with two tokens. A beam width of 2 keeps both *sat* (40%) and *slept* (25%).
+2. Ask the model for the next token after each prefix. The two prefixes give different predictions:
+    - After *The cat sat*, *down* leads at 50%. The pair *sat down* has probability $0.40\times0.50=20\%$.
+    - After *The cat slept*, *soundly* leads at 90%. The pair *slept soundly* has probability $0.25\times0.90=22.5\%$.
+3. Compare all extensions by their two-token probabilities. Neither prefix has a stronger continuation than the one shown.
+4. At the two-token limit, return **The cat slept soundly**. Keeping the second choice let its stronger continuation change the result.
 :::
 ::::
 
@@ -401,15 +458,56 @@ Sampling draws the next token from a probability distribution, so one prompt can
 **How**: Softmax → draw one token → append it → repeat.
 :::
 :::{tab-item} Math
-**One draw**
+Assign each token an interval whose width equals its probability. A single random number then selects the token.
 
-- Cumulative probability $C_i=\sum_{j=1}^i p_j$ in any fixed token order, starting at $C_0=0$.
-- Draw $u\sim\mathrm{Uniform}[0,1)$ → select $v_i$ if $C_{i-1}\le u<C_i$.
+**Notations**
 
-**Why it works**
+- $C_i$: cumulative probability through token $i$, with $C_0=0$.
+- $u$: a fresh uniform draw from $[0,1)$.
 
-1. Interval width $C_i-C_{i-1}=p_i$ → selection probability $p_i$.
-2. Repeat with each new conditional distribution → the product is the model's sequence probability.
+**Assumptions**
+
+- Use any fixed token order for this draw. The probabilities sum to 1.
+- For full model sampling, use the unmodified distribution at each prefix.
+
+**Equations**
+
+Add probabilities to locate the interval endpoints. Select the token whose interval contains $u$:
+
+$$
+C_i=\sum_{j=1}^i p_j,\qquad
+y_t=v_i\ \text{if}\ C_{i-1}\le u<C_i.
+$$
+
+**Derivations**
+
+1. A uniform draw hits an interval with probability equal to its width, $C_i-C_{i-1}=p_i$.
+2. After each draw, update the prefix and recompute the probabilities.
+3. Multiply the conditional probabilities by the chain rule. This gives the model's probability for the resulting sequence.
+:::
+:::{tab-item} Q&A
+**Pros**
+
+- No cutoff excludes rare but valid words.
+
+**Cons**
+
+- A vocabulary of $10^5$ tokens can have a large **total** tail mass even if each tail token is unlikely.
+- One bad draw → changed context → subsequent predictions can compound the mistake.
+
+*If a token has 40% probability, must it appear four times in ten runs?*
+
+No: four is the expected count, not a quota; even zero has probability $0.6^{10}\approx0.6\%$ for independent runs.
+
+*Why call it multinomial if only one token is drawn?*
+
+One categorical draw is a multinomial trial with count 1.
+Counts across independent draws follow a multinomial distribution when the probabilities stay fixed.
+
+**Related topics**
+
+- [Temperature](#temperature) → temperature sampling
+- [Top-k](#top-k) → truncated sampling
 :::
 :::{tab-item} Example
 ```{figure} ../../images/nlp-decoding/multinomial.svg
@@ -419,39 +517,11 @@ Sampling draws the next token from a probability distribution, so one prompt can
 The interval for *ran* occupies 20% of the line. A uniform draw lands there 20% of the time.
 ```
 
-1. *Sat* covers $[0,0.40)$; *slept* extends coverage to $0.65$.
-2. *Ran* gets the next 20% → $[0.65,0.85)$.
-3. Draw $u=0.72$ → **The cat ran** → recompute before the next draw.
-:::
-:::{tab-item} Pros & Cons
-**Pros**
-
-- No cutoff excludes rare but valid words.
-
-**Cons**
-
-- A vocabulary of $10^5$ tokens can have a large **total** tail mass even if each tail token is unlikely.
-- One bad draw → changed context → subsequent predictions can compound the mistake.
-:::
-:::{tab-item} Q&A
-**If *sat* has 40% probability, must it appear four times in ten runs?**
-
-No: four is the expected count, not a quota; even zero has probability $0.6^{10}\approx0.6\%$ for independent runs.
-
-**Why call it multinomial if only one token is drawn?**
-
-One categorical draw is a multinomial trial with count 1; counts over repeated draws are multinomial only when the probabilities stay fixed and the draws are independent.
-:::
-:::{tab-item} Refs
-**Related topics**
-
-- [Temperature](#temperature) → temperature sampling
-- [Top-k](#top-k) → truncated sampling
-
-**References**
-
-- [PyTorch multinomial sampling](https://docs.pytorch.org/docs/stable/generated/torch.multinomial.html)
-- Sampling and text degeneration · {cite:p}`holtzman2020curious`
+1. After *The cat*, the model gives *sat* 40%, *slept* 25%, *ran* 20%, *hid* 10%, and *ate* 5%.
+2. Divide the line from 0 to 1 into five intervals in that order. More likely tokens get wider intervals.
+3. The first two tokens cover 65% of the line. The next 20% belongs to *ran*, from 0.65 up to 0.85.
+4. Suppose a uniform draw gives 0.72. It falls inside the interval for *ran*, even though *sat* has the widest interval.
+5. The new prefix is **The cat ran**. The model uses this prefix to assign probabilities for the next draw.
 :::
 ::::
 
@@ -473,36 +543,31 @@ One categorical draw is a multinomial trial with count 1; counts over repeated d
 3. Renormalize → sample.
 :::
 :::{tab-item} Math
-**Rank cutoff**
+Top-k fixes the number of candidates, but their combined probability determines how much each surviving probability increases.
 
-- $p_{(1)}\ge\cdots\ge p_{(V)}$: ranked probabilities for $V$ tokens.
-- $k\in\{1,\ldots,V\}$: retained count, with ties broken by a fixed rule.
+**Notations**
 
-**Distribution after filtering**
+- $k\in\{1,\ldots,V\}$: number of tokens to retain.
+- $M_k$: total probability of the retained tokens before filtering.
+
+**Assumptions**
+
+- Rank tokens from highest to lowest probability. Break ties consistently to retain exactly $k$ tokens.
+
+**Equations**
+
+The top $k$ tokens have mass $M_k=\sum_{j=1}^k p_{(j)}$. Divide by this mass so their new probabilities sum to 1:
 
 $$
 q_{(i)}=\begin{cases}
-p_{(i)}/\sum_{j=1}^k p_{(j)}&i\le k,\\
+p_{(i)}/M_k&i\le k,\\
 0&i>k.
 \end{cases}
 $$
 
-- $k=1$ → greedy; $k=V$ → full distribution.
+With $k=1$, the first token gets all the probability. With $k=V$, nothing changes.
 :::
-:::{tab-item} Example
-```{figure} ../../images/nlp-decoding/top-k.svg
-:alt: Top-k with k equal to 2 retains sat and slept, totaling 65%. Their new probabilities are 61.5% and 38.5%.
-:width: 100%
-
-Two slots, regardless of how much probability those slots contain.
-```
-
-1. $k=2$ → keep *sat* 40% and *slept* 25% → total **65%**.
-2. Drop *ran*, *hid*, *ate* → divide by 65%, not by 2.
-3. *Sat* gets $40/65\approx61.5\%$, *slept* gets $25/65\approx38.5\%$.
-4. Draw $u=0.72$ in that order → **slept**.
-:::
-:::{tab-item} Pros & Cons
+:::{tab-item} Q&A
 **Pros**
 
 - Fixed candidate budget independent of vocabulary size.
@@ -511,21 +576,29 @@ Two slots, regardless of how much probability those slots contain.
 
 - Peaked distribution + large $k$ → weak alternatives survive.
 - Flat distribution + small $k$ → many plausible alternatives disappear.
-:::
-:::{tab-item} Q&A
-**Why did an implementation keep more than $k$ tokens?**
+
+*Why did an implementation keep more than $k$ tokens?*
 
 Masking scores **below** the $k$th score keeps every tie at the boundary; selecting exactly $k$ indices does not.
-:::
-:::{tab-item} Refs
+
 **Related topics**
 
 - [Top-p](#top-p-nucleus)
 - [Min-p](#min-p)
+:::
+:::{tab-item} Example
+```{figure} ../../images/nlp-decoding/top-k.svg
+:alt: Top-k with k equal to 2 retains sat and slept, totaling 65%. Their new probabilities are 61.5% and 38.5%.
+:width: 100%
 
-**References**
+The two highest-ranked tokens retain 65% of the original probability. They share the entire draw after filtering.
+```
 
-- Top-k in story generation · {cite:p}`fan2018hierarchical`
+1. After *The cat*, allow only the two most likely tokens. These are *sat* at 40% and *slept* at 25%.
+2. The decoder excludes *ran*, *hid*, and *ate*. Together they accounted for 35% of the original probability.
+3. Divide each remaining probability by the 65% that survived. This preserves the preference for *sat* over *slept*.
+4. Now *sat* covers the first $40/65\approx61.5\%$ of the draw range. *Slept* covers the remaining 38.5%.
+5. A uniform draw of 0.72 falls in the second interval. The decoder returns **The cat slept** instead of the unfiltered result, *The cat ran*.
 :::
 ::::
 
@@ -550,22 +623,61 @@ Masking scores **below** the $k$th score keeps every tie at the boundary; select
 3. Keep the crossing token → renormalize → sample.
 :::
 :::{tab-item} Math
-**Stopping rule**
+[Nucleus sampling](https://arxiv.org/abs/1904.09751) determines how many tokens are needed to reach a target probability.
 
-- $p_{(j)}$: probability at rank $j$, largest first.
-- $0<p\le1$: target mass; $C_r=\sum_{j=1}^r p_{(j)}$.
+**Notations**
+
+- $p\in(0,1]$: target probability mass, not an individual token's probability.
+- $C_r$: combined probability of the first $r$ tokens, with $C_0=0$.
+- $m$: number of tokens retained.
+
+**Definitions**
+
+- The **nucleus** is the shortest prefix of the ranked list with total probability at least $p$.
+
+**Assumptions**
+
+- Rank tokens from highest to lowest probability. Break ties consistently.
+
+**Equations**
+
+Find the first rank at which the cumulative probability reaches the target:
 
 $$
+C_r=\sum_{j=1}^r p_{(j)},\qquad
 m=\min\{r:C_r\ge p\}.
 $$
 
-**Distribution after filtering**
+The last token can take the total above the target: $C_{m-1}<p\le C_m$.
+Divide by the **actual total** $C_m$, not the target $p$, so the probabilities sum to 1:
 
 $$
 q_{(i)}=\begin{cases}p_{(i)}/C_m&i\le m,\\0&i>m.\end{cases}
 $$
 
-- $C_{m-1}<p\le C_m$ with $C_0=0$ → divide by the **retained mass** $C_m$, not the target $p$.
+:::
+:::{tab-item} Q&A
+**Pros**
+
+- Same target, adaptive count: at 80%, one 90% favorite suffices; five equal tokens need four.
+
+**Cons**
+
+- A flat distribution can keep a long tail.
+- A dominant token can turn sampling into a deterministic choice.
+
+*What changes when the target moves from 65% to 66%?*
+
+Suppose the first three tokens have probabilities of 40%, 25%, and 20%.
+
+- At 65%, the first two meet the target exactly. The third gets no probability.
+- At 66%, the first two fall short. The third now gets $20/85\approx23.5\%$.
+
+**Related topics**
+
+- [Top-k](#top-k) → fixed count
+- [Min-p](#min-p) → relative floor
+- [Sampler pipeline](#sampler-pipeline) → temperature before vs. after filtering
 :::
 :::{tab-item} Example
 ```{figure} ../../images/nlp-decoding/top-p.svg
@@ -575,37 +687,11 @@ $$
 The token crossing the threshold stays. The nucleus contains 85%, not exactly 80%.
 ```
 
-1. Target **80%** → *sat* 40% + *slept* 25% = 65% → still short.
-2. Add *ran* 20% → **85%** → stop before *hid*.
-3. Keep all of *ran* → its new probability is $20/85\approx23.5\%$.
-4. Draw $u=0.90$ → past *sat* + *slept* ($65/85\approx76.5\%$) → **The cat ran**.
-:::
-:::{tab-item} Pros & Cons
-**Pros**
-
-- Same target, adaptive count: at 80%, one 90% favorite suffices; five equal tokens need four.
-
-**Cons**
-
-- A flat distribution can keep a long tail.
-- A dominant token can turn sampling into a deterministic choice.
-:::
-:::{tab-item} Q&A
-**What changes when the target moves from 65% to 66%?**
-
-- 65% → equality is enough → *ran* excluded.
-- 66% → two tokens fall short → *ran* jumps from **0% to 23.5%**.
-:::
-:::{tab-item} Refs
-**Related topics**
-
-- [Top-k](#top-k) → fixed count
-- [Min-p](#min-p) → relative floor
-- [Sampler pipeline](#sampler-pipeline) → temperature before vs. after filtering
-
-**References**
-
-- Nucleus sampling · {cite:p}`holtzman2020curious`
+1. After *The cat*, keep enough of the most likely tokens to cover at least **80%** of the probability.
+2. The first two tokens, *sat* (40%) and *slept* (25%), cover only 65%. The decoder needs another token.
+3. Adding *ran* (20%) brings the total to 85%. The decoder keeps all of *ran* and excludes *hid* and *ate*.
+4. Divide by 85% to redistribute the draw range. Together, *sat* and *slept* now cover the first $65/85\approx76.5\%$.
+5. The remaining 23.5% belongs to *ran*. A uniform draw of 0.90 lands there, giving **The cat ran**.
 :::
 ::::
 
@@ -627,21 +713,64 @@ The token crossing the threshold stays. The nucleus contains 85%, not exactly 80
 3. Keep tokens at or above the floor → renormalize → sample.
 :::
 :::{tab-item} Math
-**Relative floor**
+Min-p can compare each token with the leader using either probabilities or logits.
+
+**Notations**
 
 - $p_{\max}=\max_j p_j$: probability of the leader.
 - $p_{\mathrm{base}}\in[0,1]$: minimum ratio to the leader.
+- $s_i=z_i/\tau$: score after temperature scaling, with $\tau>0$.
+- $s_{\max}=\max_j s_j$: largest scaled score.
+
+**Definitions**
+
+- The **floor** is the lowest probability that qualifies: $p_{\mathrm{base}}\,p_{\max}$.
+
+**Equations**
+
+Keep each token whose probability reaches the floor, including ties:
 
 $$
 \mathcal V_{\text{min-p}}=\{v_i:p_i\ge p_{\mathrm{base}}\,p_{\max}\}.
 $$
 
-**Equivalent logit cutoff**
+Divide the retained probabilities by their sum before sampling.
 
-1. For logits $z_i$ after temperature scaling, $p_i/p_{\max}=\exp(z_i-\max_j z_j)$.
-2. For $p_{\mathrm{base}}>0$, take logs → keep $z_i\ge\max_j z_j+\log p_{\mathrm{base}}$.
+**Derivations**
 
-At zero, skip filtering.
+To apply the cutoff before softmax, compare scaled scores directly:
+
+1. Divide each softmax probability by the largest one. The denominator cancels, giving $p_i/p_{\max}=\exp(s_i-s_{\max})$.
+2. For $p_{\mathrm{base}}>0$, take logarithms. The logarithm preserves the inequality, so the token qualifies when $s_i\ge s_{\max}+\log p_{\mathrm{base}}$.
+
+At zero, skip filtering instead of taking $\log 0$. At one, only the leaders survive.
+:::
+:::{tab-item} Q&A
+**Pros**
+
+- Strong leader → higher floor; weak leader → more room for alternatives.
+- [Nguyen et al.](https://arxiv.org/abs/2407.01082) report gains in quality and diversity, especially at high temperatures:
+    - Tasks: GPQA, GSM8K, AlpacaEval Creative Writing.
+    - Models: Mistral and Llama 3 families, 1B–123B parameters.
+
+**Cons**
+
+- No count bound → a near-uniform distribution can pass almost everything.
+- Combining cutoffs can remove more diversity than intended.
+
+*Can min-p change the greedy winner?*
+
+No. The floor cannot exceed the highest probability, so every tied leader survives. A fixed tie-breaking rule gives the same winner.
+
+*Does renormalizing the survivors change which of them pass the same relative cutoff again?*
+
+No: each surviving probability and the maximum scale by the same factor → their ratios stay fixed.
+
+**Related topics**
+
+- [Top-k](#top-k) → 2 slots → 65% kept
+- [Top-p](#top-p-nucleus) → 80% target → 85% kept
+- [Sampler pipeline](#sampler-pipeline) → combining filters
 :::
 :::{tab-item} Example
 ```{figure} ../../images/nlp-decoding/min-p.svg
@@ -651,44 +780,11 @@ At zero, skip filtering.
 Min-p of 0.20 means 20% of the leader, not a 20% absolute minimum.
 ```
 
-1. *Sat* leads at 40% → $p_{\mathrm{base}}=0.20$ sets an **8%** floor.
-2. *Hid* 10% stays; *ate* 5% goes → 95% left.
-3. Divide by 95% → *hid* now has $10/95\approx10.5\%$.
-4. Draw $u=0.94$ in descending order → beyond the first three ($85/95$) → **hid**.
-:::
-:::{tab-item} Pros & Cons
-**Pros**
-
-- Strong leader → higher floor; weak leader → more room for alternatives.
-- The authors report gains in quality and diversity, especially at high temperatures:
-    - Tasks: GPQA, GSM8K, AlpacaEval Creative Writing.
-    - Models: Mistral and Llama 3 families, 1B–123B parameters.
-
-**Cons**
-
-- No count bound → a near-uniform distribution can pass almost everything.
-- Combining cutoffs can remove more diversity than intended.
-:::
-:::{tab-item} Q&A
-**Why is min-p argmax invariant?**
-
-$p_{\mathrm{base}}\le1$ → $p_{\max}\ge p_{\mathrm{base}}p_{\max}$ → every maximum survives, so greedy selection with fixed tie-breaking is unchanged.
-
-**Does renormalizing the survivors change which of them pass the same floor again?**
-
-No: each surviving probability and the maximum scale by the same factor → their ratios stay fixed.
-:::
-:::{tab-item} Refs
-**Related topics**
-
-- [Top-k](#top-k) → 2 slots → 65% kept
-- [Top-p](#top-p-nucleus) → 80% target → 85% kept
-- [Sampler pipeline](#sampler-pipeline) → combining filters
-
-**References**
-
-- Min-p experiments and implementation · {cite:p}`nguyen2024turning`
-- [Transformers](https://huggingface.co/docs/transformers/en/internal/generation_utils#transformers.MinPLogitsWarper) and [vLLM](https://docs.vllm.ai/en/latest/api/vllm/sampling_params/) sampling options
+1. After *The cat*, *sat* leads at 40%. Require each alternative to be at least one fifth as likely as *sat*.
+2. One fifth of 40% is **8%**. This is why *hid* qualifies at 10%, even though its probability is below 20%.
+3. Only *ate* falls below the cutoff at 5%. The other four tokens retain 95% of the original probability.
+4. Divide by 95% and keep the tokens in descending order. *Hid* now covers the last $10/95\approx10.5\%$ of the draw range.
+5. A uniform draw of 0.94 lands in that last interval. The decoder returns **The cat hid**.
 :::
 ::::
 
@@ -714,30 +810,65 @@ No: each surviving probability and the maximum scale by the same factor → thei
 4. Renormalize → sample.
 :::
 :::{tab-item} Math
-**Renormalization**
+Changing the order of temperature scaling and filtering matters when it changes which tokens survive.
 
-- $A$: tokens retained by a filter; $M=\sum_{v_j\in A}p_j>0$ is their total incoming probability.
+**Notations**
+
+- $A$: set of tokens kept by a filter.
+- $M=\sum_{v_j\in A}p_j$: probability of that set before filtering.
+- $q_i$: probability of $v_i$ after filtering.
+- $T_\tau$: temperature scaling of the incoming probabilities.
+- $F$: a filter that selects tokens and divides their probabilities by the retained mass.
+
+**Assumptions**
+
+- Use $\tau>0$ and $M>0$. Break ties consistently.
+- Start both orders with the same probabilities at temperature 1.
+
+**Equations**
+
+Filtering removes tokens outside $A$ and makes the remaining probabilities sum to 1:
 
 $$
 q_i=\begin{cases}p_i/M&v_i\in A,\\0&v_i\notin A.\end{cases}
 $$
 
-**Draw**
+Temperature scaling changes the ratios between probabilities:
 
-- $y_t\sim\operatorname{Categorical}(q)$ → exactly one token at step $t$.
-- Surviving odds stay fixed: $q_i/q_j=p_i/p_j$ for positive retained probabilities.
+$$
+T_\tau(p)_i=\frac{p_i^{1/\tau}}{\sum_j p_j^{1/\tau}}.
+$$
 
-**Temperature vs. truncation**
+Draw one token from the final distribution, either $F(T_\tau(p))$ or $T_\tau(F(p))$.
 
-- Start with $p_i=p_i(1)$, the probability before temperature scaling.
-- $T_\tau(p)_i=p_i^{1/\tau}/\sum_j p_j^{1/\tau}$ for $\tau>0$.
-- $F$: remove tokens outside a selected set, then renormalize.
+**Derivations**
 
-**When does order matter?**
+Suppose both orders retain the same set $A$.
 
-- Fixed set $A$: both orders give $p_i^{1/\tau}/\sum_{j\in A}p_j^{1/\tau}$ on $A$.
-- Top-k: rank unchanged → same set under consistent tie-breaking.
-- Top-p or min-p: the set itself can change → $F(T_\tau(p))\ne T_\tau(F(p))$ in general.
+1. **Filter first:** Raising $p_i/M$ to $1/\tau$ introduces the same factor $M^{-1/\tau}$ for every survivor.
+2. **Scale first:** The softmax normalization also gives every survivor a common factor.
+3. Dividing by the sum over $A$ cancels either factor. Both orders give each survivor $p_i^{1/\tau}/\sum_{v_j\in A}p_j^{1/\tau}$.
+
+Top-k preserves the set because temperature preserves rank. Top-p and min-p can change the set because they use cumulative probabilities or ratios.
+:::
+:::{tab-item} Q&A
+*Can engines disagree even at temperature 1?*
+
+Start with 40%, 25%, 20%, 10%, 5%. Disable top-k; set top-p to 75% and min-p to 30% of the leader.
+
+- [vLLM V1 0.10.2](https://github.com/vllm-project/vllm/blob/v0.10.2/vllm/v1/sample/sampler.py): min-p first → floor 12% → three survive → $65/85\approx76.5\%$ → top-p keeps **two**.
+- [Transformers 4.55.4](https://github.com/huggingface/transformers/blob/v4.55.4/src/transformers/generation/utils.py): top-p first → 65% falls short → keep three → all clear the relative floor → **three**.
+
+*How do you isolate a mismatch with the same seed?*
+
+1. Replay the first divergent prefix → compare token IDs and raw logits.
+2. Compare scores and surviving IDs after each operation.
+3. Same final probabilities → compare random streams and token order.
+
+**Related topics**
+
+- [Penalty](#penalty) → [temperature](#temperature)
+- [Top-k](#top-k), [top-p](#top-p-nucleus), [min-p](#min-p)
 :::
 :::{tab-item} Example
 ```{figure} ../../images/nlp-decoding/pipeline.svg
@@ -747,37 +878,12 @@ $$
 Same logits and settings. Reversing two operations changes whether *ran* can be sampled.
 ```
 
-1. Start with *sat*, *slept*, *ran*, *hid*, *ate* → 40%, 25%, 20%, 10%, 5%.
-2. Set top-p to 80% and temperature to 0.5.
-3. Compare:
-    - **Filter first** → 65% falls short → keep three → square and rescale → *ran* gets $0.20^2/0.2625\approx15.2\%$.
-    - **Temperature first** → square all five → top two cover $(0.40^2+0.25^2)/0.275\approx80.9\%$ → stop at two.
-4. **Same settings** → *ran* can be sampled in the first order but not the second.
-:::
-:::{tab-item} Q&A
-**Can engines disagree even at temperature 1?**
-
-Disable top-k; set top-p to 75% and min-p to 30% of the 40% leader.
-
-- Min-p first → floor 12% → three survive → $65/85\approx76.5\%$ → top-p keeps **two**.
-- Top-p first → 65% falls short → keep three → all clear the relative floor → **three**.
-
-**How do you isolate a mismatch with the same seed?**
-
-1. Replay the first divergent prefix → compare token IDs and raw logits.
-2. Compare scores and surviving IDs after each operation.
-3. Same final probabilities → compare random streams and token order.
-:::
-:::{tab-item} Refs
-**Related topics**
-
-- [Penalty](#penalty) → [temperature](#temperature)
-- [Top-k](#top-k), [top-p](#top-p-nucleus), [min-p](#min-p)
-
-**References**
-
-- [Transformers 4.55.4](https://github.com/huggingface/transformers/blob/v4.55.4/src/transformers/generation/utils.py) → top-k → top-p → min-p
-- [vLLM V1 0.10.2](https://github.com/vllm-project/vllm/blob/v0.10.2/vllm/v1/sample/sampler.py) → min-p → top-k → top-p
+1. After *The cat*, the model gives *sat* 40%, *slept* 25%, *ran* 20%, *hid* 10%, and *ate* 5%.
+2. Set top-p to 80% and temperature to 0.5. Compare whether *ran* can still appear when only the order changes.
+3. **Filter first:** The first two tokens cover only 65%, so the filter also keeps *ran*. Together they cover 85%.
+4. The temperature step squares the three probabilities and rescales them. The chance of *ran* becomes $0.20^2/0.2625\approx15.2\%$.
+5. **Temperature first:** Start again and square all five probabilities. The two largest now account for $(0.40^2+0.25^2)/0.275\approx80.9\%$ of the total.
+6. The first two tokens already meet the target. The filter removes *ran*, so its chance falls to **zero**.
 :::
 ::::
 
@@ -809,33 +915,65 @@ One target pass can then emit multiple tokens.
 5. All accepted → draw a bonus token from the target, unless already at EOS or a limit.
 :::
 :::{tab-item} Math
-**At each shared prefix**
+The overlap between draft and target probabilities determines how often the verifier can keep a guess without changing the target distribution.
 
-- $q$: actual draft distribution; $p$: desired target distribution, including sampler settings.
-- $\tilde y_i\sim q(\cdot\mid X,Y_{<t},\tilde y_{<i})$: proposal $i$ after prompt $X$, output prefix $Y_{<t}$ and earlier proposals.
-- One causal target pass computes $p$ at positions $1,\ldots,\gamma+1$ of this block.
+**Notations**
 
-**Exact verification**
+- $\gamma\ge1$: integer number of proposals in a block.
+- $\tilde y_i$: proposal at position $i$ in the block, for $1\le i\le\gamma$.
+- $q(v)$ and $p(v)$: draft and target probabilities of token $v$ at the same prefix.
+- $a_v$: probability that the draft proposes $v$ **and** the verifier accepts it.
+- $d_v$: target probability still missing for $v$ after acceptance.
+- $R$: probability of rejecting a proposal at this prefix.
+- $r(v)$: probability of choosing $v$ as the replacement, given rejection.
 
-1. For a proposed token $v$ with $q(v)>0$, accept with probability $\min(1,p(v)/q(v))$.
-2. On rejection, sample once from the **residual**, not from $p$ and not by retrying $q$:
+**Definitions**
+
+- The **residual** distributes the missing probability among tokens the draft underrepresents.
+- The positive part $[x]_+=\max(x,0)$ excludes tokens with no missing probability.
+
+**Assumptions**
+
+- Use the actual distributions after all sampling adjustments, over the same vocabulary.
+- Draw each proposal $\tilde y_i$ from $q$ given the prompt, the committed output, and all earlier proposals in the block.
+- Compare it with $p$ at that exact prefix. One causal target pass scores the $\gamma$ proposals and the bonus position.
+
+**Equations**
+
+For a proposed token $v$, the [acceptance rule](https://arxiv.org/abs/2211.17192) keeps all proposals that the draft does not overproduce:
 
 $$
-r(v)=\frac{[p(v)-q(v)]_+}{\sum_u[p(u)-q(u)]_+},
-\qquad [x]_+=\max(x,0).
+P(\text{accept}\mid v)=\min\left(1,\frac{p(v)}{q(v)}\right),\qquad q(v)>0.
 $$
 
-**Why the output law is exactly $p$**
+At the first rejection, discard the rest of the block. Draw one replacement from the residual:
 
-1. Accepted mass $a_v=q(v)\min(1,p(v)/q(v))=\min(p(v),q(v))$ for $q(v)>0$; otherwise $a_v=0$.
-2. Missing mass $d_v=p(v)-a_v=[p(v)-q(v)]_+$.
-3. Rejection probability $R=1-\sum_v a_v=\sum_v d_v$.
-4. For $R>0$, $P(\text{emit }v)=a_v+R\,r(v)=a_v+d_v=p(v)$.
-5. For $R=0$, all proposals pass → no residual draw.
+$$
+d_v=[p(v)-q(v)]_+,\qquad
+r(v)=\frac{d_v}{\sum_u d_u}.
+$$
 
-This holds at every prefix → same sequence distribution by the chain rule.
+If every proposal passes, draw the bonus token from the target unless generation has stopped.
 
-**Acceptance rate · maximal coupling**
+**Derivations**
+
+**Output probability.** A token can reach the output through acceptance or replacement.
+
+1. Multiply the proposal probability by its acceptance probability. This gives $a_v=\min(p(v),q(v))$, including $a_v=0$ when $q(v)=0$.
+2. Subtract the accepted mass from the target: $p(v)-a_v=d_v$.
+3. Sum over tokens. Since the target probabilities sum to 1, $R=1-\sum_v a_v=\sum_v d_v$.
+4. If $R=0$, every proposal passes. Otherwise, combine the two ways to emit $v$:
+
+$$
+P(\text{emit }v)=a_v+R\,r(v)=a_v+d_v=p(v).
+$$
+
+This holds at each accepted prefix. The chain rule therefore gives the target sequence distribution.
+
+**Acceptance probability.** Let $\alpha$ be the probability of accepting a proposal at this prefix.
+
+1. Sum $a_v$ over tokens. No method preserving both distributions can match more than the smaller probability for each token.
+2. Substitute $\min(a,b)=(a+b-|a-b|)/2$. Both distributions sum to 1, so:
 
 $$
 \begin{aligned}
@@ -845,17 +983,17 @@ $$
 \end{aligned}
 $$
 
-- $D_{\mathrm{TV}}$: total variation distance at this prefix.
-- Average over prefixes for the mean acceptance rate.
+The total variation distance $D_{\mathrm{TV}}$ measures the unmatched mass. Identical distributions give $\alpha=1$.
 
-**Tokens per iteration → idealized speedup**
+**Idealized speedup.** Let $L$ count emitted tokens per iteration and $c$ be the time per draft token in target-step units.
 
-Assume independent acceptances with constant probability $\alpha$, no early stop, and $L$ emitted tokens.
+- **Assumptions:** Use independent acceptance decisions with constant probability $\alpha$ and no early stop.
+- Charge one target step for parallel verification. Ignore other overhead.
 
-1. A replacement or bonus guarantees one output → $P(L\ge j+1)=\alpha^j$ for $0\le j\le\gamma$.
-2. Sum the tail probabilities → $\mathbb E[L]=\sum_{j=0}^{\gamma}\alpha^j$.
-3. Subtract $\alpha$ times the sum → $(1-\alpha)\mathbb E[L]=1-\alpha^{\gamma+1}$.
-4. Charge one target step for verification and $c$ target steps per draft token:
+1. A replacement or bonus guarantees one token. Emitting at least $j+1$ tokens requires the first $j$ proposals to pass.
+2. Thus $P(L\ge j+1)=\alpha^j$ for $0\le j\le\gamma$. Sum these probabilities to get $\mathbb E[L]=\sum_{j=0}^{\gamma}\alpha^j$.
+3. Subtract $\alpha$ times the sum to cancel the middle terms. For $\alpha=1$, count the terms directly.
+4. Divide the expected output by the iteration time to compare with ordinary decoding:
 
 $$
 \begin{aligned}
@@ -867,24 +1005,7 @@ $$
 \end{aligned}
 $$
 :::
-:::{tab-item} Example
-```{figure} ../../images/nlp-decoding/speculation.svg
-:alt: A draft proposes sat, by, the. The target accepts sat, rejects by, and discards the dependent third guess. A residual draw supplies on. If all guesses pass, the target supplies a bonus token.
-:width: 100%
-
-Verification is parallel. Acceptance is a prefix: the first rejection makes every later guess depend on the wrong history.
-```
-
-1. After *The cat*, draft **sat by the** → score all three guesses together.
-2. Accept *sat* → check *by* after *The cat sat*.
-3. Suppose the only options are *by* and *on*:
-    - Draft: 70% / 30%.
-    - Target: 40% / 60%.
-4. Accept *by* with probability $40/70$ → suppose the draw rejects it.
-5. Missing mass: *by* 0%, *on* 30% → replacement **on** with certainty.
-6. Discard *the*: it was scored after *by*, not *on* → resume from **The cat sat on**.
-:::
-:::{tab-item} Pros & Cons
+:::{tab-item} Q&A
 **Pros**
 
 - Exact verification preserves the target distribution even with an inaccurate draft.
@@ -894,35 +1015,46 @@ Verification is parallel. Acceptance is a prefix: the first rejection makes ever
 
 - First rejection invalidates the remaining guesses and their cached state.
 - Low acceptance, an expensive draft or a compute-bound batch can erase the speedup.
-:::
-:::{tab-item} Q&A
-**Why not draw the replacement from the target itself?**
 
-In the example, accepted mass is $(0.4,0.3)$ and rejection probability is $0.3$.
+*Why not draw the replacement from the target itself?*
+
+For (*by*, *on*), the draft assigns $(0.7,0.3)$ and the target assigns $(0.4,0.6)$.
+Accepted mass is $(0.4,0.3)$ → rejection probability $0.3$.
 
 - Residual draw → $(0.4,0.3)+0.3(0,1)=(0.4,0.6)$.
 - Target draw → $(0.4,0.3)+0.3(0.4,0.6)=(0.52,0.48)$ → too much *by*.
 
-**What changes for a greedy target?**
+*What changes for a greedy target?*
 
 Accept iff the proposal matches the target's chosen maximum; otherwise emit that maximum and stop the block.
 
-**Why not make $\gamma$ huge?**
+*Why not make $\gamma$ huge?*
 
 For $\alpha<1$, yield is bounded by $1/(1-\alpha)$ while draft cost grows linearly → compare **time per emitted token**, including cache handling.
-:::
-:::{tab-item} Refs
+
 **Related topics**
 
 - [Decode](cache.md#decode) and [KV cache](cache.md#kv-cache)
 - [Medusa](#medusa) → extra heads
 - [EAGLE](#eagle) → predicted features
 - [Prompt lookup](#prompt-lookup) → copied tokens
+:::
+:::{tab-item} Example
+```{figure} ../../images/nlp-decoding/speculation.svg
+:alt: A draft proposes sat, by, the. The target accepts sat, rejects by, and discards the dependent third guess. A residual draw supplies on. If all guesses pass, the target supplies a bonus token.
+:width: 100%
 
-**References**
+Verification is parallel. Acceptance is a prefix: the first rejection makes every later guess depend on the wrong history.
+```
 
-- Exact verification and expected speedup · {cite:p}`leviathan2023fast`
-- Speculative sampling · {cite:p}`chen2023accelerating`
+1. After *The cat*, the draft proposes *sat by the*. The target scores all three guesses in one pass.
+2. Suppose the verifier accepts *sat*. It now checks *by* after *The cat sat*, where only two tokens are possible:
+    - The draft gives *by* 70% and *on* 30%.
+    - The target gives *by* 40% and *on* 60%.
+3. The draft proposes *by* too often. To keep only 40% of all draws as *by*, accept $40/70\approx57.1\%$ of those proposals.
+4. Suppose the uniform draw is 0.80. It exceeds the acceptance probability, so the verifier rejects *by*.
+5. Only *on* has missing probability: the target needs 60% but the draft supplies 30%. The replacement must be **on**.
+6. Discard *the* because the draft predicted it after *by*, not *on*. The next iteration starts from **The cat sat on**.
 :::
 ::::
 
@@ -945,37 +1077,43 @@ For $\alpha<1$, yield is bounded by $1/(1-\alpha)$ while draft cost grows linear
 4. Verify the tree in one pass → keep an accepted prefix.
 :::
 :::{tab-item} Math
-**Position indices**
+Each extra head predicts a different future position, so its candidates multiply the number of paths to verify.
+
+**Notations**
 
 - $h_t$: hidden state after token $t$.
-- Ordinary head on $h_t$ → position $t+1$.
-- Extra head $k$ on $h_t$ → position $t+k+1$, for $1\le k\le K$.
+- $K$: number of extra heads, indexed by $k=1,\ldots,K$.
+- $b_k$: number of distinct candidates from head $k$, with $1\le b_k\le V$.
 
-**Tree size**
+**Definitions**
 
-- $b_k$: candidates from head $k$.
-- Full Cartesian product → $\prod_{k=1}^K b_k$ paths below **one** root.
-- Shared prefixes → $1+\sum_{i=1}^K\prod_{k=1}^i b_k$ nodes including the root.
-- Pruning branches reduces verification work.
+- The ordinary head uses $h_t$ to select the **root** at position $t+1$.
+- Extra head $k$ uses the same $h_t$ to predict position $t+k+1$, without seeing the earlier choices.
+- [Tree attention](https://arxiv.org/html/2401.10774v3#S2.F2) lets each node attend only to the shared context, its ancestors, and itself.
 
-**Tree attention**
+**Assumptions**
 
-Each node attends to the shared context, its ancestors and itself → siblings never leak into its prediction.
+- Start with one root and keep every combination of head candidates. Count shared prefixes only once.
+
+**Equations**
+
+Count complete paths to measure the number of alternatives. Count nodes to measure the number of token positions to verify:
+
+$$
+\begin{aligned}
+\text{paths}&=\prod_{k=1}^K b_k,\\
+\text{nodes}&=1+\sum_{i=1}^K\prod_{k=1}^i b_k.
+\end{aligned}
+$$
+
+**Derivations**
+
+1. Each head extends every current path by $b_k$ choices. Multiplication gives the number of paths through that level.
+2. Each distinct prefix contributes one node. Sum the counts across levels and add one for the root.
+
+Pruning branches reduces the number of positions the target must verify.
 :::
-:::{tab-item} Example
-```{figure} ../../images/nlp-decoding/medusa.svg
-:alt: From the state after cat, the ordinary head selects sat as the root. Extra heads 1 and 2 propose on and the at the next two positions.
-:width: 100%
-
-One state → one root (*sat*) and two predictions (*on*, *the*) made without seeing that choice.
-```
-
-1. After *cat*, the ordinary head selects **sat**.
-2. Extra head 1 proposes *on*; head 2 proposes *the* → candidate **sat on the**.
-3. Suppose we also retain *by* from head 1 → two paths, *sat on the* and *sat by the*.
-4. Greedy verification favors *on* after *sat*, then *the* after *sat on* → keep **sat on the**.
-:::
-:::{tab-item} Pros & Cons
+:::{tab-item} Q&A
 **Pros**
 
 - Shared backbone → no separate draft model to serve.
@@ -985,28 +1123,36 @@ One state → one root (*sat*) and two predictions (*on*, *the*) made without se
 
 - Later heads don't see which earlier proposal wins.
 - More branches → more nodes to score and cache.
-:::
-:::{tab-item} Q&A
-**How do Medusa-1 and Medusa-2 differ?**
 
-Reported speedups on Vicuna-7B in Table 2:
+*How do Medusa-1 and Medusa-2 differ?*
 
-- **Medusa-1** → frozen backbone, train heads → $2.18\times$.
-- **Medusa-2** → train backbone and heads jointly → $2.83\times$.
+Reported speedups on Vicuna-7B over the Hugging Face baseline ([Cai et al., §3.1](https://arxiv.org/html/2401.10774v3#S3.SS1)):
 
-**Does a frozen backbone guarantee lossless sampling?**
+- **Medusa-1:** Train the heads with a frozen backbone ($2.18\times$).
+- **Medusa-2:** Warm up the heads, then train the backbone and heads jointly ($2.83\times$).
+
+*Does a frozen backbone guarantee lossless sampling?*
 
 No: freezing preserves the original logits, but **typical acceptance** can change the output distribution; exact verification must preserve the chosen target rule.
-:::
-:::{tab-item} Refs
+
 **Related topics**
 
 - [Exact verification](#exact-verification)
 - [EAGLE](#eagle)
+:::
+:::{tab-item} Example
+```{figure} ../../images/nlp-decoding/medusa.svg
+:alt: From the state after cat, the ordinary head selects sat as the root. Extra heads 1 and 2 propose on and the at the next two positions.
+:width: 100%
 
-**References**
+All three heads use the state after *cat*. The extra heads predict *on* and *the* before they know the first choice.
+```
 
-- Multi-head proposals and tree verification · {cite:p}`cai2024medusa`
+1. After *The cat*, the ordinary head selects *sat*. Two extra heads use the same state to predict the following two positions in parallel.
+2. The first extra head proposes *on* and the second proposes *the*. Together the three heads suggest *sat on the*.
+3. Suppose the first extra head also keeps *by*. This adds a second candidate, *sat by the*, without another prediction from the second head.
+4. The target checks both paths together. Its greedy choice after *The cat sat* is *on*, so the path through *by* drops out.
+5. After *The cat sat on*, the target prefers *the*. The decoder keeps all three tokens and continues from **The cat sat on the**.
 :::
 ::::
 
@@ -1031,38 +1177,37 @@ No: freezing preserves the original logits, but **typical acceptance** can chang
 3. Reuse the frozen language-model head → draft tokens → verify with the target.
 :::
 :::{tab-item} Math
-**Alignment**
+EAGLE predicts the feature **after** a chosen token so the model can propose the **following** token.
 
-- $x_i$: token at position $i$; $h_i\in\mathbb R^d$: second-to-top-layer feature after $x_i$.
-- $f$: draft module; $W\in\mathbb R^{|\mathcal V|\times d}$: shared output projection.
+**Notations**
 
-**One draft step**
+- $x_i$: token at position $i$ in the combined prompt and continuation.
+- $h_i\in\mathbb R^d$: second-to-top-layer feature of width $d$ after $x_i$.
+- $\hat h_i\in\mathbb R^d$: estimate of that feature from the draft module $f$.
+- $W\in\mathbb R^{V\times d}$: output projection shared with the target.
+- $q_{t+2}$: draft distribution over the $V$ tokens at position $t+2$.
+
+**Assumptions**
+
+- Use [original EAGLE](https://arxiv.org/abs/2401.15077). The target has processed tokens through position $t$ and already selected $x_{t+1}$.
+
+**Equations**
+
+Pair each feature $h_i$ with the next token $x_{i+1}$. This shift tells the predictor which continuation to follow:
 
 $$
-\begin{aligned}
-\hat h_{t+1}&=f(h_{1:t},x_{2:t+1}),\\
-q_{t+2}&=\operatorname{softmax}(W\hat h_{t+1}).
-\end{aligned}
+\hat h_{t+1}=f(h_{1:t},x_{2:t+1}).
 $$
 
-- $x_{t+1}$ is **already chosen** → the predicted feature scores position $t+2$.
-- Reuse the predicted feature and next draft token to extend the draft.
-:::
-:::{tab-item} Example
-```{figure} ../../images/nlp-decoding/eagle.svg
-:alt: The feature at cat plus the selected token sat predict a new feature. The language model head uses that feature to propose on. Choosing slept instead conditions the next feature on a different token.
-:width: 100%
+The frozen output head converts the predicted feature into one logit per token. Softmax gives the next draft distribution:
 
-Unlike independent future heads, the next feature depends on the token actually selected.
-```
+$$
+q_{t+2}=\operatorname{softmax}(W\hat h_{t+1}).
+$$
 
-1. Same feature after *The cat* → two possible next tokens.
-2. Feed the actual choice back into the predictor:
-    - *sat* → predict the feature after *sat* → propose *on*.
-    - *slept* → predict the feature after *slept* → propose *soundly*.
-3. Suppose *slept* was chosen and *soundly* passes verification → **The cat slept soundly**.
+To extend the draft, pair $\hat h_{t+1}$ with the newly proposed $x_{t+2}$. The target still verifies the proposals.
 :::
-:::{tab-item} Pros & Cons
+:::{tab-item} Q&A
 **Pros**
 
 - The predicted feature depends on the branch actually taken.
@@ -1072,21 +1217,30 @@ Unlike independent future heads, the next feature depends on the token actually 
 
 - Needs a trained draft module and access to internal model features.
 - Feature errors can accumulate as drafts grow.
-:::
-:::{tab-item} Q&A
-**What speedup did the original paper measure?**
 
-On LLaMA2-Chat 70B the authors report $2.7$–$3.5\times$ latency speedup and roughly doubled throughput; these are workload-specific measurements.
-:::
-:::{tab-item} Refs
+*What speedup did the original paper measure?*
+
+On LLaMA2-Chat 70B, [Li et al.](https://arxiv.org/abs/2401.15077) report $2.7$–$3.5\times$ latency speedup and roughly doubled throughput; these are workload-specific measurements.
+
 **Related topics**
 
 - [Medusa](#medusa)
 - [Exact verification](#exact-verification)
+:::
+:::{tab-item} Example
+```{figure} ../../images/nlp-decoding/eagle.svg
+:alt: The feature at cat plus the selected token sat predict a new feature. The language model head uses that feature to propose on. Choosing slept instead conditions the next feature on a different token.
+:width: 100%
 
-**References**
+Unlike independent future heads, the next feature depends on the token actually selected.
+```
 
-- EAGLE: Extrapolation Algorithm for Greater Language-model Efficiency · {cite:p}`li2024eagle`
+1. The target processes *The cat*. Its feature after *cat* is the same whether the next draw gives *sat* or *slept*.
+2. The draft module receives both the feature and the token actually selected. Compare two possible draws:
+    - With *sat*, the module predicts the feature after *The cat sat*. The output head uses that prediction to propose *on*.
+    - With *slept*, it predicts the feature after *The cat slept* instead. The same output head now proposes *soundly*.
+3. Suppose the target selected *slept*. The verifier checks *soundly* against the target distribution after *The cat slept*.
+4. If the proposal passes, the decoder continues from **The cat slept soundly**. It never needs to draft the *sat* branch in this run.
 :::
 ::::
 
@@ -1108,30 +1262,44 @@ On LLaMA2-Chat 70B the authors report $2.7$–$3.5\times$ latency speedup and ro
 3. Miss → fall back to ordinary decoding.
 :::
 :::{tab-item} Math
-**Deterministic proposal**
+Verification determines how often to keep a copied token so its output probability matches the target.
 
-- Let $c$ be the copied token at the current position, with ties between matches resolved deterministically.
-- Draft probability $q(c)=1$ → acceptance probability $\min(1,p(c)/q(c))=p(c)$ for target distribution $p$.
+**Notations**
 
-**On rejection**
+- $n\ge1$: integer length of the matching suffix in tokens.
+- $c$: next token copied from the earlier match.
+- $p(v)$ and $q(v)$: target and draft probabilities of token $v$ at the current prefix.
+- $r(v)$: probability of replacing the rejected token with $v$.
 
-- $p(c)<1$ → draw $v\ne c$ with probability $p(v)/(1-p(c))$.
-- $p(c)=1$ → always accept.
+**Assumptions**
+
+- [Prompt lookup](https://github.com/apoorvumang/prompt-lookup-decoding) finds an earlier match with a continuation. Resolve ties deterministically, so $q(c)=1$.
+- Use [exact verification](#exact-verification) at each position reached in the copied span.
+
+**Equations**
+
+The acceptance probability equals the target's probability of the copied token:
+
+$$
+P(\text{accept}\mid c)=\min(1,p(c)/q(c))=p(c).
+$$
+
+If $p(c)=1$, always accept. Otherwise, a rejection requires a different token:
+
+$$
+r(v)=
+\begin{cases}
+0 & v=c,\\
+p(v)/(1-p(c)) & v\ne c.
+\end{cases}
+$$
+
+**Derivations**
+
+1. Acceptance already supplies all the target probability for $c$. The replacement must give it zero probability.
+2. The remaining tokens have total probability $1-p(c)$. Divide by this total to preserve their relative odds.
 :::
-:::{tab-item} Example
-```{figure} ../../images/nlp-decoding/prompt-lookup.svg
-:alt: The current suffix cat sat matches an earlier cat sat in the prompt. The following tokens on the mat become a proposed continuation.
-:width: 100%
-
-The matching phrase locates the draft. Only the words after the match are proposed.
-```
-
-1. Earlier context: *The cat sat on the mat*.
-2. Current suffix: *cat sat* → $n=2$ match.
-3. Copy **on the mat**, not *cat sat*.
-4. Suppose the greedy target agrees on *on the* but prefers *rug* → emit **on the rug**.
-:::
-:::{tab-item} Pros & Cons
+:::{tab-item} Q&A
 **Pros**
 
 - No extra draft weights or training.
@@ -1141,21 +1309,29 @@ The matching phrase locates the draft. Only the words after the match are propos
 
 - Little verbatim overlap → few matches, but lookup still costs time.
 - A repeated phrase can have several different continuations.
-:::
-:::{tab-item} Q&A
-**Why not always use the longest possible suffix?**
+
+*Why not always use the longest possible suffix?*
 
 Long matches can narrow down the intended continuation but are rarer → shorten the suffix on a miss or skip drafting.
-:::
-:::{tab-item} Refs
+
 **Related topics**
 
 - [Exact verification](#exact-verification)
 - [Greedy search](#greedy-search)
+:::
+:::{tab-item} Example
+```{figure} ../../images/nlp-decoding/prompt-lookup.svg
+:alt: The current suffix cat sat matches an earlier cat sat in the prompt. The following tokens on the mat become a proposed continuation.
+:width: 100%
 
-**References**
+The matching phrase locates the draft. Only the words after the match are proposed.
+```
 
-- Prompt Lookup Decoding · {cite:p}`saxena2023prompt`
+1. The prompt contains *The cat sat on the mat*. Later, the generated text ends with *The cat sat*.
+2. Look for the last two tokens, *cat sat*, earlier in the prompt. The match locates a possible continuation.
+3. Copy the next three tokens, *on the mat*, as a draft. The matching words already appear in the output.
+4. Suppose the target's greedy choices agree with *on* and *the*. After *The cat sat on the*, it prefers *rug* to *mat*.
+5. Keep the two confirmed tokens and replace *mat* with *rug*. The output now ends with **The cat sat on the rug**.
 :::
 ::::
 
@@ -1178,35 +1354,44 @@ Long matches can narrow down the intended continuation but are rarer → shorten
 4. Advance through the **entire token** → permit EOS only in an accepting state.
 :::
 :::{tab-item} Math
-**Local mask**
+Masking checks whether a valid completion **exists**, not how **likely** the model is to produce one.
 
-- $s$: parser state; $A(s)$: tokens that still allow a valid completion.
-- $p(v)$: probability before masking; $Z_s=\sum_{u\in A(s)}p(u)>0$.
+**Notations**
+
+- $s$: parser state after the current prefix.
+- $A(s)$: set of tokens that still permit a valid completion.
+- $p(v)$ and $p_{\mathrm{mask}}(v)$: probabilities of token $v$ before and after masking.
+- $Z_s$: total probability of the allowed tokens before masking.
+- $G$: event that the unmasked model finishes with a valid sequence.
+
+**Assumptions**
+
+- Fix the same prefix for all probabilities. Require $Z_s>0$ to sample after masking.
+- For comparison with conditioning on $G$, require $P(G)>0$.
+
+**Equations**
+
+The local mask sets illegal probabilities to zero. Divide the rest by $Z_s=\sum_{u\in A(s)}p(u)$:
 
 $$
 p_{\mathrm{mask}}(v)=\frac{p(v)\,\mathbf 1[v\in A(s)]}{Z_s}.
 $$
 
-**Local validity ≠ global conditioning**
+[Conditioning on a valid result](https://arxiv.org/abs/2405.21047) instead weights each token by the chance of finishing successfully after it:
 
-- $G$: the unmasked model finishes with a valid sequence.
-- Bayes' rule at the current prefix: $P(v\mid G)\propto p(v)P(G\mid v)$.
-- Two equally likely legal tokens with completion probabilities 0.9 and 0.1 → masking gives **50:50**; conditioning gives **90:10**.
+$$
+P(v\mid G)=\frac{p(v)P(G\mid v)}{P(G)}.
+$$
+
+**Derivations**
+
+1. Multiply $p(v)$ by $P(G\mid v)$ to get the joint probability of choosing $v$ and finishing with a valid sequence.
+2. Divide by $P(G)$ to restrict the comparison to successful sequences. This is Bayes' rule.
+
+Suppose two equally likely legal tokens have completion probabilities of 0.9 and 0.1.
+Masking gives **50:50** odds between them, but conditioning gives **90:10**.
 :::
-:::{tab-item} Example
-```{figure} ../../images/nlp-decoding/constraints.svg
-:alt: With a required answer of yes or no, the model assigns 50% to maybe, 30% to yes and 20% to no. Masking maybe leaves yes at 60% and no at 40%.
-:width: 100%
-
-The most likely token can be illegal. The remaining tokens keep their relative odds.
-```
-
-1. Required answer: exactly *yes* or *no*, each a single token.
-2. Model: *maybe* 50%, *yes* 30%, *no* 20% → mask *maybe*.
-3. Remaining mass 50% → *yes* $30/50=60\%$, *no* $20/50=40\%$.
-4. Draw $u=0.42$ with *yes* first → **yes** → allow only EOS.
-:::
-:::{tab-item} Pros & Cons
+:::{tab-item} Q&A
 **Pros**
 
 - Enforces supported syntax at inference time without retraining.
@@ -1217,34 +1402,42 @@ The most likely token can be illegal. The remaining tokens keep their relative o
 - Valid syntax ≠ correct answer; a length limit can still interrupt the structure.
 - Masking changes the model distribution and can force unlikely tokens.
 - Nested structures may require a stack rather than a finite-state machine.
-:::
-:::{tab-item} Q&A
-**Why does a character-level check sometimes let invalid text through?**
+
+*Why does a character-level check sometimes let invalid text through?*
 
 One token can cross a grammar boundary → check every character or byte in its decoded form, not just the first.
 
-**What if no allowed token has a finite logit?**
+*What if no allowed token has a finite logit?*
 
 1. Check whether a prior cutoff removed every legal option → apply the grammar mask first.
 2. Check tokenizer alignment and parser state → handle failure explicitly instead of normalizing zero mass.
 
-**Which checks can be precomputed?**
+*Which checks can be precomputed?*
 
 - Regular expressions → index allowed token IDs by finite state.
-- XGrammar → precheck context-independent tokens; use a persistent stack for context-dependent checks.
+- [XGrammar](https://arxiv.org/abs/2411.15100) → precheck context-independent tokens; use a persistent stack for context-dependent checks.
     - The authors report up to $100\times$ faster grammar processing, **not** $100\times$ faster generation.
     - Overlap grammar processing with GPU execution → near-zero added latency in their end-to-end tests.
-:::
-:::{tab-item} Refs
+
 **Related topics**
 
 - [Sampler pipeline](#sampler-pipeline)
 - [Test-time search](#test-time-search)
+:::
+:::{tab-item} Example
+```{figure} ../../images/nlp-decoding/constraints.svg
+:alt: With a required answer of yes or no, the model assigns 50% to maybe, 30% to yes and 20% to no. Masking maybe leaves yes at 60% and no at 40%.
+:width: 100%
 
-**References**
+The most likely token can be illegal. The remaining tokens keep their relative odds.
+```
 
-- Outlines and indexed guided generation · {cite:p}`willard2023efficient`
-- XGrammar · {cite:p}`dong2024xgrammar`
+1. A form accepts exactly *yes* or *no*. Assume each answer takes one token.
+2. The model favors *maybe* at 50%. It assigns 30% to *yes* and 20% to *no*.
+3. No continuation can turn *maybe* into a valid answer. The decoder removes it before sampling.
+4. The legal answers hold only 50% of the original probability. Dividing by that total gives *yes* 60% and *no* 40%.
+5. Put *yes* first in the draw range. A uniform draw of 0.42 falls inside its first 60%, so the decoder emits **yes**.
+6. The form permits no more text. The only legal next token ends the sequence.
 :::
 ::::
 
@@ -1274,57 +1467,60 @@ Extra attempts can uncover a correct answer without retraining.
 3. Rerank → return the maximum.
 :::
 :::{tab-item} Math
-**Selection rule**
+Best-of-N needs two things to succeed: a correct solution in the pool and a verifier that selects one.
 
-- $Y^{(1)},\ldots,Y^{(N)}\sim\pi_{\mathrm{ref}}(\cdot\mid X)$ independently.
-- $R(X,Y^{(i)})$: verifier score; break ties consistently.
+**Notations**
+
+- $\pi_{\mathrm{ref}}$: distribution that generates each candidate for the fixed prompt $X$.
+- $Y^{(i)}$: candidate $i$, for $1\le i\le N$.
+- $R(X,Y^{(i)})$: verifier score for candidate $i$.
+- $s\in[0,1]$: probability that one candidate is correct.
+- $H$: event that the pool contains a correct solution.
+- $S$: event that the selected solution is correct.
+- $\pi_{\mathrm{BoN}}$: distribution of the selected solution across repeated pools.
+
+**Definitions**
+
+- **Coverage** $P(H)$ measures how often at least one candidate is correct.
+- **Selection accuracy given coverage** $P(S\mid H)$ measures how often the verifier succeeds when a correct choice exists.
+
+**Assumptions**
+
+- Draw $N\ge1$ candidates independently from the same distribution.
+- Use a fixed scoring rule and a fixed ranking to break ties. Return a candidate without editing it.
+
+**Equations**
+
+The verifier returns $Y^{(i^*)}$, the candidate with the highest score:
 
 $$
-i^*=\arg\max_{1\le i\le N}R(X,Y^{(i)})
-\quad\Rightarrow\quad Y^{(i^*)}.
+i^*=\arg\max_{1\le i\le N}R(X,Y^{(i)}).
 $$
 
-**Coverage**
-
-- $s$: probability that one attempt succeeds.
-- $N$: independent attempts with the same success probability.
+For $P(H)>0$, separate the chance of finding a correct candidate from the chance of selecting one:
 
 $$
-P(\text{at least one correct})=1-(1-s)^N.
+P(H)=1-(1-s)^N,\qquad
+P(S)=P(H)P(S\mid H).
 $$
 
-**Selection**
-
-- $H$: the pool contains a correct answer; $S$: the selected answer is correct.
-- When choosing from the pool, $S\Rightarrow H$ → $P(S)=P(H)P(S\mid H)$ for $P(H)>0$.
-- More coverage helps only if selection can identify a correct answer.
-
-**KL cost**
-
-- $\pi_{\mathrm{BoN}}$: distribution of the selected completion for a fixed prompt and scoring rule.
-- For natural logarithms, the divergence from the base sampling policy satisfies
+The [Kullback–Leibler (KL) divergence](../../math/info.md#kl-divergence) measures how far reranking moves the output distribution from the original one.
+With natural logarithms, [Beirami et al.](https://arxiv.org/abs/2401.01879) give this upper bound in nats:
 
 $$
 D_{\mathrm{KL}}(\pi_{\mathrm{BoN}}\Vert\pi_{\mathrm{ref}})
 \le\log N-\frac{N-1}{N}.
 $$
 
-- **Upper bound**, not an identity → the KL cost grows at most logarithmically.
-- $N=1$ → no reranking → both sides are zero.
-:::
-:::{tab-item} Example
-```{figure} ../../images/nlp-decoding/best-of-n.svg
-:alt: Five verifier scores are 0.65, 0.91, 0.80, 0.41 and 0.74. The largest is 0.91 for solution B, whose answer 10 is incorrect.
-:width: 100%
+The bound grows at most logarithmically. It is not the actual divergence in general. With one candidate, both sides are zero.
 
-The verifier selects B. A higher proxy score need not mean a better answer.
-```
+**Derivations**
 
-1. Five solutions to $3\times4$ give **12, 10, 12, 10, 12**.
-2. Verifier scores: 0.65, **0.91**, 0.80, 0.41, 0.74.
-3. Maximum = 0.91 → select solution B → **10**, despite three correct alternatives.
+1. One candidate fails with probability $1-s$. Independence gives probability $(1-s)^N$ that all candidates fail.
+2. Subtract this probability from 1 to get coverage. If coverage is zero, selection cannot succeed.
+3. A correct selection requires a correct candidate. Thus $P(S)=P(S\cap H)$, which factors into coverage and conditional selection accuracy.
 :::
-:::{tab-item} Pros & Cons
+:::{tab-item} Q&A
 **Pros**
 
 - A perfect verifier succeeds whenever the pool contains a correct solution.
@@ -1334,35 +1530,43 @@ The verifier selects B. A higher proxy score need not mean a better answer.
 
 - Pay generation and scoring costs on **every** query.
 - Learned reward is a proxy → larger pools can surface wrong answers that exploit scoring errors.
-:::
-:::{tab-item} Q&A
-**When does doubling the sample budget buy almost nothing?**
 
-If one attempt succeeds half the time, 10 independent attempts already cover $1-2^{-10}\approx99.9\%$ of such pools → even perfect selection gains less than 0.1 percentage point from 10 more.
+*When does doubling the sample budget buy almost nothing?*
 
-**Why can selected accuracy fall while more pools contain a correct answer?**
+Suppose each attempt succeeds half the time. With 10 independent attempts, $1-2^{-10}\approx99.9\%$ of pools contain a correct solution.
+Even a perfect verifier gains less than 0.1 percentage point from 10 more attempts.
+
+*Why can selected accuracy fall while more pools contain a correct answer?*
 
 Inspect only pools containing a correct answer: if the verifier increasingly ranks a false positive first, ranking errors can outweigh the coverage gain.
 
-**How can the search cost be moved into training?**
+*How can the search cost be moved into training?*
 
 Use checked winners as supervised fine-tuning data (**rejection sampling fine-tuning**) → the model can learn better responses, but also inherit unchecked verifier errors.
 
-**How should a trained policy be compared with reranking?**
+*How should a trained policy be compared with reranking?*
 
-Compare reward at a matched KL divergence from the base policy, then compare cost: training updates weights up front; reranking pays for $N$ samples per request.
-:::
-:::{tab-item} Refs
+Compare reward at the same KL divergence from the base policy. Then compare costs: training updates weights up front, while reranking needs $N$ samples per request.
+
 **Related topics**
 
 - [Reward hacking](../rh.md)
 - [RLHF](../post/rl.md#rlhf) and [supervised fine-tuning](../post/sft.md#sft)
 - [Self-consistency](#self-consistency)
+:::
+:::{tab-item} Example
+```{figure} ../../images/nlp-decoding/best-of-n.svg
+:alt: Five verifier scores are 0.65, 0.91, 0.80, 0.41 and 0.74. The largest is 0.91 for solution B, whose answer 10 is incorrect.
+:width: 100%
 
-**References**
+The verifier selects B. A higher proxy score need not mean a better answer.
+```
 
-- Training verifiers · {cite:p}`cobbe2021training`
-- Best-of-N KL upper bound · {cite:p}`beirami2024theoretical`
+1. Ask the model to solve $3\times4$ five times. Solutions A, C, and E give 12, while B and D give 10.
+2. A learned verifier scores each complete solution. It does not check the multiplication directly.
+3. B scores 0.91, higher than any other solution. Even C, the highest-scoring correct solution, scores only 0.80.
+4. Best-of-N returns B's answer, **10**. The other solutions do not vote, so three correct answers cannot overrule B.
+5. The correct answer, **12**, was in the pool. The failure occurred during selection, not generation.
 :::
 ::::
 
@@ -1384,42 +1588,49 @@ Compare reward at a matched KL divergence from the base policy, then compare cos
 3. Count one vote per sample → return the most frequent answer.
 :::
 :::{tab-item} Math
-**Marginalize over paths**
+[Self-consistency](https://arxiv.org/abs/2203.11171) estimates the probability of an answer by combining every reasoning path that leads to it.
 
+**Notations**
+
+- $Y^{(i)}$: sampled solution $i$, for $1\le i\le N$.
 - $g(Y)$: normalized final answer extracted from solution $Y$.
-- Distinct solutions can contribute to the same answer $a$:
+- $a$: a possible answer; $\hat a$: the answer selected by voting.
+- $\hat P(a\mid X)$: fraction of sampled solutions that give $a$.
+
+**Definitions**
+
+- The **answer probability** combines the probabilities of all solutions with that answer.
+- The **mode** is an answer with the highest probability or vote count.
+
+**Assumptions**
+
+- Draw $N\ge1$ solutions independently from the same distribution for a fixed prompt.
+- Assign each solution one answer. Use a consistent rule for equivalent forms and a fixed rule for ties.
+
+**Equations**
+
+Sum over solutions, not just the most likely path:
 
 $$
 P(a\mid X)=\sum_{Y:g(Y)=a}P(Y\mid X).
 $$
 
-**Estimate by voting**
-
-1. Sample $Y^{(1)},\ldots,Y^{(N)}$ independently from the same distribution.
-2. Estimate answer mass by frequency → select the mode:
+Enumerating every solution is usually impractical. Estimate each probability with its vote share and select the largest:
 
 $$
-\hat P(a\mid X)=\frac1N\sum_{i=1}^N\mathbf 1[g(Y^{(i)})=a],
-\qquad \hat a=\arg\max_a\hat P(a\mid X).
+\begin{aligned}
+\hat P(a\mid X)&=\frac1N\sum_{i=1}^N\mathbf 1[g(Y^{(i)})=a],\\
+\hat a&=\arg\max_a\hat P(a\mid X).
+\end{aligned}
 $$
 
-The most likely single path need not lead to the most likely answer.
-:::
-:::{tab-item} Example
-```{figure} ../../images/nlp-decoding/self-consistency.svg
-:alt: Solutions A, C and E answer 12. B and D answer 10. Grouping by answer gives 12 three votes against two for 10.
-:width: 100%
+**Derivations**
 
-Different solutions count toward the same answer. Here 12 wins despite B having the highest individual score.
-```
-
-1. Five solutions to $3\times4$ → A: 12, B: 10, C: 12, D: 10, E: 12.
-2. Group by answer:
-    - **12** ← A, C, E → 3 votes.
-    - **10** ← B, D → 2 votes.
-3. Return **12** → reasoning paths needn't match for votes to combine.
+1. Each indicator equals 1 when the solution gives $a$ and 0 otherwise. Its expected value is $P(a\mid X)$.
+2. Averaging the indicators preserves that expectation. The vote share estimates the answer probability, not the probability that the answer is correct.
+3. Every answer has the same denominator $N$. Comparing counts therefore gives the same winner as comparing shares.
 :::
-:::{tab-item} Pros & Cons
+:::{tab-item} Q&A
 **Pros**
 
 - No learned verifier, reward model or extra training.
@@ -1429,24 +1640,33 @@ Different solutions count toward the same answer. Here 12 wins despite B having 
 
 - Needs extractable, comparable answers → difficult for open-ended text.
 - More samples cost more and can reinforce a consistent error.
-:::
-:::{tab-item} Q&A
-**Does the winner need more than half the votes?**
+
+*Does the winner need more than half the votes?*
 
 No: counts 4, 3, 3 give a unique mode with only 40%; a tie for first needs a separate rule.
 
-**Why normalize before counting?**
+*Why normalize before counting?*
 
 For an exact numeric task, $1/2$, $0.5$ and $50\%$ are one answer → counting raw strings splits three votes.
-:::
-:::{tab-item} Refs
+
 **Related topics**
 
 - [Test-time search](#test-time-search)
 - [Best-of-N](#best-of-n)
+:::
+:::{tab-item} Example
+```{figure} ../../images/nlp-decoding/self-consistency.svg
+:alt: Solutions A, C and E answer 12. B and D answer 10. Grouping by answer gives 12 three votes against two for 10.
+:width: 100%
 
-**References**
+Different solutions count toward the same answer. Here 12 wins despite B having the highest individual score.
+```
 
-- Self-consistency in chain-of-thought reasoning · {cite:p}`wang2022self`
+1. Ask the model to solve $3\times4$ five times. Read the final answer from each solution, regardless of its verifier score.
+2. Suppose A adds $4+4+4$ and C adds $3+3+3+3$. Both give 12, so their votes belong together.
+3. Count one vote per solution:
+    - A, C, and E give **12**, for three votes.
+    - B and D give **10**, for two votes.
+4. Self-consistency returns **12**. B has the highest individual verifier score, but it still contributes only one vote for 10.
 :::
 ::::
