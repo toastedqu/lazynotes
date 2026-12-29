@@ -13,20 +13,19 @@ site:
 ---
 # Decoding
 
-Decoding turns next-token scores into an output sequence, one choice at a time.
+Decoding turns next-token scores into an output token sequence, one at a time.
 
 Notations:
 
 - $X$: input prompt.
-- $Y=(y_1,\ldots,y_T)$: output of length $T$, including the end-of-sequence token (EOS) if generated.
+- $Y=(y_1,\ldots,y_T)$: output of length $T$.
 - $Y_{<t}$: output before step $t$.
 - $\mathcal V$: vocabulary of $V$ tokens $v_1,\ldots,v_V$.
-- $z_i$: logit of $v_i$ at the current step.
-- $p_i$: probability of $v_i$ given $X$ and $Y_{<t}$.
-- $p_{(i)}$ and $q_{(i)}$: probabilities before and after filtering for the token originally at rank $i$.
-- $\mathbf 1[B]$: 1 if condition $B$ holds, 0 otherwise.
-- $\tau$: temperature; $\tau=1$ leaves the logits unchanged.
-- $N$: number of sampled solutions in test-time search.
+- $z_i$: logit of $v_i$ at curr step.
+- $p_i$: prob of $v_i$ given $X$ & $Y_{<t}$.
+- $\mathbf 1[B]$: 1 if condition $B$ holds, else 0.
+- $\tau$: temp.
+- $N$: #sampled solutions in test-time search.
 
 :::{div}
 :class: decoding-index
@@ -41,34 +40,25 @@ Notations:
 
 ::::{tab-set}
 :::{tab-item} Insight
-**What**: Temperature controls randomness by changing the **gaps** between logits without changing their rank.
+**What**: Temperature scales logits before applying softmax.
 
-**Why**: The same favorite can be a near certainty or just slightly more likely than the alternatives.
+**Why**:
+1. LMs output a single fixed prob distribution for next token, which rarely fits every use case.
+2. Temperature controls logit gaps between tokens → controls precision vs diversity at inference time.
 
 **How**: Divide logits by $\tau$ → softmax → sample.
 
 - $0<\tau<1$ → gaps ↑ → sharper preferences.
-- $\tau=1$ → original probabilities.
-- $\tau>1$ → gaps ↓ → flatter probabilities.
+- $\tau=1$ → original probs.
+- $\tau>1$ → gaps ↓ → flatter preferences.
 :::
 :::{tab-item} Math
-Temperature changes how strongly a logit difference favors one token over another.
 
-**Notations**
+**Bolzmann Distribution**:
 
-- $p_i(\tau)$: probability of $v_i$ at temperature $\tau$.
-- $Z(\tau)$: sum of the token weights at that temperature.
-
-**Definitions**
-
-- **Pairwise odds** compare two probabilities. Odds of 2:1 mean the first token is twice as likely as the second.
-
-**Assumptions**
-
-- Use $\tau>0$ and hold the logits fixed.
-- Compare tokens with finite logits. Masked tokens have zero probability.
-
-**Equations**
+$$
+p_i(\tau)=\frac{e^{z_i/\tau}}{\sum_j e^{z_j/\tau}}
+$$
 
 [Temperature scaling](https://arxiv.org/abs/1503.02531) divides each logit by $\tau$ before softmax.
 Softmax exponentiates each scaled logit to get a positive weight, then divides by the sum of all weights:
