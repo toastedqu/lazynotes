@@ -85,9 +85,9 @@ For a small change to one label or shape, edit the SVG directly.
 ## Place and verify
 
 Put the main figure and caption below the concept heading, **before What**.
-Leave one blank line after the figure directive. `handbook.css` adds the gap before **What**.
-Place additional figures beside the steps or equations they explain, before all cards.
-Keep cards collapsed at the end in this order: Table, Q&A, Derivation.
+Leave one blank line after the figure directive.
+Keep the concept bullets together. Place additional figures beside the steps or equations they explain.
+Keep optional blocks collapsed in this order: Math, Derivation, Example, Table, Q&A.
 Use a path relative to the page. Example from `nlp/infer/dec.md`:
 
 ````markdown
@@ -100,7 +100,7 @@ Use a path relative to the page. Example from `nlp/infer/dec.md`:
 The two highest scores account for 65% of the probability mass.
 ```
 
-{span .concept-label}`What:` Keep a fixed **count** of the most probable tokens.
+- **What**: Selection of the $k$ most probable tokens.
 ````
 
 The figure comes first. Label its objects and units so the reader can interpret it
